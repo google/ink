@@ -49,9 +49,9 @@ namespace ink::strokes_internal {
 namespace {
 
 using ::ink::geometry_internal::ComputeSubtraction;
-using ::ink::geometry_internal::ComputeTriangulation;
 using ::ink::geometry_internal::Intersects;
 using ::ink::geometry_internal::ShapeOutline;
+using ::ink::geometry_internal::Triangulate;
 using ::ink::geometry_internal::Triangulation;
 
 // A set of directed boundary edges, where each edge is represented by an
@@ -363,10 +363,7 @@ class MeshBuilder {
 // triangulated polygon.
 Triangulation SubtractTriangle(const Triangle& tri,
                                const ShapeOutline& shape_b) {
-  ShapeOutline remaining = ComputeSubtraction(ShapeOutline(tri), shape_b);
-  auto [vertices, triangles] = ComputeTriangulation(remaining);
-  return Triangulation{.vertices = std::move(vertices),
-                       .triangles = std::move(triangles)};
+  return Triangulate(ComputeSubtraction(ShapeOutline(tri), shape_b));
 }
 
 struct SubtractedMesh {

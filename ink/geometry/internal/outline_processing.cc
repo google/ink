@@ -15,7 +15,6 @@
 #include "ink/geometry/internal/outline_processing.h"
 
 #include <algorithm>
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -590,39 +589,6 @@ std::pair<std::vector<uint32_t>, std::vector<uint32_t>> GetAdjacentChains(
     if (next_index[i] != i) prev_index[next_index[i]] = i;
   }
   return {prev_index, next_index};
-}
-
-// Returns true if no other vertex indexed by `indices` lies within the triangle
-// defined by indices `i`, `j`, `k`.
-bool IsEar(size_t i, size_t j, size_t k, absl::Span<const uint32_t> indices,
-           const std::vector<Point>& vertices) {
-  Point A = vertices[indices[j]];
-  Point B = vertices[indices[i]];
-  Point C = vertices[indices[k]];
-
-  if (Sign(Determinant(A, B, C)) <= 0) return false;
-
-  for (size_t v = 0; v < indices.size(); ++v) {
-    if (v == j || v == i || v == k) continue;
-    Point P = vertices[indices[v]];
-    if (Sign(Determinant(A, B, P)) >= 0 && Sign(Determinant(B, C, P)) >= 0 &&
-        Sign(Determinant(C, A, P)) >= 0)
-      return false;
-  }
-  return true;
-}
-
-float Area(absl::Span<const Point> loop) {
-  // Sum in double precision, relative to the first vertex, to avoid
-  // cancellation far from the origin.
-  double area = 0.0;
-  Point origin = loop.front();
-  Point prev = loop.back();
-  for (Point next : loop) {
-    area += Determinant(origin, prev, next);
-    prev = next;
-  }
-  return static_cast<float>(0.5 * area);
 }
 
 // Given a sorted list of points `verts`, returns the index of the last element
@@ -1214,70 +1180,6 @@ std::vector<std::vector<Point>> ComputeBoundaryLoops(
   }
 
   return loops;
-}
-
-std::pair<std::vector<Point>, std::vector<std::array<uint32_t, 3>>>
-ComputeTriangulation(const ShapeOutline& shape) {
-  // This function implements an ear-clipping approach, which is performant
-  // for small and simple polygon that are the most common cases.
-  // TODO(b/521449017): Implement monotone triangulation for more efficiently
-  // triangulating larger or more complicated shapes.
-
-  std::vector<Point> vertices;
-  std::vector<std::array<uint32_t, 3>> triangles;
-
-  std::vector<std::vector<Point>> loops = ComputeBoundaryLoops(shape);
-  // TODO(b/521449017): Handle triangulating shapes with holes. For now, ignore
-  // inner holes.
-  std::erase_if(loops, [](const auto& loop) { return Area(loop) < 0; });
-
-  size_t total_triangles = 0;
-  for (const auto& loop : loops) {
-    if (loop.size() >= 3) {
-      total_triangles += loop.size() - 2;
-    }
-  }
-  triangles.reserve(total_triangles);
-
-  absl::InlinedVector<uint32_t, 16> indices;
-
-  size_t total_vertices = 0;
-  size_t max_loop_size = 0;
-  for (const auto& boundary : loops) {
-    total_vertices += boundary.size();
-    max_loop_size = std::max(boundary.size(), max_loop_size);
-  }
-  vertices.reserve(total_vertices);
-  indices.reserve(max_loop_size);
-
-  for (const auto& loop : loops) {
-    uint32_t start = static_cast<uint32_t>(vertices.size());
-    uint32_t count = static_cast<uint32_t>(loop.size());
-    vertices.insert(vertices.end(), loop.begin(), loop.end());
-
-    indices.resize(count);
-    for (uint32_t i = 0; i < count; ++i) indices[i] = start + i;
-
-    // Ear clipping loop.
-    for (size_t step = 0; step < count; ++step) {
-      if (indices.size() < 3) break;
-
-      size_t n = indices.size();
-      size_t prev = n - 1;
-      size_t next = 1;
-      for (size_t cur = 0; cur < n; ++cur) {
-        if (IsEar(cur, prev, next, indices, vertices)) {
-          triangles.push_back({indices[prev], indices[cur], indices[next]});
-          indices.erase(indices.begin() + cur);
-          break;
-        }
-        prev = cur;
-        next = (next + 1 == n) ? 0 : next + 1;
-      }
-    }
-  }
-
-  return {vertices, triangles};
 }
 
 ShapeOutline ComputeSubtraction(const ShapeOutline& shape_a,

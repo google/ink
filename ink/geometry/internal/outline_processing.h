@@ -144,12 +144,6 @@ bool Intersects(const ShapeOutline& shape, const Rect& rect);
 // monotone chains.
 std::vector<std::vector<Point>> ComputeBoundaryLoops(const ShapeOutline& shape);
 
-// Returns a triangulation of the given shape, as a pair `{vertices,
-// triangles}`, where `triangles` is a list of triples of indices into
-// `vertices`.
-std::pair<std::vector<Point>, std::vector<std::array<uint32_t, 3>>>
-ComputeTriangulation(const ShapeOutline& shape);
-
 // Computes the boolean difference (`shape_a` - `shape_b`) of two non-degenerate
 // (i.e. with no collapsed boundaries) shapes. Here by non-degenerate we mean
 // that the shape has a
