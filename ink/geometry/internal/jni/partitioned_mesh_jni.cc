@@ -51,12 +51,6 @@ JNI_METHOD(geometry, PartitionedMeshNative, jint, getRenderGroupCount)
   return PartitionedMeshNative_getRenderGroupCount(native_pointer);
 }
 
-JNI_METHOD(geometry, PartitionedMeshNative, jlong, newCopyOfRenderGroupFormat)
-(JNIEnv* env, jobject object, jlong native_pointer, jint group_index) {
-  return PartitionedMeshNative_newCopyOfRenderGroupFormat(native_pointer,
-                                                          group_index);
-}
-
 JNI_METHOD(geometry, PartitionedMeshNative, jint, getOutlineCount)
 (JNIEnv* env, jobject object, jlong native_pointer, jint group_index) {
   return PartitionedMeshNative_getOutlineCount(native_pointer, group_index);

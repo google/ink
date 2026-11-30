@@ -23,7 +23,6 @@
 #include "absl/types/span.h"
 #include "ink/geometry/affine_transform.h"
 #include "ink/geometry/angle.h"
-#include "ink/geometry/internal/jni/mesh_format_native_helper.h"
 #include "ink/geometry/internal/jni/partitioned_mesh_native_helper.h"
 #include "ink/geometry/mesh.h"
 #include "ink/geometry/mesh_format.h"
@@ -46,7 +45,6 @@ using ::ink::Triangle;
 using ::ink::VertexIndexPair;
 using ::ink::native::CastToPartitionedMesh;
 using ::ink::native::DeleteNativePartitionedMesh;
-using ::ink::native::NewNativeMeshFormat;
 using ::ink::native::NewNativePartitionedMesh;
 
 extern "C" {
@@ -86,12 +84,6 @@ void PartitionedMeshNative_fillRenderGroupMeshPointers(int64_t native_ptr,
   for (size_t i = 0; i < meshes.size(); ++i) {
     out_pointers[i] = reinterpret_cast<int64_t>(&meshes[i]);
   }
-}
-
-int64_t PartitionedMeshNative_newCopyOfRenderGroupFormat(int64_t native_ptr,
-                                                         int group_index) {
-  return NewNativeMeshFormat(
-      CastToPartitionedMesh(native_ptr).RenderGroupFormat(group_index));
 }
 
 int PartitionedMeshNative_getOutlineCount(int64_t native_ptr, int group_index) {

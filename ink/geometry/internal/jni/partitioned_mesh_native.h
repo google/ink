@@ -59,11 +59,6 @@ void PartitionedMeshNative_fillRenderGroupMeshPointers(int64_t native_ptr,
 
 int PartitionedMeshNative_getRenderGroupCount(int64_t native_ptr);
 
-// Returns a raw pointer to a new heap-allocated 'MeshFormat' suitable for
-// wrapping in a Kotlin MeshFormat.
-int64_t PartitionedMeshNative_newCopyOfRenderGroupFormat(int64_t native_ptr,
-                                                         int group_index);
-
 int PartitionedMeshNative_getOutlineCount(int64_t native_ptr, int group_index);
 
 int PartitionedMeshNative_getOutlineVertexCount(int64_t native_ptr,

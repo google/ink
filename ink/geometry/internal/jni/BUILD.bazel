@@ -172,7 +172,6 @@ cc_library(
     srcs = ["partitioned_mesh_native.cc"],
     hdrs = ["partitioned_mesh_native.h"],
     deps = [
-        ":mesh_format_native_helper",
         ":partitioned_mesh_native_helper",
         "//ink/geometry:affine_transform",
         "//ink/geometry:angle",
