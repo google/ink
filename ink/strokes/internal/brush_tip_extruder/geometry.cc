@@ -1168,6 +1168,11 @@ bool Geometry::ExtendOutlineToSegment(Side& outline_starting_side,
     // `segment`.
     ExtrudedVertex from = mesh_.GetVertex(outline[*non_start_vertex]);
     ExtrudedVertex to = mesh_.GetVertex(outline[0]);
+    if (to.position == segment.start || to.position == segment.end) {
+      // `outline[0]` is already at an endpoint of `segment`; avoid extending
+      // past `to` and lerping back, which can drift `outline[0]` by 1 ULP.
+      return true;
+    }
     Vec delta_vector = to.position - from.position;
     float t = 1 + max_extension_distance / delta_vector.Magnitude();
     ExtrudedVertex extended_to = Lerp(from, to, t);

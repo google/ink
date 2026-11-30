@@ -17,10 +17,11 @@
 #include <algorithm>
 #include <cstdint>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include "absl/log/absl_check.h"
-#include "ink/geometry/internal/legacy_segment_intersection.h"
+#include "ink/geometry/internal/algorithms.h"
 #include "ink/geometry/point.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
@@ -32,8 +33,7 @@ namespace ink {
 namespace brush_tip_extruder_internal {
 namespace {
 
-using ::ink::geometry_internal::LegacyIntersection;
-using ::ink::geometry_internal::LegacySegmentIntersection;
+using ::ink::geometry_internal::SegmentIntersectionRatio;
 
 float DistanceBetween(Point a, Point b) { return (a - b).Magnitude(); }
 
@@ -104,18 +104,29 @@ OutlineIntersectionResult FindOutlineIntersection(
                                .end = mesh.GetPosition(outline[i])};
     if (outline_segment.start == outline_segment.end) continue;
 
-    std::optional<LegacySegmentIntersection> result =
-        LegacyIntersection(outline_segment, segment);
+    std::optional<std::pair<float, float>> result =
+        SegmentIntersectionRatio(outline_segment, segment);
     if (result.has_value()) {
+      Point position = outline_segment.Lerp(result->first);
+      float segment_interpolation_value = result->second;
+      Vec outline_vec = outline_segment.Vector();
+      Vec segment_vec = segment.Vector();
+      if (Vec::Determinant(outline_vec, segment_vec) == 0 &&
+          Vec::DotProduct(outline_vec, segment_vec) < 0) {
+        // For anti-parallel overlapping segments, `SegmentIntersectionRatio`
+        // returns the smallest ratio along each segment independently (opposite
+        // ends of the overlap). Recompute the ratio along `segment` at
+        // `position` (the earliest overlap point along `outline_segment`).
+        segment_interpolation_value =
+            std::clamp(segment.Project(position).value_or(0.f), 0.f, 1.f);
+      }
       OutlineIntersectionResult::SegmentIntersection intersection = {
-          .position = outline_segment.Lerp(result->segment1_interval[0]),
+          .position = position,
           .starting_index = i - 1,
           .ending_index = i,
-          .outline_interpolation_value = result->segment1_interval[0],
-          .segment_interpolation_value = result->segment2_interval[0]};
-      search_budget -=
-          DistanceBetween(outline_segment.start,
-                          outline_segment.Lerp(result->segment1_interval[0]));
+          .outline_interpolation_value = result->first,
+          .segment_interpolation_value = segment_interpolation_value};
+      search_budget -= DistanceBetween(outline_segment.start, position);
       return {.segment_intersection = intersection,
               .remaining_search_budget = std::max(0.f, search_budget)};
     }
@@ -133,14 +144,14 @@ OutlineIntersectionResult FindOutlineIntersection(
     uint32_t last = outline[outline.Size() - 1];
     Point last_position = mesh.GetPosition(last);
     Segment outline_segment = {.start = last_position, .end = last_position};
-    std::optional<LegacySegmentIntersection> result =
-        LegacyIntersection(outline_segment, segment);
+    std::optional<std::pair<float, float>> result =
+        SegmentIntersectionRatio(outline_segment, segment);
     if (result.has_value()) {
       OutlineIntersectionResult::SegmentIntersection intersection = {
           .starting_index = outline.Size() - 1,
           .ending_index = outline.Size() - 1,
-          .outline_interpolation_value = result->segment1_interval[0],
-          .segment_interpolation_value = result->segment2_interval[0]};
+          .outline_interpolation_value = result->first,
+          .segment_interpolation_value = result->second};
       return {.segment_intersection = intersection,
               .remaining_search_budget = std::max(0.f, search_budget)};
     }
