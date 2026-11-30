@@ -22,6 +22,7 @@
 #include "absl/strings/str_format.h"
 #include "absl/strings/string_view.h"
 #include "ink/geometry/mesh.h"
+#include "ink/geometry/mesh_format.h"
 #include "ink/geometry/mesh_test_helpers.h"
 #include "ink/geometry/mutable_mesh.h"
 #include "ink/geometry/point.h"
@@ -46,6 +47,31 @@ void BM_AsMesh(benchmark::State& state) {
   }
 }
 BENCHMARK(BM_AsMesh)->DenseRange(0, kTestMeshFiles.size() - 1);
+
+void BM_AsMeshWithOmittedAttributes(benchmark::State& state) {
+  state.SetLabel(absl::StrFormat("mesh: %s", kTestMeshFiles[state.range(0)]));
+
+  absl::StatusOr<Mesh> mesh = LoadMesh(kTestMeshFiles[state.range(0)]);
+  ABSL_CHECK_OK(mesh);
+  MutableMesh mutable_mesh = MutableMesh::FromMesh(*mesh);
+  // Omit the attributes that `InProgressStroke::CopyToStroke` typically omits
+  // when retaining only attributes used by a basic solid-color brush.
+  constexpr std::array<MeshFormat::AttributeId, 4> kOmitAttributes = {
+      MeshFormat::AttributeId::kColorShiftHcl,
+      MeshFormat::AttributeId::kOpacityShift,
+      MeshFormat::AttributeId::kSurfaceUv,
+      MeshFormat::AttributeId::kPaintAnimationOffset,
+  };
+
+  for (auto s : state) {
+    auto immutable_mesh =
+        mutable_mesh.AsMeshes(/*packing_params_overrides=*/{}, kOmitAttributes);
+    ABSL_CHECK_OK(immutable_mesh);
+    benchmark::DoNotOptimize(immutable_mesh);
+  }
+}
+BENCHMARK(BM_AsMeshWithOmittedAttributes)
+    ->DenseRange(0, kTestMeshFiles.size() - 1);
 
 void BM_GetVerticesAndTriangles(benchmark::State& state) {
   state.SetLabel(absl::StrFormat("mesh: %s", kTestMeshFiles[state.range(0)]));

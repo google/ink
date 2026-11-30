@@ -26,7 +26,6 @@
 #include "absl/algorithm/container.h"
 #include "absl/base/nullability.h"
 #include "absl/container/flat_hash_map.h"
-#include "absl/container/flat_hash_set.h"
 #include "absl/container/inlined_vector.h"
 #include "absl/log/absl_check.h"
 #include "absl/log/absl_log.h"
@@ -35,6 +34,7 @@
 #include "absl/status/statusor.h"
 #include "absl/strings/substitute.h"
 #include "absl/types/span.h"
+#include "ink/geometry/internal/mesh_constants.h"
 #include "ink/geometry/mesh_format.h"
 #include "ink/geometry/mesh_packing_types.h"
 #include "ink/geometry/point.h"
@@ -911,11 +911,22 @@ absl::StatusOr<CodingParamsArray> ComputeCodingParamsArray(
   return coding_params_array;
 }
 
+namespace {
+
+struct KeptAttribute {
+  uint8_t original_index;
+  MeshFormat::AttributeType type;
+  uint16_t packed_offset;
+  uint8_t packed_width;
+};
+
+}  // namespace
+
 std::vector<std::byte> CopyAndPackPartitionVertices(
     absl::Span<const std::byte> unpacked_vertex_data,
     absl::Span<const uint32_t> partition_vertex_indices,
     const MeshFormat& original_format,
-    const absl::flat_hash_set<MeshFormat::AttributeId>& omit_set,
+    absl::Span<const MeshFormat::AttributeId> omit_attributes,
     const CodingParamsArray& packing_params_array,
     const absl::flat_hash_map<uint32_t, Point>& override_vertex_positions) {
   // These should all be guaranteed by logic in `MutableMesh`.
@@ -930,32 +941,41 @@ std::vector<std::byte> CopyAndPackPartitionVertices(
   absl::Span<const MeshFormat::Attribute> original_attrs =
       original_format.Attributes();
 
+  absl::InlinedVector<KeptAttribute, kMaxVertexAttributes> kept_attrs;
+  uint16_t current_packed_offset = 0;
+  for (uint8_t original_attr_idx = 0; original_attr_idx < original_attrs.size();
+       ++original_attr_idx) {
+    const MeshFormat::Attribute& original_attr =
+        original_attrs[original_attr_idx];
+    if (absl::c_linear_search(omit_attributes, original_attr.id)) continue;
+    kept_attrs.push_back({
+        .original_index = original_attr_idx,
+        .type = original_attr.type,
+        .packed_offset = current_packed_offset,
+        .packed_width = original_attr.packed_width,
+    });
+    current_packed_offset += original_attr.packed_width;
+  }
+  const size_t packed_vertex_stride = current_packed_offset;
+
   // These should also be guaranteed by logic in `MutableMesh`.
-  size_t n_original_attrs = original_attrs.size();
-  ABSL_CHECK_GT(n_original_attrs, omit_set.size());
-  size_t n_packed_attrs = n_original_attrs - omit_set.size();
-  ABSL_CHECK_EQ(packing_params_array.Size(), n_packed_attrs)
+  ABSL_CHECK(!kept_attrs.empty());
+  ABSL_CHECK_EQ(packing_params_array.Size(), kept_attrs.size())
       << "Wrong number of packing params";
   // This one we only DCHECK, for performance reasons.
   ABSL_DCHECK_LT(*absl::c_max_element(partition_vertex_indices),
                  n_original_vertices)
       << "Partition refers to non-existent vertex";
 
-  size_t packed_vertex_stride = 0;
-  std::vector<size_t> packed_attribute_offsets;
-  packed_attribute_offsets.reserve(n_packed_attrs);
-  for (MeshFormat::Attribute original_attr : original_attrs) {
-    if (omit_set.contains(original_attr.id)) continue;
-    packed_attribute_offsets.push_back(packed_vertex_stride);
-    packed_vertex_stride += original_attr.packed_width;
-  }
+  const bool has_overrides = !override_vertex_positions.empty();
+  const uint8_t position_attr_index = original_format.PositionAttributeIndex();
 
   // Returns the unpacked attribute value read from `unpacked_vertex_data` or
   // the override position, if applicable.
   auto get_unpacked_attribute_value =
       [&](uint32_t original_vertex_index,
-          int original_attribute_index) -> SmallArray<float, 4> {
-    if (original_attribute_index == original_format.PositionAttributeIndex()) {
+          uint8_t original_attribute_index) -> SmallArray<float, 4> {
+    if (has_overrides && original_attribute_index == position_attr_index) {
       auto override_it = override_vertex_positions.find(original_vertex_index);
       if (override_it != override_vertex_positions.end()) {
         return {override_it->second.x, override_it->second.y};
@@ -973,19 +993,19 @@ std::vector<std::byte> CopyAndPackPartitionVertices(
        ++partition_vertex_idx) {
     uint32_t original_vertex_idx =
         partition_vertex_indices[partition_vertex_idx];
-    for (size_t original_attr_idx = 0, packed_attr_idx = 0;
-         original_attr_idx < n_original_attrs; ++original_attr_idx) {
-      MeshFormat::Attribute original_attr = original_attrs[original_attr_idx];
-      if (omit_set.contains(original_attr.id)) continue;
-      absl::Span<std::byte> packed_value = absl::MakeSpan(
-          &partition_vertex_data[partition_vertex_idx * packed_vertex_stride +
-                                 packed_attribute_offsets[packed_attr_idx]],
-          original_attr.packed_width);
+    std::byte* packed_vertex_start =
+        &partition_vertex_data[partition_vertex_idx * packed_vertex_stride];
+    for (size_t packed_attr_idx = 0; packed_attr_idx < kept_attrs.size();
+         ++packed_attr_idx) {
+      const KeptAttribute& kept_attr = kept_attrs[packed_attr_idx];
+      absl::Span<std::byte> packed_value =
+          absl::MakeSpan(packed_vertex_start + kept_attr.packed_offset,
+                         kept_attr.packed_width);
       mesh_internal::PackAttribute(
-          original_attr.type, packing_params_array[packed_attr_idx],
-          get_unpacked_attribute_value(original_vertex_idx, original_attr_idx),
+          kept_attr.type, packing_params_array[packed_attr_idx],
+          get_unpacked_attribute_value(original_vertex_idx,
+                                       kept_attr.original_index),
           packed_value);
-      ++packed_attr_idx;
     }
   }
 

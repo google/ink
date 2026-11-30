@@ -241,6 +241,16 @@ TEST(MeshFormatTest, ConstructionErrorBadAttributeId) {
                        HasSubstr("unrecognized AttributeId")));
 }
 
+TEST(MeshFormatTest, WithoutAttributesEmpty) {
+  absl::StatusOr<MeshFormat> original = MeshFormat::Create(
+      {{AttrType::kFloat4PackedInOneFloat, AttrId::kColorShiftHcl},
+       {AttrType::kFloat2PackedInOneFloat, AttrId::kPosition},
+       {AttrType::kFloat3PackedInTwoFloats, AttrId::kCustom0}},
+      MeshFormat::IndexFormat::k16BitUnpacked16BitPacked);
+  ASSERT_THAT(original, IsOk());
+  EXPECT_EQ(original->WithoutAttributes({}), original);
+}
+
 TEST(MeshFormatTest, WithoutAttributesRemoveOne) {
   absl::StatusOr<MeshFormat> original = MeshFormat::Create(
       {{AttrType::kFloat4PackedInOneFloat, AttrId::kColorShiftHcl},
@@ -255,6 +265,26 @@ TEST(MeshFormatTest, WithoutAttributesRemoveOne) {
   ASSERT_THAT(expected, IsOk());
   absl::StatusOr<MeshFormat> actual =
       original->WithoutAttributes({AttrId::kColorShiftHcl});
+  EXPECT_EQ(actual, expected);
+}
+
+TEST(MeshFormatTest, WithoutAttributesRemoveMultipleAndDuplicates) {
+  absl::StatusOr<MeshFormat> original = MeshFormat::Create(
+      {{AttrType::kFloat4PackedInOneFloat, AttrId::kColorShiftHcl},
+       {AttrType::kFloat2PackedInOneFloat, AttrId::kPosition},
+       {AttrType::kFloat3PackedInTwoFloats, AttrId::kCustom0},
+       {AttrType::kFloat3PackedInTwoFloats, AttrId::kCustom2},
+       {AttrType::kFloat3PackedInTwoFloats, AttrId::kCustom1}},
+      MeshFormat::IndexFormat::k16BitUnpacked16BitPacked);
+  ASSERT_THAT(original, IsOk());
+  absl::StatusOr<MeshFormat> expected = MeshFormat::Create(
+      {{AttrType::kFloat2PackedInOneFloat, AttrId::kPosition},
+       {AttrType::kFloat3PackedInTwoFloats, AttrId::kCustom1}},
+      MeshFormat::IndexFormat::k16BitUnpacked16BitPacked);
+  ASSERT_THAT(expected, IsOk());
+  absl::StatusOr<MeshFormat> actual =
+      original->WithoutAttributes({AttrId::kCustom0, AttrId::kCustom2,
+                                   AttrId::kColorShiftHcl, AttrId::kCustom0});
   EXPECT_EQ(actual, expected);
 }
 

@@ -2363,6 +2363,58 @@ TEST(MeshPackingTest,
                                             0})));     // color
 }
 
+TEST(MeshPackingTest,
+     CopyAndPackPartitionVerticesCustomFormatWithOmittedAttributes) {
+  absl::StatusOr<MeshFormat> format = MeshFormat::Create(
+      {{AttrType::kFloat1Unpacked, AttrId::kCustom0},
+       {AttrType::kFloat2PackedInOneFloat, AttrId::kPosition},
+       {AttrType::kFloat4PackedInOneFloat, AttrId::kColorShiftHcl}},
+      MeshFormat::IndexFormat::k16BitUnpacked16BitPacked);
+  ASSERT_THAT(format, IsOk());
+  std::vector<std::byte> bytes =
+      AsByteVector<float>({30,                 // custom
+                           0,   10,            // position
+                           0,   0.5,  1, 1,    // color
+                           -10,                // custom
+                           50,  100,           // position
+                           0.5, 1,    0, 1,    // color
+                           60,                 // custom
+                           -50, -50,           // position
+                           1,   0,    0, 1,    // color
+                           -20,                // custom
+                           200, -200,          // position
+                           0,   0,    0, 0});  // color
+
+  CodingParamsArray unpacking_params_array(2);
+  {
+    absl::StatusOr<MeshAttributeCodingParams> unpacking_params =
+        ComputeCodingParams(AttrType::kFloat2PackedInOneFloat,
+                            {.minimum = {-50, -200}, .maximum = {200, 100}});
+    ASSERT_THAT(unpacking_params, IsOk());
+    unpacking_params_array[0] = *unpacking_params;
+  }
+  {
+    absl::StatusOr<MeshAttributeCodingParams> unpacking_params =
+        ComputeCodingParams(AttrType::kFloat4PackedInOneFloat,
+                            {.minimum = {0, 0, 0, 0}, .maximum = {1, 1, 1, 1}});
+    ASSERT_THAT(unpacking_params, IsOk());
+    unpacking_params_array[1] = *unpacking_params;
+  }
+
+  absl::flat_hash_map<uint32_t, Point> corrected_positions = {{0, {100, 20}},
+                                                              {3, {-10, 45}}};
+
+  EXPECT_THAT(CopyAndPackPartitionVertices(
+                  bytes, {0, 1, 3}, *format, {AttrId::kCustom0},
+                  unpacking_params_array, corrected_positions),
+              ElementsAreArray(AsByteVector<float>({10066875,  // position
+                                                    131071,    // color
+                                                    6713343,   // position
+                                                    8384575,   // color
+                                                    2686224,   // position
+                                                    0})));     // color
+}
+
 TEST(MeshPackingDeathTest, WriteTriangleIndicesWrongNumberOfIndices) {
 // There is no EXPECT_DEBUG_DEATH_IF_SUPPORTED, so we only run these when
 // compiled in debug mode.
@@ -2613,6 +2665,19 @@ TEST(MeshPackingDeathTest,
       CopyAndPackPartitionVertices(bytes, {0, 1, 3}, format, {},
                                    unpacking_params_array, {}),
       "Wrong number of packing params");
+}
+
+TEST(MeshPackingDeathTest, CopyAndPackPartitionVerticesAllAttributesOmitted) {
+  MeshFormat format;
+  std::vector<std::byte> bytes = AsByteVector<float>({0, 1,  //
+                                                      2, 3,  //
+                                                      4, 5,  //
+                                                      6, 7});
+  CodingParamsArray unpacking_params_array(0);
+  EXPECT_DEATH_IF_SUPPORTED(CopyAndPackPartitionVertices(
+                                bytes, {0, 1, 3}, format, {AttrId::kPosition},
+                                unpacking_params_array, {}),
+                            "");
 }
 
 TEST(MeshPackingDeathTest,

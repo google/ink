@@ -40,6 +40,7 @@
 #include "absl/strings/substitute.h"
 #include "absl/types/span.h"
 #include "ink/geometry/envelope.h"
+#include "ink/geometry/internal/mesh_constants.h"
 #include "ink/geometry/internal/mesh_packing.h"
 #include "ink/geometry/mesh.h"
 #include "ink/geometry/mesh_format.h"
@@ -149,20 +150,19 @@ namespace {
 
 mesh_internal::AttributeBoundsArray ComputeAttributeBoundsForPartition(
     const MutableMesh& mesh, const mesh_internal::PartitionInfo& partition,
-    const absl::flat_hash_set<MeshFormat::AttributeId>& omit_set) {
+    absl::Span<const uint8_t> kept_attribute_indices) {
   constexpr float kInf = std::numeric_limits<float>::infinity();
 
   ABSL_CHECK_GE(partition.vertex_indices.size(), 0u);
   absl::Span<const MeshFormat::Attribute> old_attributes =
       mesh.Format().Attributes();
-  size_t n_old_attrs = old_attributes.size();
-  ABSL_CHECK_GT(n_old_attrs, omit_set.size());
-  int n_new_attrs = n_old_attrs - omit_set.size();
-  mesh_internal::AttributeBoundsArray bounds_array(n_new_attrs);
-  for (size_t old_attr_idx = 0, new_attr_idx = 0; old_attr_idx < n_old_attrs;
-       ++old_attr_idx) {
+  ABSL_CHECK(!kept_attribute_indices.empty());
+  mesh_internal::AttributeBoundsArray bounds_array(
+      kept_attribute_indices.size());
+  for (size_t new_attr_idx = 0; new_attr_idx < kept_attribute_indices.size();
+       ++new_attr_idx) {
+    uint8_t old_attr_idx = kept_attribute_indices[new_attr_idx];
     MeshFormat::Attribute attribute = old_attributes[old_attr_idx];
-    if (omit_set.contains(attribute.id)) continue;
     int n_components = MeshFormat::ComponentCount(attribute.type);
     MeshAttributeBounds& bounds = bounds_array[new_attr_idx];
     bounds.minimum = SmallArray<float, 4>(n_components, kInf);
@@ -178,7 +178,6 @@ mesh_internal::AttributeBoundsArray ComputeAttributeBoundsForPartition(
             std::max(value[component_idx], bounds.maximum[component_idx]);
       }
     }
-    ++new_attr_idx;
   }
   return bounds_array;
 }
@@ -582,7 +581,7 @@ void RecordCorrectionAndAddNewFlippedTrisToQueue(
     // Sort the newly added triangles before adding them to the queue to be
     // fixed -- this keeps the algorithm deterministic.
     std::vector<uint32_t> newly_flipped_tris;
-    newly_flipped_tris.reserve(candidate.newly_fixed_adjacent_tris.size());
+    newly_flipped_tris.reserve(candidate.newly_flipped_adjacent_tris.size());
     absl::c_copy(candidate.newly_flipped_adjacent_tris,
                  std::back_inserter(newly_flipped_tris));
     absl::c_sort(newly_flipped_tris);
@@ -701,14 +700,18 @@ absl::StatusOr<absl::InlinedVector<Mesh, 1>> MutableMesh::AsMeshes(
   ABSL_ASSIGN_OR_RETURN(MeshFormat new_format,
                         format_.WithoutAttributes(omit_attributes));
 
-  absl::flat_hash_set<MeshFormat::AttributeId> omit_set(omit_attributes.begin(),
-                                                        omit_attributes.end());
+  absl::Span<const MeshFormat::Attribute> original_attrs = format_.Attributes();
+  absl::InlinedVector<uint8_t, mesh_internal::kMaxVertexAttributes>
+      kept_attribute_indices;
+  for (uint8_t attr_idx = 0; attr_idx < original_attrs.size(); ++attr_idx) {
+    if (!absl::c_linear_search(omit_attributes, original_attrs[attr_idx].id)) {
+      kept_attribute_indices.push_back(attr_idx);
+    }
+  }
 
   uint32_t n_vertices = VertexCount();
-  uint32_t n_attrs = format_.Attributes().size();
   for (uint32_t vertex_idx = 0; vertex_idx < n_vertices; ++vertex_idx) {
-    for (uint32_t attr_idx = 0; attr_idx < n_attrs; ++attr_idx) {
-      if (omit_set.contains(format_.Attributes()[attr_idx].id)) continue;
+    for (uint8_t attr_idx : kept_attribute_indices) {
       SmallArray<float, 4> value = FloatVertexAttribute(vertex_idx, attr_idx);
       if (!absl::c_all_of(value.Values(), ink_internal::IsFinite)) {
         return absl::FailedPreconditionError(absl::Substitute(
@@ -730,8 +733,8 @@ absl::StatusOr<absl::InlinedVector<Mesh, 1>> MutableMesh::AsMeshes(
   absl::InlinedVector<mesh_internal::AttributeBoundsArray, 1>
       partition_attribute_bounds(partitions.size());
   for (size_t i = 0; i < partitions.size(); ++i) {
-    partition_attribute_bounds[i] =
-        ComputeAttributeBoundsForPartition(*this, partitions[i], omit_set);
+    partition_attribute_bounds[i] = ComputeAttributeBoundsForPartition(
+        *this, partitions[i], kept_attribute_indices);
   }
 
   // We use the total bounds to compute the packing params for all partitions so
@@ -749,12 +752,13 @@ absl::StatusOr<absl::InlinedVector<Mesh, 1>> MutableMesh::AsMeshes(
           *this, packing_params_array[new_format.PositionAttributeIndex()]);
 
   absl::InlinedVector<Mesh, 1> meshes;
+  meshes.reserve(partitions.size());
   for (size_t partition_idx = 0; partition_idx < partitions.size();
        ++partition_idx) {
     const mesh_internal::PartitionInfo& partition = partitions[partition_idx];
     std::vector<std::byte> partition_vertex_data =
         mesh_internal::CopyAndPackPartitionVertices(
-            vertex_data_, partition.vertex_indices, format_, omit_set,
+            vertex_data_, partition.vertex_indices, format_, omit_attributes,
             packing_params_array, corrected_vertex_positions);
 
     std::vector<std::byte> partition_index_data(3 * partition.triangles.size() *

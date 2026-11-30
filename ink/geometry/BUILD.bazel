@@ -430,7 +430,6 @@ cc_library(
         "//ink/geometry/internal:mesh_constants",
         "//ink/types:small_array",
         "@abseil-cpp//absl/algorithm:container",
-        "@abseil-cpp//absl/container:flat_hash_set",
         "@abseil-cpp//absl/log:absl_log",
         "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:statusor",
@@ -495,6 +494,7 @@ cc_library(
         ":rect",
         ":triangle",
         ":vec",
+        "//ink/geometry/internal:mesh_constants",
         "//ink/geometry/internal:mesh_packing",
         "//ink/types:small_array",
         "//ink/types/internal:float",
@@ -746,6 +746,7 @@ cc_test(
     srcs = ["mutable_mesh_benchmark.cc"],
     deps = [
         ":mesh",
+        ":mesh_format",
         ":mesh_test_helpers",
         ":mutable_mesh",
         ":point",

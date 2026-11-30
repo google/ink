@@ -14,16 +14,19 @@
 
 #include "ink/geometry/mesh_format.h"
 
+#include <array>
 #include <bitset>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
 #include "absl/algorithm/container.h"
-#include "absl/container/flat_hash_set.h"
 #include "absl/log/absl_log.h"
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
@@ -85,6 +88,12 @@ bool IsValidAttributeId(MeshFormat::AttributeId id) {
   return false;
 }
 
+using AttributeIdUint = std::underlying_type_t<MeshFormat::AttributeId>;
+static_assert(std::unsigned_integral<AttributeIdUint>);
+static_assert(sizeof(AttributeIdUint) < sizeof(size_t));
+using AttributeIdBitset =
+    std::bitset<size_t{std::numeric_limits<AttributeIdUint>::max()} + 1>;
+
 }  // namespace
 
 MeshFormat::MeshFormat()
@@ -106,7 +115,7 @@ absl::StatusOr<MeshFormat> MeshFormat::Create(
   }
 
   int position_attribute_index = -1;
-  std::bitset<256> attribute_ids;
+  AttributeIdBitset attribute_ids;
   for (size_t i = 0; i < attributes.size(); ++i) {
     AttributeType type = attributes[i].first;
     if (!IsValidAttributeType(type)) {
@@ -118,13 +127,13 @@ absl::StatusOr<MeshFormat> MeshFormat::Create(
     if (!IsValidAttributeId(id)) {
       return absl::InvalidArgumentError(absl::Substitute(
           "Attribute at index $0 has unrecognized AttributeId $1", i,
-          static_cast<uint8_t>(id)));
+          static_cast<AttributeIdUint>(id)));
     }
-    if (attribute_ids.test(static_cast<uint8_t>(id))) {
+    if (attribute_ids.test(static_cast<AttributeIdUint>(id))) {
       return absl::InvalidArgumentError(
           absl::Substitute("Found more than one $0 attribute", id));
     }
-    attribute_ids.set(static_cast<uint8_t>(id));
+    attribute_ids.set(static_cast<AttributeIdUint>(id));
     if (id == AttributeId::kPosition) {
       position_attribute_index = i;
     }
@@ -158,32 +167,46 @@ absl::StatusOr<MeshFormat> MeshFormat::Create(
 
 absl::StatusOr<MeshFormat> MeshFormat::WithoutAttributes(
     absl::Span<const AttributeId> attributes_to_remove) const {
-  absl::flat_hash_set<AttributeId> not_yet_removed(attributes_to_remove.begin(),
-                                                   attributes_to_remove.end());
-  if (not_yet_removed.contains(AttributeId::kPosition)) {
+  if (attributes_to_remove.empty()) {
+    return *this;
+  }
+  if (absl::c_linear_search(attributes_to_remove, AttributeId::kPosition)) {
     return absl::InvalidArgumentError(
         "cannot remove the kPosition attribute, because every MeshFormat must "
         "include it");
   }
 
-  std::vector<std::pair<AttributeType, AttributeId>> new_attributes;
-  if (Attributes().size() > attributes_to_remove.size()) {
-    new_attributes.reserve(Attributes().size() - attributes_to_remove.size());
+  AttributeIdBitset not_yet_removed;
+  for (AttributeId id : attributes_to_remove) {
+    not_yet_removed.set(static_cast<AttributeIdUint>(id));
   }
+
+  std::array<std::pair<AttributeType, AttributeId>,
+             mesh_internal::kMaxVertexAttributes>
+      new_attributes;
+  size_t new_attr_count = 0;
   for (Attribute attribute : Attributes()) {
-    if (not_yet_removed.erase(attribute.id)) {
+    AttributeIdUint id_bits = static_cast<AttributeIdUint>(attribute.id);
+    if (not_yet_removed.test(id_bits)) {
+      not_yet_removed.reset(id_bits);
       continue;
     }
-    new_attributes.emplace_back(attribute.type, attribute.id);
+    new_attributes[new_attr_count++] = {attribute.type, attribute.id};
   }
 
-  if (!not_yet_removed.empty()) {
-    return absl::InvalidArgumentError(
-        absl::StrCat("cannot remove the ", *not_yet_removed.begin(),
-                     " attribute, because this MeshFormat doesn't include it"));
+  if (not_yet_removed.any()) {
+    for (AttributeId id : attributes_to_remove) {
+      if (not_yet_removed.test(static_cast<AttributeIdUint>(id))) {
+        return absl::InvalidArgumentError(absl::StrCat(
+            "cannot remove the ", id,
+            " attribute, because this MeshFormat doesn't include it"));
+      }
+    }
   }
 
-  return MeshFormat::Create(new_attributes, GetIndexFormat());
+  return MeshFormat::Create(
+      absl::MakeConstSpan(new_attributes.data(), new_attr_count),
+      GetIndexFormat());
 }
 
 uint8_t MeshFormat::TotalComponentCount() const {
