@@ -14,16 +14,28 @@
 
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("@rules_rust//rust:defs.bzl", "rust_binary", "rust_test")
 load(":webgpu_shader.bzl", "generate_shader")
 
 package(
     default_visibility = ["//ink:__subpackages__"],
 )
 
+rust_binary(
+    name = "wgsl_to_glsl_naga",
+    srcs = ["wgsl_to_glsl_naga.rs"],
+    deps = ["@crates//:naga"],
+)
+
+rust_test(
+    name = "wgsl_to_glsl_naga_test",
+    crate = ":wgsl_to_glsl_naga",
+)
+
 generate_shader(
     name = "stroke_shader_metal_vertex",
     out = "StrokeShader_vertex.metal",
-    entry_point = "vertexMain",
+    entry_point = "vertexMainWebGpuAndMetal",
     format = "msl",
     wgsl = "StrokeShader.wgsl",
 )
@@ -33,6 +45,22 @@ generate_shader(
     out = "StrokeShader_fragment.metal",
     entry_point = "fragmentMain",
     format = "msl",
+    wgsl = "StrokeShader.wgsl",
+)
+
+generate_shader(
+    name = "stroke_shader_glsl_vertex",
+    out = "StrokeShader_vertex.glsl",
+    entry_point = "vertexMainGl",
+    format = "glsl",
+    wgsl = "StrokeShader.wgsl",
+)
+
+generate_shader(
+    name = "stroke_shader_glsl_fragment",
+    out = "StrokeShader_fragment.glsl",
+    entry_point = "fragmentMain",
+    format = "glsl",
     wgsl = "StrokeShader.wgsl",
 )
 
@@ -91,6 +119,8 @@ build_test(
     name = "generate_shaders_build_test",
     targets = [
         ":embedded_shaders",
+        ":stroke_shader_glsl_fragment",
+        ":stroke_shader_glsl_vertex",
         ":stroke_shader_metal_fragment",
         ":stroke_shader_metal_vertex",
     ],

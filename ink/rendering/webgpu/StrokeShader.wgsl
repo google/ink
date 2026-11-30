@@ -161,10 +161,14 @@ struct Uniforms {
   lastInputPos: vec2<f32>,
 
   // ===========================================================================
-  // ********* Only 4 bytes used, padding added to make 16 bytes total *********
+  // ********* Only 8 bytes used, padding added to make 16 bytes total *********
   // ===========================================================================
   paintAnimationProgress: f32,
-  padding0: u32,
+  // Non-zero when rendering to a non-sRGB framebuffer (e.g., an OpenGL ES 3.0+
+  // `GL_RGBA8` default surface) so the fragment shader applies linear-to-sRGB
+  // encoding before output. Zero for sRGB render targets (WebGPU, Metal, and
+  // OpenGL `GL_SRGB8_ALPHA8` framebuffers).
+  encodeOutputAsSrgb: u32,
   padding1: u32,
   padding2: u32,
 
@@ -536,9 +540,79 @@ fn ubyte4AsF32To4xF32In0To255(ubyte4AsF32: f32) -> vec4<f32> {
   return vec4<f32>(ubyte4As4xU8);
 }
 
-@vertex
-fn vertexMain(@builtin(vertex_index) vertexID: u32) -> VertexOut {
+fn linearChannelToSrgb(c: f32) -> f32 {
+  let clamped = clamp(c, 0.0, 1.0);
+  if (clamped <= 0.0031308) {
+    return clamped * 12.92;
+  }
+  return 1.055 * pow(clamped, 1.0 / 2.4) - 0.055;
+}
+
+fn encodePremulLinearToSrgb(premulLinear: vec4<f32>) -> vec4<f32> {
+  if (premulLinear.a <= 0.0) {
+    return vec4<f32>(0.0, 0.0, 0.0, 0.0);
+  }
+  let straight = premulLinear.rgb / premulLinear.a;
+  let srgb = vec3<f32>(
+    linearChannelToSrgb(straight.r),
+    linearChannelToSrgb(straight.g),
+    linearChannelToSrgb(straight.b)
+  );
+  return vec4<f32>(srgb * premulLinear.a, premulLinear.a);
+}
+
+fn finalizeVertexOut(
+    posIn: vec2<f32>,
+    opacityShift: f32,
+    sideDerivativeAndLabel: vec3<f32>,
+    forwardDerivativeAndLabel: vec3<f32>,
+    hclShift: vec3<f32>,
+    surfaceUV: vec2<f32>,
+    particleAnimationOffset: f32,
+    aaEnabled: bool) -> VertexOut {
   var out: VertexOut;
+  var pos = posIn;
+  var pixelsPerDimension = vec2<f32>(0.0, 0.0);
+  var normalizedToEdgeLRFB = vec4<f32>(0.0, 0.0, 0.0, 0.0);
+  var outsetPixelsLRFB = vec4<f32>(0.0, 0.0, 0.0, 0.0);
+
+  if (aaEnabled) {
+    let objectToCanvasLinearComponent = mat2x2<f32>(
+      uniforms.objectToCanvasTransform[0].xy,
+      uniforms.objectToCanvasTransform[1].xy
+    );
+
+    pos += calculateAntialiasingAndPositionOutset(
+      sideDerivativeAndLabel,
+      forwardDerivativeAndLabel,
+      objectToCanvasLinearComponent,
+      &pixelsPerDimension,
+      &normalizedToEdgeLRFB,
+      &outsetPixelsLRFB
+    );
+  }
+
+  out.aaPixelsPerDimension = pixelsPerDimension;
+  out.particleAnimationOffset = particleAnimationOffset;
+  out.unusedPadding = 0.0;
+  out.aaNormalizedToEdgeLRFB = normalizedToEdgeLRFB;
+  out.aaOutsetPixelsLRFB = outsetPixelsLRFB;
+
+  out.positionInStrokeCoords = pos;
+  out.surfaceUV = surfaceUV;
+  out.position = uniforms.projectionTransform *
+    uniforms.objectToCanvasTransform * vec4<f32>(pos, 0.0, 1.0);
+
+  out.color =
+      applyHCLAndOpacityShift(hclShift, opacityShift, uniforms.colorOklab);
+
+  return out;
+}
+
+// Vertex entry point for the WebGPU and Metal renderers (reads from the
+// `vertices` storage buffer).
+@vertex
+fn vertexMainWebGpuAndMetal(@builtin(vertex_index) vertexID: u32) -> VertexOut {
   let isPackedVertexData = uniforms.vertexStride > 0;
   let aaEnabled =
       uniforms.sideDerivativeAndLabelOffset >= 0 &&
@@ -634,43 +708,106 @@ fn vertexMain(@builtin(vertex_index) vertexID: u32) -> VertexOut {
     }
   }
 
-  var pixelsPerDimension = vec2<f32>(0.0, 0.0);
-  var normalizedToEdgeLRFB = vec4<f32>(0.0, 0.0, 0.0, 0.0);
-  var outsetPixelsLRFB = vec4<f32>(0.0, 0.0, 0.0, 0.0);
-
-  if (aaEnabled) {
-    let objectToCanvasLinearComponent = mat2x2<f32>(
-      uniforms.objectToCanvasTransform[0].xy,
-      uniforms.objectToCanvasTransform[1].xy
-    );
-
-    pos += calculateAntialiasingAndPositionOutset(
-      sideDerivativeAndLabel,
-      forwardDerivativeAndLabel,
-      objectToCanvasLinearComponent,
-      &pixelsPerDimension,
-      &normalizedToEdgeLRFB,
-      &outsetPixelsLRFB
-    );
-  }
-
-  out.aaPixelsPerDimension = pixelsPerDimension;
-  out.particleAnimationOffset = particleAnimationOffset;
-  out.unusedPadding = 0.0;
-  out.aaNormalizedToEdgeLRFB = normalizedToEdgeLRFB;
-  out.aaOutsetPixelsLRFB = outsetPixelsLRFB;
-
-  out.positionInStrokeCoords = pos;
-  out.surfaceUV = surfaceUV;
-  out.position = uniforms.projectionTransform *
-    uniforms.objectToCanvasTransform * vec4<f32>(pos, 0.0, 1.0);
-
-  out.color =
-      applyHCLAndOpacityShift(hclShift, opacityShift, uniforms.colorOklab);
-
-  return out;
+  return finalizeVertexOut(
+    pos,
+    opacityShift,
+    sideDerivativeAndLabel,
+    forwardDerivativeAndLabel,
+    hclShift,
+    surfaceUV,
+    particleAnimationOffset,
+    aaEnabled
+  );
 }
 
+// Vertex input layout for OpenGL ES 3.0+. Uses VAO vertex attributes rather
+// than shader storage buffers (`var<storage, read> vertices`) because OpenGL ES
+// 3.0 does not support SSBOs (and `GL_MAX_VERTEX_SHADER_STORAGE_BLOCKS` has a
+// spec minimum of 0 in OpenGL ES 3.1). Attributes are bound via VAOs at fixed
+// locations 0..4: packed `kUByte4` attributes use `GL_UNSIGNED_BYTE` with
+// `normalized = GL_FALSE` (delivering `[0, 255]` floats directly), and unpacked
+// `kFloat3` attributes use `GL_FLOAT` with `size = 3`.
+struct GlVertexIn {
+  @location(0) positionAndOpacityShift: vec4<f32>,
+  @location(1) hclShift: vec4<f32>,
+  @location(2) sideDerivativeAndLabel: vec4<f32>,
+  @location(3) forwardDerivativeAndLabel: vec4<f32>,
+  @location(4) surfaceUvAndPaintAnimationOffset: vec4<f32>,
+}
+
+@vertex
+fn vertexMainGl(in: GlVertexIn) -> VertexOut {
+  let isPackedVertexData = uniforms.vertexStride > 0;
+  let aaEnabled =
+      uniforms.sideDerivativeAndLabelOffset >= 0 &&
+      uniforms.forwardDerivativeAndLabelOffset >= 0;
+  let surfaceUvEnabled = uniforms.surfaceUvAndPaintAnimationOffsetOffset >= 0;
+  let hclShiftEnabled = uniforms.hclShiftOffset >= 0;
+
+  var pos = vec2<f32>(0.0, 0.0);
+  var opacityShift = 0.0;
+  var sideDerivativeAndLabel = vec3<f32>(0.0, 0.0, 0.0);
+  var forwardDerivativeAndLabel = vec3<f32>(0.0, 0.0, 0.0);
+  var hclShift = vec3<f32>(0.0, 0.0, 0.0);
+  var surfaceUV = vec2<f32>(0.0, 0.0);
+  var particleAnimationOffset = 0.0;
+
+  if (isPackedVertexData) {
+    let positionAndOpacityShift = unpackPositionAndOpacityShift(
+      uniforms.positionUnpackingTransform,
+      in.positionAndOpacityShift);
+    pos = positionAndOpacityShift.xy;
+    opacityShift = positionAndOpacityShift.z;
+
+    if (aaEnabled) {
+      sideDerivativeAndLabel = unpackDerivativeAndLabel(
+        uniforms.sideDerivativeUnpackingTransform,
+        in.sideDerivativeAndLabel);
+      forwardDerivativeAndLabel = unpackDerivativeAndLabel(
+        uniforms.forwardDerivativeUnpackingTransform,
+        in.forwardDerivativeAndLabel);
+    }
+
+    if (hclShiftEnabled) {
+      hclShift = unpackHCLColorShift(in.hclShift);
+    }
+    if (surfaceUvEnabled) {
+      let surfaceUvAndPaintAnimationOffset =
+        unpackSurfaceUvAndPaintAnimationOffset(
+          in.surfaceUvAndPaintAnimationOffset);
+      surfaceUV = surfaceUvAndPaintAnimationOffset.xy;
+      particleAnimationOffset = surfaceUvAndPaintAnimationOffset.z;
+    }
+  } else {
+    pos = in.positionAndOpacityShift.xy;
+    opacityShift = in.positionAndOpacityShift.z;
+
+    if (aaEnabled) {
+      sideDerivativeAndLabel = in.sideDerivativeAndLabel.xyz;
+      forwardDerivativeAndLabel = in.forwardDerivativeAndLabel.xyz;
+    }
+    if (surfaceUvEnabled) {
+      surfaceUV = in.surfaceUvAndPaintAnimationOffset.xy;
+      particleAnimationOffset = in.surfaceUvAndPaintAnimationOffset.z;
+    }
+    if (hclShiftEnabled) {
+      hclShift = in.hclShift.xyz;
+    }
+  }
+
+  return finalizeVertexOut(
+    pos,
+    opacityShift,
+    sideDerivativeAndLabel,
+    forwardDerivativeAndLabel,
+    hclShift,
+    surfaceUV,
+    particleAnimationOffset,
+    aaEnabled
+  );
+}
+
+// Shared fragment entry point used by the WebGPU, Metal, and OpenGL renderers.
 @fragment
 fn fragmentMain(in: VertexOut) -> @location(0) vec4<f32> {
   let aaEnabled =
@@ -686,6 +823,9 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4<f32> {
   }
 
   if (uniforms.textureLayerCount == 0u) {
+    if (uniforms.encodeOutputAsSrgb != 0u) {
+      return encodePremulLinearToSrgb(color);
+    }
     return color;
   }
 
@@ -784,11 +924,15 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4<f32> {
     }
   }
 
-  return blend(
+  let result = blend(
     blendedTexColor,
     color,
     uniforms.layers[uniforms.textureLayerCount - 1u].blendMode
   );
+  if (uniforms.encodeOutputAsSrgb != 0u) {
+    return encodePremulLinearToSrgb(result);
+  }
+  return result;
 }
 
 // Full-screen triangle vertex and fragment entry points used only by the WebGPU
@@ -800,7 +944,7 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4<f32> {
 // stroke pipeline), so WebGPU uses a dedicated stencil-clear pipeline with
 // these minimal entry points.
 @vertex
-fn clearVertexMain(
+fn clearVertexMainWebGpu(
   @builtin(vertex_index) vertexIndex: u32
 ) -> @builtin(position) vec4<f32> {
   let pos = array<vec2<f32>, 3>(
@@ -812,4 +956,4 @@ fn clearVertexMain(
 }
 
 @fragment
-fn clearFragmentMain() {}
+fn clearFragmentMainWebGpu() {}

@@ -167,7 +167,8 @@ class WebGpuRenderer {
     std::array<float, 2> first_input_pos = {0.0f, 0.0f};
     std::array<float, 2> last_input_pos = {0.0f, 0.0f};
     float paint_animation_progress = 0.0f;
-    uint32_t padding0 = 0;
+    // Unused in the WebGPU renderer; only used by the OpenGL renderer.
+    uint32_t unused_encode_output_as_srgb = 0;
     uint32_t padding1 = 0;
     uint32_t padding2 = 0;
     std::array<ShaderTextureLayer, 4> layers = {};
