@@ -69,21 +69,6 @@ using fuzztest::UniqueElementsContainerOf;
 using fuzztest::VariantOf;
 using fuzztest::VectorOf;
 
-enum class DomainVariant {
-  kValid,
-  kValidAndSerializable,
-};
-
-// Declare the DomainVariant versions of public functions, so that they can be
-// referenced before they're defined.
-Domain<Brush> ValidBrush(DomainVariant variant);
-Domain<BrushFamily> ValidBrushFamily(DomainVariant variant);
-Domain<BrushCoat> ValidBrushCoat(DomainVariant variant);
-Domain<BrushPaint> ValidBrushPaint(DomainVariant variant);
-Domain<BrushTip> ValidBrushTip(DomainVariant variant);
-Domain<BrushBehavior> ValidBrushBehavior(DomainVariant variant);
-Domain<BrushBehavior::Node> ValidBrushBehaviorNode(DomainVariant variant);
-
 Domain<float> FiniteNonNegativeFloat() {
   return Filter([](float value) { return std::isfinite(value); },
                 NonNegative<float>());
@@ -227,9 +212,8 @@ Domain<BrushBehavior::Source> ArbitraryBrushBehaviorSource() {
 // LINT.ThenChange(brush_behavior.h:source)
 
 // LINT.IfChange(target)
-Domain<BrushBehavior::Target> ArbitraryBrushBehaviorTarget(
-    DomainVariant variant) {
-  std::vector<BrushBehavior::Target> targets = {
+Domain<BrushBehavior::Target> ArbitraryBrushBehaviorTarget() {
+  return ElementOf({
       BrushBehavior::Target::kWidthMultiplier,
       BrushBehavior::Target::kHeightMultiplier,
       BrushBehavior::Target::kSizeMultiplier,
@@ -246,11 +230,7 @@ Domain<BrushBehavior::Target> ArbitraryBrushBehaviorTarget(
       BrushBehavior::Target::kChromaMultiplier,
       BrushBehavior::Target::kLightnessOffset,
       BrushBehavior::Target::kOpacityMultiplier,
-  };
-  if (variant == DomainVariant::kValidAndSerializable) {
-    std::erase(targets, BrushBehavior::Target::kPaintAnimationProgressOffset);
-  }
-  return ElementOf(targets);
+  });
 }
 // LINT.ThenChange(brush_behavior.h:target)
 
@@ -385,10 +365,9 @@ Domain<BrushBehavior::InterpolationNode> ValidBrushBehaviorInterpolationNode() {
       ArbitraryBrushBehaviorInterpolation());
 }
 
-Domain<BrushBehavior::TargetNode> ValidBrushBehaviorTargetNode(
-    DomainVariant variant) {
-  return StructOf<BrushBehavior::TargetNode>(
-      ArbitraryBrushBehaviorTarget(variant), ArrayOfTwoFiniteDistinctFloats());
+Domain<BrushBehavior::TargetNode> ValidBrushBehaviorTargetNode() {
+  return StructOf<BrushBehavior::TargetNode>(ArbitraryBrushBehaviorTarget(),
+                                             ArrayOfTwoFiniteDistinctFloats());
 }
 
 Domain<BrushBehavior::PolarTargetNode> ValidBrushBehaviorPolarTargetNode() {
@@ -474,8 +453,7 @@ ValidBrushBehaviorNodeSubtreeWithMaxDepth(int max_depth) {
 
 // A domain over all valid behavior node trees (i.e. with a terminal node at the
 // root).
-Domain<std::vector<BrushBehavior::Node>> ValidBrushBehaviorNodeTree(
-    DomainVariant variant) {
+Domain<std::vector<BrushBehavior::Node>> ValidBrushBehaviorNodeTree() {
   return OneOf(
       Map(
           [](const std::vector<BrushBehavior::Node>& input,
@@ -486,7 +464,7 @@ Domain<std::vector<BrushBehavior::Node>> ValidBrushBehaviorNodeTree(
           },
           // Arbitrarily limit the tree depth to prevent resource exhaustion.
           ValidBrushBehaviorNodeSubtreeWithMaxDepth(5),
-          ValidBrushBehaviorTargetNode(variant)),
+          ValidBrushBehaviorTargetNode()),
       Map(
           [](const std::vector<BrushBehavior::Node>& angle_input,
              const std::vector<BrushBehavior::Node>& magnitude_input,
@@ -505,8 +483,7 @@ Domain<std::vector<BrushBehavior::Node>> ValidBrushBehaviorNodeTree(
 
 // A domain over all valid behavior node forests (i.e. containing zero or more
 // complete trees, each with a terminal node at the root).
-Domain<std::vector<BrushBehavior::Node>> ValidBrushBehaviorNodeForest(
-    DomainVariant variant) {
+Domain<std::vector<BrushBehavior::Node>> ValidBrushBehaviorNodeForest() {
   return Map(
       [](const std::vector<std::vector<BrushBehavior::Node>>& trees) {
         std::vector<BrushBehavior::Node> result;
@@ -515,45 +492,7 @@ Domain<std::vector<BrushBehavior::Node>> ValidBrushBehaviorNodeForest(
         }
         return result;
       },
-      VectorOf(ValidBrushBehaviorNodeTree(variant)));
-}
-
-Domain<Brush> ValidBrush(DomainVariant variant) {
-  return Map(
-      [](const BrushFamily& family, const Color& color,
-         std::pair<float, float> size_and_epsilon) {
-        return Brush::Create(family, color, size_and_epsilon.first,
-                             size_and_epsilon.second)
-            .value();
-      },
-      ValidBrushFamily(variant), ArbitraryColor(),
-      PairOfFinitePositiveDescendingFloats());
-}
-
-Domain<BrushBehavior> ValidBrushBehavior(DomainVariant variant) {
-  return StructOf<BrushBehavior>(ValidBrushBehaviorNodeForest(variant),
-                                 Arbitrary<std::string>());
-}
-
-Domain<BrushBehavior::Node> ValidBrushBehaviorNode(DomainVariant variant) {
-  return VariantOf(
-      ValidBrushBehaviorSourceNode(), ValidBrushBehaviorConstantNode(),
-      ValidBrushBehaviorNoiseNode(), ValidBrushBehaviorToolTypeFilterNode(),
-      ValidBrushBehaviorDampingNode(), ValidBrushBehaviorResponseNode(),
-      ValidBrushBehaviorIntegralNode(), ValidBrushBehaviorBinaryOpNode(),
-      ValidBrushBehaviorInterpolationNode(),
-      ValidBrushBehaviorTargetNode(variant),
-      ValidBrushBehaviorPolarTargetNode());
-}
-
-Domain<BrushCoat> ValidBrushCoat(DomainVariant variant) {
-  return StructOf<BrushCoat>(ValidBrushTip(variant),
-                             Map(
-                                 [](const std::vector<BrushPaint>& paints) {
-                                   return absl::InlinedVector<BrushPaint, 1>(
-                                       paints.begin(), paints.end());
-                                 },
-                                 NonEmpty(VectorOf(ValidBrushPaint(variant)))));
+      VectorOf(ValidBrushBehaviorNodeTree()));
 }
 
 Domain<BrushFamily::Metadata> ArbitraryBrushFamilyMetadata() {
@@ -561,19 +500,71 @@ Domain<BrushFamily::Metadata> ArbitraryBrushFamilyMetadata() {
                                          Arbitrary<std::string>());
 }
 
-Domain<BrushFamily> ValidBrushFamily(DomainVariant variant) {
+}  // namespace
+
+Domain<Brush> ValidBrush() {
+  return Map(
+      [](const BrushFamily& family, const Color& color,
+         std::pair<float, float> size_and_epsilon) {
+        return Brush::Create(family, color, size_and_epsilon.first,
+                             size_and_epsilon.second)
+            .value();
+      },
+      ValidBrushFamily(), ArbitraryColor(),
+      PairOfFinitePositiveDescendingFloats());
+}
+
+Domain<Brush> SerializableBrush() { return ValidBrush(); }
+
+Domain<BrushBehavior> ValidBrushBehavior() {
+  return StructOf<BrushBehavior>(ValidBrushBehaviorNodeForest(),
+                                 Arbitrary<std::string>());
+}
+
+Domain<BrushBehavior> SerializableBrushBehavior() {
+  return ValidBrushBehavior();
+}
+
+Domain<BrushBehavior::Node> ValidBrushBehaviorNode() {
+  return VariantOf(
+      ValidBrushBehaviorSourceNode(), ValidBrushBehaviorConstantNode(),
+      ValidBrushBehaviorNoiseNode(), ValidBrushBehaviorToolTypeFilterNode(),
+      ValidBrushBehaviorDampingNode(), ValidBrushBehaviorResponseNode(),
+      ValidBrushBehaviorIntegralNode(), ValidBrushBehaviorBinaryOpNode(),
+      ValidBrushBehaviorInterpolationNode(), ValidBrushBehaviorTargetNode(),
+      ValidBrushBehaviorPolarTargetNode());
+}
+
+Domain<BrushBehavior::Node> SerializableBrushBehaviorNode() {
+  return ValidBrushBehaviorNode();
+}
+
+Domain<BrushCoat> ValidBrushCoat() {
+  return StructOf<BrushCoat>(ValidBrushTip(),
+                             Map(
+                                 [](const std::vector<BrushPaint>& paints) {
+                                   return absl::InlinedVector<BrushPaint, 1>(
+                                       paints.begin(), paints.end());
+                                 },
+                                 NonEmpty(VectorOf(ValidBrushPaint()))));
+}
+
+Domain<BrushCoat> SerializableBrushCoat() { return ValidBrushCoat(); }
+
+Domain<float> ValidBrushEpsilon() { return FinitePositiveFloat(); }
+
+Domain<BrushFamily> ValidBrushFamily() {
   return Map(
       [](absl::Span<const BrushCoat> coats,
          const BrushFamily::InputModel& input_model,
          const BrushFamily::Metadata& metadata) {
         return BrushFamily::Create(coats, input_model, metadata).value();
       },
-      VectorOf(ValidBrushCoat(variant))
-          .WithMaxSize(BrushFamily::MaxBrushCoats()),
+      VectorOf(ValidBrushCoat()).WithMaxSize(BrushFamily::MaxBrushCoats()),
       ValidBrushFamilyInputModel(), ArbitraryBrushFamilyMetadata());
 }
 
-}  // namespace
+Domain<BrushFamily> SerializableBrushFamily() { return ValidBrushFamily(); }
 
 Domain<BrushFamily::InputModel> ValidBrushFamilyInputModel() {
   return VariantOf(StructOf<BrushFamily::PassthroughModel>(),
@@ -668,39 +659,25 @@ Domain<BrushPaint::StampingTexture>
 ValidBrushPaintStampingTextureWithAnimationParameters(
     int animation_frames, int animation_rows, int animation_columns,
     absl::Duration animation_duration,
-    BrushPaint::AnimationRepeatMode animation_repeat_mode,
-    DomainVariant variant) {
-  auto animation_frames_domain = Just(animation_frames);
-  auto animation_rows_domain = Just(animation_rows);
-  auto animation_columns_domain = Just(animation_columns);
-  auto animation_duration_domain = Just(animation_duration);
-  auto animation_repeat_mode_domain = Just(animation_repeat_mode);
-  if (variant == DomainVariant::kValidAndSerializable) {
-    animation_frames_domain = Just(1);
-    animation_rows_domain = Just(1);
-    animation_columns_domain = Just(1);
-    animation_duration_domain = Just(absl::Seconds(1));
-    animation_repeat_mode_domain =
-        Just(BrushPaint::AnimationRepeatMode::kRestart);
-  }
+    BrushPaint::AnimationRepeatMode animation_repeat_mode) {
   return StructOf<BrushPaint::StampingTexture>(
-      Arbitrary<std::string>(), animation_frames_domain, animation_rows_domain,
-      animation_columns_domain, animation_duration_domain,
-      animation_repeat_mode_domain, ArbitraryBrushPaintBlendMode());
+      Arbitrary<std::string>(), Just(animation_frames), Just(animation_rows),
+      Just(animation_columns), Just(animation_duration),
+      Just(animation_repeat_mode), ArbitraryBrushPaintBlendMode());
 }
 
-Domain<std::vector<BrushPaint::TextureLayer>> ValidBrushPaintStampingTextures(
-    DomainVariant variant) {
+Domain<std::vector<BrushPaint::TextureLayer>>
+ValidBrushPaintStampingTextures() {
   return FlatMap(
-      [=](std::tuple<int, int, int> animation_frames_rows_columns,
-          absl::Duration animation_duration,
-          BrushPaint::AnimationRepeatMode repeat_mode) {
+      [](std::tuple<int, int, int> animation_frames_rows_columns,
+         absl::Duration animation_duration,
+         BrushPaint::AnimationRepeatMode repeat_mode) {
         auto [frames, rows, columns] = animation_frames_rows_columns;
         return VectorOf(
                    BrushPaintTextureLayerOf(
                        ValidBrushPaintStampingTextureWithAnimationParameters(
                            frames, rows, columns, animation_duration,
-                           repeat_mode, variant)))
+                           repeat_mode)))
             .WithMaxSize(BrushPaint::MaxTextureLayers());
       },
       FlatMap(
@@ -718,11 +695,10 @@ Domain<std::vector<BrushPaint::TextureLayer>> ValidBrushPaintStampingTextures(
       ArbitraryBrushPaintAnimationRepeatMode());
 }
 
-Domain<std::vector<BrushPaint::TextureLayer>> ValidBrushPaintTextureLayers(
-    DomainVariant variant) {
+Domain<std::vector<BrushPaint::TextureLayer>> ValidBrushPaintTextureLayers() {
   // LINT.IfChange(texture_mapping)
   return OneOf(ValidBrushPaintTilingTextures(),
-               ValidBrushPaintStampingTextures(variant));
+               ValidBrushPaintStampingTextures());
   // LINT.ThenChange(brush_paint.h:texture_mapping)
 }
 
@@ -736,13 +712,17 @@ Domain<BrushPaint::SelfOverlap> ArbitraryBrushPaintSelfOverlap() {
 }
 // LINT.ThenChange(brush_paint.h:self_overlap)
 
-Domain<BrushPaint> ValidBrushPaint(DomainVariant variant) {
-  return StructOf<BrushPaint>(ValidBrushPaintTextureLayers(variant),
+}  // namespace
+
+Domain<BrushPaint> ValidBrushPaint() {
+  return StructOf<BrushPaint>(ValidBrushPaintTextureLayers(),
                               VectorOf(ValidColorFunction()),
                               ArbitraryBrushPaintSelfOverlap());
 }
 
-Domain<BrushTip> ValidBrushTip(DomainVariant variant) {
+Domain<BrushPaint> SerializableBrushPaint() { return ValidBrushPaint(); }
+
+Domain<BrushTip> ValidBrushTip() {
   return StructOf<BrushTip>(
       // To be valid, the tip scale components must each be finite and
       // non-negative, and cannot both be zero.
@@ -750,66 +730,10 @@ Domain<BrushTip> ValidBrushTip(DomainVariant variant) {
              StructOf<Vec>(FiniteNonNegativeFloat(), FiniteNonNegativeFloat())),
       InRange<float>(0.f, 1.f), AngleInRange(-kQuarterTurn, kQuarterTurn),
       InRange<float>(0.f, 1.f), FiniteAngle(), FiniteNonNegativeFloat(),
-      FiniteNonNegativeDuration32(), VectorOf(ValidBrushBehavior(variant)));
+      FiniteNonNegativeDuration32(), VectorOf(ValidBrushBehavior()));
 }
 
-}  // namespace
-
-Domain<Brush> ValidBrush() { return ValidBrush(DomainVariant::kValid); }
-
-Domain<Brush> SerializableBrush() {
-  return ValidBrush(DomainVariant::kValidAndSerializable);
-}
-
-Domain<BrushBehavior> ValidBrushBehavior() {
-  return ValidBrushBehavior(DomainVariant::kValid);
-}
-
-Domain<BrushBehavior> SerializableBrushBehavior() {
-  return ValidBrushBehavior(DomainVariant::kValidAndSerializable);
-}
-
-Domain<BrushBehavior::Node> ValidBrushBehaviorNode() {
-  return ValidBrushBehaviorNode(DomainVariant::kValid);
-}
-
-Domain<BrushBehavior::Node> SerializableBrushBehaviorNode() {
-  return ValidBrushBehaviorNode(DomainVariant::kValidAndSerializable);
-}
-
-Domain<BrushCoat> ValidBrushCoat() {
-  return ValidBrushCoat(DomainVariant::kValid);
-}
-
-Domain<BrushCoat> SerializableBrushCoat() {
-  return ValidBrushCoat(DomainVariant::kValidAndSerializable);
-}
-
-Domain<float> ValidBrushEpsilon() { return FinitePositiveFloat(); }
-
-Domain<BrushFamily> ValidBrushFamily() {
-  return ValidBrushFamily(DomainVariant::kValid);
-}
-
-Domain<BrushFamily> SerializableBrushFamily() {
-  return ValidBrushFamily(DomainVariant::kValidAndSerializable);
-}
-
-Domain<BrushPaint> ValidBrushPaint() {
-  return ValidBrushPaint(DomainVariant::kValid);
-}
-
-Domain<BrushPaint> SerializableBrushPaint() {
-  return ValidBrushPaint(DomainVariant::kValidAndSerializable);
-}
-
-Domain<BrushTip> ValidBrushTip() {
-  return ValidBrushTip(DomainVariant::kValid);
-}
-
-Domain<BrushTip> SerializableBrushTip() {
-  return ValidBrushTip(DomainVariant::kValidAndSerializable);
-}
+Domain<BrushTip> SerializableBrushTip() { return ValidBrushTip(); }
 
 Domain<ColorFunction> ValidColorFunction() {
   return StructOf<ColorFunction>(VariantOf(

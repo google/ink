@@ -426,7 +426,7 @@ proto::BrushBehavior::Target EncodeBrushBehaviorTarget(
       return proto::BrushBehavior::
           TARGET_POSITION_OFFSET_LATERAL_IN_MULTIPLES_OF_BRUSH_SIZE;
     case BrushBehavior::Target::kPaintAnimationProgressOffset:
-      return proto::BrushBehavior::TARGET_UNSPECIFIED;
+      return proto::BrushBehavior::TARGET_PAINT_ANIMATION_PROGRESS_OFFSET;
     case BrushBehavior::Target::kHueOffsetInRadians:
       return proto::BrushBehavior::TARGET_HUE_OFFSET_IN_RADIANS;
     case BrushBehavior::Target::kChromaMultiplier:
@@ -478,6 +478,8 @@ absl::StatusOr<BrushBehavior::Target> DecodeBrushBehaviorTarget(
         TARGET_POSITION_OFFSET_LATERAL_IN_MULTIPLES_OF_BRUSH_SIZE:
       return BrushBehavior::Target::
           kPositionOffsetLateralInMultiplesOfBrushSize;
+    case proto::BrushBehavior::TARGET_PAINT_ANIMATION_PROGRESS_OFFSET:
+      return BrushBehavior::Target::kPaintAnimationProgressOffset;
     default:
       return absl::InvalidArgumentError(absl::StrCat(
           "invalid ink.proto.BrushBehavior.Target value: ", target_proto));
@@ -1191,6 +1193,35 @@ absl::StatusOr<BrushPaint::BlendMode> DecodeBrushPaintBlendMode(
   }
 }
 
+proto::BrushPaint::TextureLayer::AnimationRepeatMode
+EncodeBrushPaintAnimationRepeatMode(
+    BrushPaint::AnimationRepeatMode animation_repeat_mode) {
+  switch (animation_repeat_mode) {
+    case BrushPaint::AnimationRepeatMode::kRestart:
+      return proto::BrushPaint::TextureLayer::ANIMATION_REPEAT_RESTART;
+    case BrushPaint::AnimationRepeatMode::kReverse:
+      return proto::BrushPaint::TextureLayer::ANIMATION_REPEAT_REVERSE;
+  }
+  return proto::BrushPaint::TextureLayer::ANIMATION_REPEAT_UNSPECIFIED;
+}
+
+absl::StatusOr<BrushPaint::AnimationRepeatMode>
+DecodeBrushPaintAnimationRepeatMode(
+    proto::BrushPaint::TextureLayer::AnimationRepeatMode
+        animation_repeat_mode_proto) {
+  switch (animation_repeat_mode_proto) {
+    case proto::BrushPaint::TextureLayer::ANIMATION_REPEAT_RESTART:
+      return BrushPaint::AnimationRepeatMode::kRestart;
+    case proto::BrushPaint::TextureLayer::ANIMATION_REPEAT_REVERSE:
+      return BrushPaint::AnimationRepeatMode::kReverse;
+    case proto::BrushPaint::TextureLayer::ANIMATION_REPEAT_UNSPECIFIED:
+    default:
+      return absl::InvalidArgumentError(absl::StrCat(
+          "invalid ink.proto.BrushPaint.AnimationRepeatMode value: ",
+          animation_repeat_mode_proto));
+  }
+}
+
 // An `EncodedTextureIdProvider` implementation that writes client texture IDs
 // unchanged (used by `EncodeBrushPaint` and `EncodeBrushCoat`). Defined as a
 // free function rather than an `EncodedTextureIdProvider` (`std::function`)
@@ -1243,10 +1274,21 @@ void EncodeBrushPaintTexture(Version version,
     layer_proto_out.set_mapping(
         proto::BrushPaint::TextureLayer::MAPPING_STAMPING);
     layer_proto_out.set_client_texture_id(encoded_texture_id);
+    // No need to encode the texture layer's animation parameters; if any were
+    // set to non-default values, then we wouldn't be using the legacy encoding,
+    // because the required brush version would be greater than or equal to
+    // kNewTextureLayerEncodingMinVersion.
   } else {
     proto::BrushPaint::StampingTexture* stamping_proto =
         layer_proto_out.mutable_stamping_texture();
     stamping_proto->set_client_texture_id(encoded_texture_id);
+    stamping_proto->set_animation_frames(layer.animation_frames);
+    stamping_proto->set_animation_rows(layer.animation_rows);
+    stamping_proto->set_animation_columns(layer.animation_columns);
+    stamping_proto->set_animation_duration_ms(
+        absl::ToInt64Milliseconds(layer.animation_duration));
+    stamping_proto->set_animation_repeat_mode(
+        EncodeBrushPaintAnimationRepeatMode(layer.animation_repeat_mode));
   }
   layer_proto_out.set_blend_mode(EncodeBrushPaintBlendMode(layer.blend_mode));
 }
@@ -1362,8 +1404,18 @@ absl::StatusOr<BrushPaint::TextureLayer> DecodeBrushPaintStampingTexture(
       std::string client_texture_id,
       get_client_texture_id(stamping_proto.client_texture_id()));
 
+  ABSL_ASSIGN_OR_RETURN(BrushPaint::AnimationRepeatMode animation_repeat_mode,
+                        DecodeBrushPaintAnimationRepeatMode(
+                            stamping_proto.animation_repeat_mode()));
+
   BrushPaint::TextureLayer texture_layer = {BrushPaint::StampingTexture{
       .client_texture_id = client_texture_id,
+      .animation_frames = stamping_proto.animation_frames(),
+      .animation_rows = stamping_proto.animation_rows(),
+      .animation_columns = stamping_proto.animation_columns(),
+      .animation_duration =
+          absl::Milliseconds(stamping_proto.animation_duration_ms()),
+      .animation_repeat_mode = animation_repeat_mode,
       .blend_mode = blend_mode,
   }};
   ABSL_RETURN_IF_ERROR(

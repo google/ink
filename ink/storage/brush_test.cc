@@ -371,6 +371,133 @@ TEST(BrushTest, MostlyEmptyTextureLayerProtoDecodesWithDefaultValues) {
       ElementsAre(BrushPaintTextureLayerEq(BrushPaint::TextureLayer{})));
 }
 
+TEST(BrushTest, DecodeBrushPaintWithInconsistentStampingAnimationFrames) {
+  proto::BrushPaint paint_proto;
+  proto::BrushPaint::StampingTexture* stamping1 =
+      paint_proto.add_texture_layers()->mutable_stamping_texture();
+  stamping1->set_animation_frames(1);
+  stamping1->set_animation_rows(2);
+  proto::BrushPaint::StampingTexture* stamping2 =
+      paint_proto.add_texture_layers()->mutable_stamping_texture();
+  stamping2->set_animation_frames(2);
+  stamping2->set_animation_rows(2);
+  EXPECT_THAT(DecodeBrushPaint(paint_proto),
+              StatusIs(absl::StatusCode::kInvalidArgument,
+                       HasSubstr("animation_frames` must be the same")));
+}
+
+TEST(BrushTest, DecodeBrushPaintWithInconsistentStampingAnimationRows) {
+  proto::BrushPaint paint_proto;
+  proto::BrushPaint::StampingTexture* stamping1 =
+      paint_proto.add_texture_layers()->mutable_stamping_texture();
+  stamping1->set_animation_rows(1);
+  proto::BrushPaint::StampingTexture* stamping2 =
+      paint_proto.add_texture_layers()->mutable_stamping_texture();
+  stamping2->set_animation_rows(2);
+  EXPECT_THAT(DecodeBrushPaint(paint_proto),
+              StatusIs(absl::StatusCode::kInvalidArgument,
+                       HasSubstr("animation_rows` must be the same")));
+}
+
+TEST(BrushTest, DecodeBrushPaintWithInconsistentStampingAnimationColumns) {
+  proto::BrushPaint paint_proto;
+  proto::BrushPaint::StampingTexture* stamping1 =
+      paint_proto.add_texture_layers()->mutable_stamping_texture();
+  stamping1->set_animation_columns(1);
+  proto::BrushPaint::StampingTexture* stamping2 =
+      paint_proto.add_texture_layers()->mutable_stamping_texture();
+  stamping2->set_animation_columns(2);
+  EXPECT_THAT(DecodeBrushPaint(paint_proto),
+              StatusIs(absl::StatusCode::kInvalidArgument,
+                       HasSubstr("animation_columns` must be the same")));
+}
+
+TEST(BrushTest, DecodeBrushPaintWithInconsistentStampingAnimationDuration) {
+  proto::BrushPaint paint_proto;
+  proto::BrushPaint::StampingTexture* stamping1 =
+      paint_proto.add_texture_layers()->mutable_stamping_texture();
+  stamping1->set_animation_duration_ms(1);
+  proto::BrushPaint::StampingTexture* stamping2 =
+      paint_proto.add_texture_layers()->mutable_stamping_texture();
+  stamping2->set_animation_duration_ms(2);
+  EXPECT_THAT(DecodeBrushPaint(paint_proto),
+              StatusIs(absl::StatusCode::kInvalidArgument,
+                       HasSubstr("animation_duration` must be the same")));
+}
+
+TEST(BrushTest, DecodeBrushPaintWithInconsistentStampingAnimationRepeatMode) {
+  proto::BrushPaint paint_proto;
+  proto::BrushPaint::StampingTexture* stamping1 =
+      paint_proto.add_texture_layers()->mutable_stamping_texture();
+  stamping1->set_animation_repeat_mode(
+      proto::BrushPaint::TextureLayer::ANIMATION_REPEAT_RESTART);
+  proto::BrushPaint::StampingTexture* stamping2 =
+      paint_proto.add_texture_layers()->mutable_stamping_texture();
+  stamping2->set_animation_repeat_mode(
+      proto::BrushPaint::TextureLayer::ANIMATION_REPEAT_REVERSE);
+  EXPECT_THAT(DecodeBrushPaint(paint_proto),
+              StatusIs(absl::StatusCode::kInvalidArgument,
+                       HasSubstr("animation_repeat_mode` must be the same")));
+}
+
+TEST(BrushTest, EncodeDecodeAnimatedStampingTextureRequiresDevelopmentVersion) {
+  absl::StatusOr<BrushFamily> family = BrushFamily::Create(
+      BrushTip{.particle_gap_distance_scale = 1},
+      BrushPaint{
+          .texture_layers = {BrushPaint::StampingTexture{
+              .client_texture_id = std::string(kTestTextureId1),
+              .animation_frames = 6,
+              .animation_rows = 2,
+              .animation_columns = 3,
+              .animation_duration = absl::Milliseconds(500),
+              .animation_repeat_mode =
+                  BrushPaint::AnimationRepeatMode::kReverse,
+              .blend_mode = BrushPaint::BlendMode::kSrcIn,
+          }},
+      });
+  ASSERT_THAT(family, IsOk());
+
+  proto::BrushFamily family_proto;
+  EncodeBrushFamily(*family, family_proto);
+  EXPECT_EQ(family_proto.min_version(), Version::kDevelopment().value());
+  EXPECT_THAT(DecodeBrushFamily(family_proto),
+              StatusIs(absl::StatusCode::kInvalidArgument,
+                       HasSubstr("Version must be less than or equal to")));
+  EXPECT_THAT(DecodeBrushFamily(family_proto, Version::kDevelopment()),
+              IsOkAndHolds(BrushFamilyEq(*family)));
+}
+
+TEST(BrushTest,
+     EncodeDecodePaintAnimationProgressOffsetTargetRequiresDevelopmentVersion) {
+  absl::StatusOr<BrushFamily> family = BrushFamily::Create(
+      BrushTip{
+          .behaviors = {BrushBehavior{{
+              BrushBehavior::SourceNode{
+                  .source = BrushBehavior::Source::kNormalizedPressure,
+                  .source_out_of_range_behavior =
+                      BrushBehavior::OutOfRange::kClamp,
+                  .source_value_range = {0, 1},
+              },
+              BrushBehavior::TargetNode{
+                  .target =
+                      BrushBehavior::Target::kPaintAnimationProgressOffset,
+                  .target_modifier_range = {0, 1},
+              },
+          }}},
+      },
+      BrushPaint{});
+  ASSERT_THAT(family, IsOk());
+
+  proto::BrushFamily family_proto;
+  EncodeBrushFamily(*family, family_proto);
+  EXPECT_EQ(family_proto.min_version(), Version::kDevelopment().value());
+  EXPECT_THAT(DecodeBrushFamily(family_proto),
+              StatusIs(absl::StatusCode::kInvalidArgument,
+                       HasSubstr("Version must be less than or equal to")));
+  EXPECT_THAT(DecodeBrushFamily(family_proto, Version::kDevelopment()),
+              IsOkAndHolds(BrushFamilyEq(*family)));
+}
+
 void DecodeBrushDoesNotCrashOnArbitraryInput(const proto::Brush& brush_proto) {
   DecodeBrush(brush_proto).IgnoreError();
 }
