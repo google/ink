@@ -192,12 +192,12 @@ struct Uniforms {
 const TEXTURE_ORIGIN_STROKE_SPACE_ORIGIN: u32 = 0u;
 const TEXTURE_ORIGIN_FIRST_STROKE_INPUT: u32 = 1u;
 const TEXTURE_ORIGIN_LAST_STROKE_INPUT: u32 = 2u;
-// LINT.ThenChange(../../ios/brush/INKTextureLayer.h:texture_origins)
+// LINT.ThenChange(//depot/google3/inputmethod/ink/ios/brush/INKTextureLayer.h:texture_origins)
 
 // LINT.IfChange(texture_size_units)
 const TEXTURE_SIZE_UNIT_BRUSH_SIZE: u32 = 0u;
 const TEXTURE_SIZE_UNIT_STROKE_COORDINATES: u32 = 1u;
-// LINT.ThenChange(../../ios/brush/INKTextureLayer.h:texture_size_units)
+// LINT.ThenChange(//depot/google3/inputmethod/ink/ios/brush/INKTextureLayer.h:texture_size_units)
 
 // LINT.IfChange(texture_mapping_modes)
 const TEXTURE_MAPPING_MODE_TILING: u32 = 0u;
@@ -210,7 +210,7 @@ const TEXTURE_MAPPING_MODE_STAMPING: u32 = 1u;
 // LINT.IfChange(animation_repeat_mode)
 const ANIMATION_REPEAT_MODE_RESTART: u32 = 0u;
 const ANIMATION_REPEAT_MODE_REVERSE: u32 = 1u;
-// LINT.ThenChange(../../ios/brush/INKTextureLayer.h:animation_repeat_mode)
+// LINT.ThenChange(//depot/google3/inputmethod/ink/ios/brush/INKTextureLayer.h:animation_repeat_mode)
 
 // LINT.IfChange(blend_modes)
 const BLEND_MODE_MODULATE: u32 = 0u;
@@ -269,7 +269,7 @@ fn blend(src: vec4<f32>, dst: vec4<f32>, mode: u32) -> vec4<f32> {
     }
   }
 }
-// LINT.ThenChange(../../ios/brush/INKTextureLayer.h:blend_modes)
+// LINT.ThenChange(//depot/google3/inputmethod/ink/ios/brush/INKTextureLayer.h:blend_modes)
 
 // LINT.IfChange(apply_opacity_shift)
 fn applyOpacityShift(opacityShift: f32, baseOpacity: f32) -> f32 {
@@ -722,14 +722,21 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4<f32> {
             sizeUnitScale = 1.0;
           }
         }
+        // Invert the UV -> stroke transform:
+        //   T(origin) * S(scale) * T(pivot) * R(rotation) * T(-pivot) * T(offset)
+        // to map stroke coordinates to normalized texture UV coordinates:
+        //   T(-offset) * T(pivot) * R(-rotation) * T(-pivot) * S(1 / scale) * T(-origin)
         let scale = layer.tilingSize * sizeUnitScale;
         let s = sin(layer.tilingRotation);
         let c = cos(layer.tilingRotation);
+        // Column-major mat2x2(c, -s, s, c) applies R(-rotation).
         let rotationMat = mat2x2(c, -s, s, c);
-        normalizedTextureCoords = layer.tilingOffset +
-          rotationMat *
-            (in.positionInStrokeCoords + texturePositionStrokeCoordsOffset) /
-            scale;
+        let scaledCoords =
+          (in.positionInStrokeCoords + texturePositionStrokeCoordsOffset) /
+          scale;
+        let pivot = vec2<f32>(0.5, 0.5);
+        normalizedTextureCoords =
+          rotationMat * (scaledCoords - pivot) + pivot - layer.tilingOffset;
       }
       case TEXTURE_MAPPING_MODE_STAMPING: {
         normalizedTextureCoords = calculateStampingTextureUv(
