@@ -53,11 +53,14 @@ void StrokeInputModeler::StartStroke(const BrushFamily::InputModel& input_model,
   ABSL_CHECK_GT(brush_epsilon, 0);
   state_ = InputModelerState{};
   modeled_inputs_.clear();
-  input_model_impl_ = std::visit(
-      [brush_epsilon](auto& model) {
-        return CreateInputModeler(model, brush_epsilon);
-      },
-      input_model);
+  if (input_model_impl_ == nullptr ||
+      !input_model_impl_->TryReset(input_model, brush_epsilon)) {
+    input_model_impl_ = std::visit(
+        [brush_epsilon](auto& model) {
+          return CreateInputModeler(model, brush_epsilon);
+        },
+        input_model);
+  }
 }
 
 void StrokeInputModeler::ExtendStroke(const StrokeInputBatch& real_inputs,

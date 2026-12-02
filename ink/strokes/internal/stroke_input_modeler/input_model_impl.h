@@ -17,6 +17,7 @@
 
 #include <vector>
 
+#include "ink/brush/brush_family.h"
 #include "ink/strokes/input/stroke_input_batch.h"
 #include "ink/strokes/internal/modeled_stroke_input.h"
 
@@ -27,6 +28,14 @@ namespace ink::strokes_internal {
 class InputModelImpl {
  public:
   virtual ~InputModelImpl() = default;
+
+  // Attempts to reset this modeler for a new stroke with `input_model_spec` and
+  // `brush_epsilon`. If this implementation handles `input_model_spec`, resets
+  // internal state (reusing internal allocations where possible) and returns
+  // `true`. Returns `false` if a different `InputModelImpl` implementation is
+  // needed.
+  virtual bool TryReset(const BrushFamily::InputModel& input_model_spec,
+                        float brush_epsilon) = 0;
 
   // Models new real and predicted inputs and adds them to the current stroke by
   // modifying `state` and `modeled_inputs` (as well as private fields of this

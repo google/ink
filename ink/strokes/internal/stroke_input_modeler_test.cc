@@ -32,6 +32,8 @@
 #include "ink/strokes/input/fuzz_domains.h"
 #include "ink/strokes/input/stroke_input.h"
 #include "ink/strokes/input/stroke_input_batch.h"
+#include "ink/strokes/internal/modeled_stroke_input.h"
+#include "ink/strokes/internal/type_matchers.h"
 #include "ink/types/duration.h"
 #include "ink/types/fuzz_domains.h"
 #include "ink/types/physical_distance.h"
@@ -41,10 +43,14 @@ namespace ink::strokes_internal {
 namespace {
 
 using ::absl_testing::IsOk;
+using ::testing::AllOf;
 using ::testing::FloatNear;
 using ::testing::IsEmpty;
+using ::testing::Matcher;
 using ::testing::Not;
 using ::testing::Optional;
+using ::testing::Pointwise;
+using ::testing::Property;
 
 // Returns a vector of single-input `StrokeInputBatch` that can be used for a
 // single synthetic stroke.
@@ -340,6 +346,77 @@ TEST_P(StrokeInputModelerTest, StartClearsAfterExtending) {
 
   EXPECT_EQ(modeler.GetState().stable_input_count, 0);
   EXPECT_EQ(modeler.GetState().real_input_count, 0);
+}
+
+struct ReuseStep {
+  BrushFamily::InputModel model;
+  float epsilon;
+};
+
+Matcher<const StrokeInputModeler&> HasSameModelingStateAs(
+    const StrokeInputModeler& expected) {
+  return AllOf(
+      Property("GetState", &StrokeInputModeler::GetState,
+               InputModelerStateEq(expected.GetState())),
+      Property("GetModeledInputs", &StrokeInputModeler::GetModeledInputs,
+               Pointwise(ModeledStrokeInputEq(), expected.GetModeledInputs())));
+}
+
+void ExtendWithStylusSequence(StrokeInputModeler& modeler,
+                              const std::vector<StrokeInputBatch>& batches) {
+  modeler.ExtendStroke(batches[0], batches[2], batches[0].Last().elapsed_time);
+  modeler.ExtendStroke(batches[1], batches[3], batches[1].Last().elapsed_time);
+  modeler.ExtendStroke(batches[2], batches[4], batches[2].Last().elapsed_time);
+  modeler.ExtendStroke(batches[3], {}, batches[3].Last().elapsed_time);
+  modeler.ExtendStroke(batches[4], {}, batches[4].Last().elapsed_time);
+}
+
+TEST_P(StrokeInputModelerTest, StartReusesModelerWithSameResultAsFreshModeler) {
+  std::vector<StrokeInputBatch> input_batches = MakeStylusInputBatchSequence();
+
+  StrokeInputModeler reused;
+  reused.StartStroke(GetParam().input_model, /*brush_epsilon=*/0.01);
+  ExtendWithStylusSequence(reused, input_batches);
+
+  reused.StartStroke(GetParam().input_model, /*brush_epsilon=*/0.05);
+  ExtendWithStylusSequence(reused, input_batches);
+
+  StrokeInputModeler fresh;
+  fresh.StartStroke(GetParam().input_model, /*brush_epsilon=*/0.05);
+  ExtendWithStylusSequence(fresh, input_batches);
+
+  EXPECT_THAT(reused, HasSameModelingStateAs(fresh));
+}
+
+TEST(StrokeInputModelerReuseTest, StartWithChangedModelParametersAndTypes) {
+  std::vector<StrokeInputBatch> input_batches = MakeStylusInputBatchSequence();
+  const std::vector<ReuseStep> steps = {
+      {BrushFamily::SlidingWindowModel{
+           .window_size = Duration32::Millis(10),
+           .upsampling_period = Duration32::Millis(5)},
+       0.01f},
+      {BrushFamily::SlidingWindowModel{
+           .window_size = Duration32::Millis(250),
+           .upsampling_period = Duration32::Millis(50)},
+       0.05f},
+      {BrushFamily::PassthroughModel{}, 0.01f},
+      {BrushFamily::SlidingWindowModel{
+           .window_size = Duration32::Millis(20),
+           .upsampling_period = Duration32::Millis(10)},
+       0.02f},
+  };
+
+  StrokeInputModeler reused;
+  for (const ReuseStep& step : steps) {
+    reused.StartStroke(step.model, step.epsilon);
+    ExtendWithStylusSequence(reused, input_batches);
+
+    StrokeInputModeler fresh;
+    fresh.StartStroke(step.model, step.epsilon);
+    ExtendWithStylusSequence(fresh, input_batches);
+
+    EXPECT_THAT(reused, HasSameModelingStateAs(fresh));
+  }
 }
 
 TEST_P(StrokeInputModelerTest, CumulativeDistanceTraveled) {

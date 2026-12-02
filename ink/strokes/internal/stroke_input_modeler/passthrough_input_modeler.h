@@ -17,11 +17,10 @@
 
 #include <vector>
 
-#include "absl/types/span.h"
+#include "ink/brush/brush_family.h"
 #include "ink/strokes/input/stroke_input_batch.h"
 #include "ink/strokes/internal/modeled_stroke_input.h"
 #include "ink/strokes/internal/stroke_input_modeler/input_model_impl.h"
-#include "ink/types/duration.h"
 
 namespace ink::strokes_internal {
 
@@ -31,6 +30,9 @@ namespace ink::strokes_internal {
 class PassthroughInputModeler : public InputModelImpl {
  public:
   PassthroughInputModeler() = default;
+
+  bool TryReset(const BrushFamily::InputModel& input_model_spec,
+                float brush_epsilon) override;
 
   void ExtendStroke(InputModelerState& state,
                     std::vector<ModeledStrokeInput>& modeled_inputs,

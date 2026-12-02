@@ -15,6 +15,8 @@
 #ifndef INK_STROKES_INTERNAL_TYPE_MATCHERS_H_
 #define INK_STROKES_INTERNAL_TYPE_MATCHERS_H_
 
+#include <tuple>
+
 #include "gtest/gtest.h"
 #include "ink/strokes/internal/brush_tip_shape.h"
 #include "ink/strokes/internal/brush_tip_state.h"
@@ -35,8 +37,15 @@ namespace ink::strokes_internal {
 
 ::testing::Matcher<ModeledStrokeInput> ModeledStrokeInputEq(
     const ModeledStrokeInput& expected);
+::testing::Matcher<std::tuple<ModeledStrokeInput, ModeledStrokeInput>>
+ModeledStrokeInputEq();
 ::testing::Matcher<ModeledStrokeInput> ModeledStrokeInputNear(
     const ModeledStrokeInput& expected, float tolerance);
+
+::testing::Matcher<InputMetrics> InputMetricsEq(const InputMetrics& expected);
+
+::testing::Matcher<InputModelerState> InputModelerStateEq(
+    const InputModelerState& expected);
 
 }  // namespace ink::strokes_internal
 

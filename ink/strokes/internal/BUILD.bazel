@@ -136,7 +136,9 @@ cc_test(
     name = "stroke_input_modeler_test",
     srcs = ["stroke_input_modeler_test.cc"],
     deps = [
+        ":modeled_stroke_input",
         ":stroke_input_modeler",
+        ":type_matchers",
         "//ink/brush:brush_family",
         "//ink/brush:fuzz_domains",
         "//ink/geometry:angle",
@@ -712,6 +714,7 @@ cc_library(
         "//ink/geometry:type_matchers",
         "//ink/geometry/internal:circle",
         "//ink/geometry/internal:test_matchers",
+        "//ink/types:physical_distance",
         "//ink/types:type_matchers",
         "@abseil-cpp//absl/container:inlined_vector",
         "@abseil-cpp//absl/strings",

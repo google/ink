@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include "ink/strokes/internal/stroke_input_modeler/passthrough_input_modeler.h"
+
 #include <vector>
 
 #include "gmock/gmock.h"
@@ -25,7 +27,9 @@
 #include "ink/strokes/input/fuzz_domains.h"
 #include "ink/strokes/input/stroke_input.h"
 #include "ink/strokes/input/stroke_input_batch.h"
+#include "ink/strokes/internal/modeled_stroke_input.h"
 #include "ink/strokes/internal/stroke_input_modeler.h"
+#include "ink/strokes/internal/type_matchers.h"
 #include "ink/types/duration.h"
 #include "ink/types/physical_distance.h"
 #include "ink/types/type_matchers.h"
@@ -35,6 +39,7 @@ namespace {
 
 using ::absl_testing::IsOk;
 using ::testing::FloatEq;
+using ::testing::Pointwise;
 using ::testing::SizeIs;
 
 // Returns a vector of single-input `StrokeInputBatch` that can be used for a
@@ -132,6 +137,47 @@ TEST(PassthroughInputModelerTest, RealAndCompleteElapsedTime) {
               Duration32Eq(Duration32::Seconds(2)));
   EXPECT_THAT(modeler.GetState().complete_elapsed_time,
               Duration32Eq(Duration32::Seconds(2)));
+}
+
+TEST(PassthroughInputModelerTest, TryResetReturnsTrueOnlyForPassthroughModel) {
+  PassthroughInputModeler modeler;
+  EXPECT_TRUE(modeler.TryReset(BrushFamily::PassthroughModel{},
+                               /*brush_epsilon=*/0.01));
+  EXPECT_FALSE(modeler.TryReset(BrushFamily::SlidingWindowModel{},
+                                /*brush_epsilon=*/0.01));
+}
+
+TEST(PassthroughInputModelerTest, TryResetAllowsReusingModelerForNewStroke) {
+  std::vector<StrokeInputBatch> input_batches = MakeStylusInputBatchSequence();
+
+  PassthroughInputModeler reused;
+  InputModelerState reused_state;
+  std::vector<ModeledStrokeInput> reused_modeled_inputs;
+  reused.ExtendStroke(reused_state, reused_modeled_inputs, input_batches[0],
+                      input_batches[1]);
+
+  ASSERT_TRUE(
+      reused.TryReset(BrushFamily::PassthroughModel{}, /*brush_epsilon=*/0.05));
+  reused_state = InputModelerState{};
+  reused_modeled_inputs.clear();
+  reused.ExtendStroke(reused_state, reused_modeled_inputs, input_batches[2],
+                      input_batches[3]);
+  reused_modeled_inputs.resize(reused_state.real_input_count);
+  reused.ExtendStroke(reused_state, reused_modeled_inputs, input_batches[3],
+                      input_batches[4]);
+
+  PassthroughInputModeler fresh;
+  InputModelerState fresh_state;
+  std::vector<ModeledStrokeInput> fresh_modeled_inputs;
+  fresh.ExtendStroke(fresh_state, fresh_modeled_inputs, input_batches[2],
+                     input_batches[3]);
+  fresh_modeled_inputs.resize(fresh_state.real_input_count);
+  fresh.ExtendStroke(fresh_state, fresh_modeled_inputs, input_batches[3],
+                     input_batches[4]);
+
+  EXPECT_THAT(reused_state, InputModelerStateEq(fresh_state));
+  EXPECT_THAT(reused_modeled_inputs,
+              Pointwise(ModeledStrokeInputEq(), fresh_modeled_inputs));
 }
 
 void CanModelAnyStrokeInputBatch(const StrokeInputBatch& inputs) {

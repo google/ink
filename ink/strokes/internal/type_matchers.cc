@@ -14,6 +14,9 @@
 
 #include "ink/strokes/internal/type_matchers.h"
 
+#include <optional>
+#include <tuple>
+
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "absl/container/inlined_vector.h"
@@ -25,12 +28,14 @@
 #include "ink/strokes/internal/brush_tip_shape.h"
 #include "ink/strokes/internal/brush_tip_state.h"
 #include "ink/strokes/internal/modeled_stroke_input.h"
+#include "ink/types/physical_distance.h"
 #include "ink/types/type_matchers.h"
 
 namespace ink::strokes_internal {
 namespace {
 
 using ::testing::AllOf;
+using ::testing::Eq;
 using ::testing::ExplainMatchResult;
 using ::testing::Field;
 using ::testing::FloatEq;
@@ -38,6 +43,7 @@ using ::testing::FloatNear;
 using ::testing::Ge;
 using ::testing::Le;
 using ::testing::Matcher;
+using ::testing::Optional;
 using ::testing::PrintToString;
 using ::testing::Property;
 
@@ -206,6 +212,54 @@ MATCHER_P2(ModeledStrokeInputNearMatcher, expected, tolerance,
       arg, result_listener);
 }
 
+MATCHER(ModeledStrokeInputPointwiseEqMatcher, "") {
+  return ExplainMatchResult(ModeledStrokeInputEq(std::get<1>(arg)),
+                            std::get<0>(arg), result_listener);
+}
+
+MATCHER_P(InputMetricsEqMatcher, expected,
+          absl::StrCat(negation ? "doesn't equal" : "equals",
+                       " InputMetrics (expected: ", PrintToString(expected),
+                       ")")) {
+  return ExplainMatchResult(
+      AllOf(Field("traveled_distance", &InputMetrics::traveled_distance,
+                  FloatEq(expected.traveled_distance)),
+            Field("elapsed_time", &InputMetrics::elapsed_time,
+                  Duration32Eq(expected.elapsed_time))),
+      arg, result_listener);
+}
+
+MATCHER_P(InputModelerStateEqMatcher, expected,
+          absl::StrCat(negation ? "doesn't equal" : "equals",
+                       " InputModelerState (expected: ",
+                       PrintToString(expected), ")")) {
+  Matcher<std::optional<PhysicalDistance>> stroke_unit_length_matcher =
+      expected.stroke_unit_length.has_value()
+          ? Matcher<std::optional<PhysicalDistance>>(
+                Optional(PhysicalDistanceEq(*expected.stroke_unit_length)))
+          : Eq(std::nullopt);
+  return ExplainMatchResult(
+      AllOf(
+          Field("tool_type", &InputModelerState::tool_type,
+                Eq(expected.tool_type)),
+          Field("stroke_unit_length", &InputModelerState::stroke_unit_length,
+                stroke_unit_length_matcher),
+          Field("real_input_metrics", &InputModelerState::real_input_metrics,
+                InputMetricsEq(expected.real_input_metrics)),
+          Field("full_input_metrics", &InputModelerState::full_input_metrics,
+                InputMetricsEq(expected.full_input_metrics)),
+          Field("complete_elapsed_time",
+                &InputModelerState::complete_elapsed_time,
+                Duration32Eq(expected.complete_elapsed_time)),
+          Field("stable_input_count", &InputModelerState::stable_input_count,
+                Eq(expected.stable_input_count)),
+          Field("real_input_count", &InputModelerState::real_input_count,
+                Eq(expected.real_input_count)),
+          Field("inputs_are_finished", &InputModelerState::inputs_are_finished,
+                Eq(expected.inputs_are_finished))),
+      arg, result_listener);
+}
+
 }  // namespace
 
 Matcher<BrushTipState> BrushTipStateEq(const BrushTipState& expected) {
@@ -229,9 +283,20 @@ Matcher<ModeledStrokeInput> ModeledStrokeInputEq(
     const ModeledStrokeInput& expected) {
   return ModeledStrokeInputEqMatcher(expected);
 }
+Matcher<std::tuple<ModeledStrokeInput, ModeledStrokeInput>>
+ModeledStrokeInputEq() {
+  return ModeledStrokeInputPointwiseEqMatcher();
+}
 Matcher<ModeledStrokeInput> ModeledStrokeInputNear(
     const ModeledStrokeInput& expected, float tolerance) {
   return ModeledStrokeInputNearMatcher(expected, tolerance);
+}
+Matcher<InputMetrics> InputMetricsEq(const InputMetrics& expected) {
+  return InputMetricsEqMatcher(expected);
+}
+Matcher<InputModelerState> InputModelerStateEq(
+    const InputModelerState& expected) {
+  return InputModelerStateEqMatcher(expected);
 }
 
 }  // namespace ink::strokes_internal

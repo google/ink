@@ -15,8 +15,10 @@
 #include "ink/strokes/internal/stroke_input_modeler/passthrough_input_modeler.h"
 
 #include <cstddef>
+#include <variant>
 #include <vector>
 
+#include "ink/brush/brush_family.h"
 #include "ink/geometry/distance.h"
 #include "ink/geometry/vec.h"
 #include "ink/strokes/input/stroke_input.h"
@@ -25,6 +27,12 @@
 #include "ink/types/duration.h"
 
 namespace ink::strokes_internal {
+
+bool PassthroughInputModeler::TryReset(
+    const BrushFamily::InputModel& input_model_spec, float brush_epsilon) {
+  return std::holds_alternative<BrushFamily::PassthroughModel>(
+      input_model_spec);
+}
 
 void PassthroughInputModeler::ExtendStroke(
     InputModelerState& state, std::vector<ModeledStrokeInput>& modeled_inputs,

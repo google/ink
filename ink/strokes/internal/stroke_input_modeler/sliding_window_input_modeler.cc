@@ -16,15 +16,17 @@
 
 #include <algorithm>
 #include <cmath>
+#include <variant>
 #include <vector>
 
 #include "absl/log/absl_check.h"
-#include "absl/status/status.h"
+#include "ink/brush/brush_family.h"
 #include "ink/geometry/angle.h"
 #include "ink/geometry/distance.h"
 #include "ink/geometry/internal/lerp.h"
 #include "ink/geometry/point.h"
 #include "ink/geometry/vec.h"
+#include "ink/strokes/input/internal/stroke_input_validation_helpers.h"
 #include "ink/strokes/input/stroke_input.h"
 #include "ink/strokes/input/stroke_input_batch.h"
 #include "ink/strokes/internal/modeled_stroke_input.h"
@@ -41,99 +43,6 @@ namespace {
 /// cases (e.g. long gaps between two inputs due to, say, the system clock
 /// updating in the middle of a stroke).
 constexpr int kMaxUpsampleDivisions = 100;
-
-// Holds time-weighted sums of `StrokeInput` fields, for computing average
-// values over a window of time.
-struct StrokeInputIntegrals {
-  Vec position_dt;
-  float pressure_dt = 0;
-  Angle tilt_dt;
-  // For orientation and barrel twist, we ultimately want a circular mean [1] of
-  // the inputs being averaged together. So rather than summing up
-  // orientation/twist angles, we sum up unit vectors in those directions. At
-  // the end, we'll divide by time and take the direction of the resulting
-  // vector as our average orientation/twist direction.
-  //
-  // [1] See https://en.wikipedia.org/wiki/Circular_mean
-  Vec orientation_dt;
-  Vec barrel_twist_dt;
-};
-
-// Integrates each of position, pressure, tilt, orientation, and barrel twist
-// over the elapsed time between the two inputs, assuming that each of those
-// quantities vary linearly between the two inputs, and add the totals to
-// `integrals`.
-void Integrate(StrokeInputIntegrals& integrals, const StrokeInput& input1,
-               const StrokeInput& input2) {
-  ABSL_DCHECK_LE(input1.elapsed_time, input2.elapsed_time);
-  float dt = (input2.elapsed_time - input1.elapsed_time).ToSeconds();
-  // For each of position/pressure/tilt/orientation/twist, we are computing the
-  // integral with respect to time of the value as it changes from `input1` to
-  // `input2`. In the absence of better information, we just assume this change
-  // is linear. Therefore, we are effectively computing the area of a trapezoid
-  // with width `dt` and side heights `input1.foo` and `input2.foo`. That area
-  // is equal to the width (that is, `dt`) times the average of the two side
-  // heights. See https://en.wikipedia.org/wiki/Trapezoidal_rule.
-  integrals.position_dt +=
-      dt * 0.5 * (input1.position.Offset() + input2.position.Offset());
-  if (input1.HasPressure()) {
-    ABSL_DCHECK(input2.HasPressure());
-    integrals.pressure_dt += dt * 0.5 * (input1.pressure + input2.pressure);
-  }
-  if (input1.HasTilt()) {
-    ABSL_DCHECK(input2.HasTilt());
-    integrals.tilt_dt += dt * 0.5 * (input1.tilt + input2.tilt);
-  }
-  if (input1.HasOrientation()) {
-    ABSL_DCHECK(input2.HasOrientation());
-    integrals.orientation_dt += dt * 0.5 *
-                                (Vec::UnitVecWithDirection(input1.orientation) +
-                                 Vec::UnitVecWithDirection(input2.orientation));
-  }
-  if (input1.HasBarrelTwist()) {
-    ABSL_DCHECK(input2.HasBarrelTwist());
-    integrals.barrel_twist_dt +=
-        dt * 0.5 *
-        (Vec::UnitVecWithDirection(input1.barrel_twist) +
-         Vec::UnitVecWithDirection(input2.barrel_twist));
-  }
-}
-
-// Given two consecutive stroke inputs and a timestamp that falls between them,
-// produces an interpolated stroke input.
-StrokeInput InterpolateStrokeInput(const StrokeInput& input1,
-                                   const StrokeInput& input2,
-                                   Duration32 elapsed_time) {
-  ABSL_DCHECK_LE(input1.elapsed_time, elapsed_time);
-  ABSL_DCHECK_LE(elapsed_time, input2.elapsed_time);
-  float lerp_ratio = geometry_internal::InverseLerp(
-      input1.elapsed_time.ToSeconds(), input2.elapsed_time.ToSeconds(),
-      elapsed_time.ToSeconds());
-  StrokeInput interpolated = {
-      .tool_type = input1.tool_type,
-      .position =
-          geometry_internal::Lerp(input1.position, input2.position, lerp_ratio),
-      .elapsed_time = elapsed_time,
-      .stroke_unit_length = input1.stroke_unit_length,
-  };
-  if (input1.HasPressure() && input2.HasPressure()) {
-    interpolated.pressure =
-        geometry_internal::Lerp(input1.pressure, input2.pressure, lerp_ratio);
-  }
-  if (input1.HasTilt() && input2.HasTilt()) {
-    interpolated.tilt =
-        geometry_internal::Lerp(input1.tilt, input2.tilt, lerp_ratio);
-  }
-  if (input1.HasOrientation() && input2.HasOrientation()) {
-    interpolated.orientation = geometry_internal::NormalizedAngleLerp(
-        input1.orientation, input2.orientation, lerp_ratio);
-  }
-  if (input1.HasBarrelTwist() && input2.HasBarrelTwist()) {
-    interpolated.barrel_twist = geometry_internal::NormalizedAngleLerp(
-        input1.barrel_twist, input2.barrel_twist, lerp_ratio);
-  }
-  return interpolated;
-}
 
 // Given two consecutive modeled stroke inputs and a timestamp that falls
 // between them, produces an interpolated field value.
@@ -233,6 +142,75 @@ float DistanceTraveled(const std::vector<ModeledStrokeInput>& modeled_inputs,
 
 }  // namespace
 
+void SlidingWindowInputModeler::Integrate(StrokeInputIntegrals& integrals,
+                                          const QueuedRawInput& input1,
+                                          const QueuedRawInput& input2) {
+  ABSL_DCHECK_LE(input1.input.elapsed_time, input2.input.elapsed_time);
+  float half_dt =
+      0.5f *
+      (input2.input.elapsed_time - input1.input.elapsed_time).ToSeconds();
+  // For each of position/pressure/tilt/orientation/twist, we are computing the
+  // integral with respect to time of the value as it changes from `input1` to
+  // `input2`. In the absence of better information, we just assume this change
+  // is linear. Therefore, we are effectively computing the area of a trapezoid
+  // with width `dt` and side heights `input1.foo` and `input2.foo`. That area
+  // is equal to the width (that is, `dt`) times the average of the two side
+  // heights. See https://en.wikipedia.org/wiki/Trapezoidal_rule.
+  integrals.position_dt += half_dt * (input1.input.position.Offset() +
+                                      input2.input.position.Offset());
+  if (input1.input.HasPressure()) {
+    integrals.pressure_dt +=
+        half_dt * (input1.input.pressure + input2.input.pressure);
+  }
+  if (input1.input.HasTilt()) {
+    integrals.tilt_dt += half_dt * (input1.input.tilt + input2.input.tilt);
+  }
+  if (input1.input.HasOrientation()) {
+    integrals.orientation_dt +=
+        half_dt * (input1.orientation_unit_vec + input2.orientation_unit_vec);
+  }
+  if (input1.input.HasBarrelTwist()) {
+    integrals.barrel_twist_dt +=
+        half_dt * (input1.barrel_twist_unit_vec + input2.barrel_twist_unit_vec);
+  }
+}
+
+SlidingWindowInputModeler::QueuedRawInput
+SlidingWindowInputModeler::InterpolateRawInput(const QueuedRawInput& input1,
+                                               const QueuedRawInput& input2,
+                                               Duration32 elapsed_time) {
+  ABSL_DCHECK_LE(input1.input.elapsed_time, elapsed_time);
+  ABSL_DCHECK_LE(elapsed_time, input2.input.elapsed_time);
+  float lerp_ratio = geometry_internal::InverseLerp(
+      input1.input.elapsed_time.ToSeconds(),
+      input2.input.elapsed_time.ToSeconds(), elapsed_time.ToSeconds());
+  QueuedRawInput interpolated = input1;
+  interpolated.input.position = geometry_internal::Lerp(
+      input1.input.position, input2.input.position, lerp_ratio);
+  interpolated.input.elapsed_time = elapsed_time;
+  if (input1.input.pressure != input2.input.pressure) {
+    interpolated.input.pressure = geometry_internal::Lerp(
+        input1.input.pressure, input2.input.pressure, lerp_ratio);
+  }
+  if (input1.input.tilt != input2.input.tilt) {
+    interpolated.input.tilt = geometry_internal::Lerp(
+        input1.input.tilt, input2.input.tilt, lerp_ratio);
+  }
+  if (input1.input.orientation != input2.input.orientation) {
+    interpolated.input.orientation = geometry_internal::NormalizedAngleLerp(
+        input1.input.orientation, input2.input.orientation, lerp_ratio);
+    interpolated.orientation_unit_vec =
+        Vec::UnitVecWithDirection(interpolated.input.orientation);
+  }
+  if (input1.input.barrel_twist != input2.input.barrel_twist) {
+    interpolated.input.barrel_twist = geometry_internal::NormalizedAngleLerp(
+        input1.input.barrel_twist, input2.input.barrel_twist, lerp_ratio);
+    interpolated.barrel_twist_unit_vec =
+        Vec::UnitVecWithDirection(interpolated.input.barrel_twist);
+  }
+  return interpolated;
+}
+
 SlidingWindowInputModeler::SlidingWindowInputModeler(
     Duration32 window_size, Duration32 upsampling_period,
     float position_epsilon)
@@ -243,15 +221,32 @@ SlidingWindowInputModeler::SlidingWindowInputModeler(
   ABSL_DCHECK_GT(upsampling_period_, Duration32::Zero());
 }
 
+bool SlidingWindowInputModeler::TryReset(
+    const BrushFamily::InputModel& input_model_spec, float brush_epsilon) {
+  const auto* sliding_window_model =
+      std::get_if<BrushFamily::SlidingWindowModel>(&input_model_spec);
+  if (sliding_window_model == nullptr) {
+    return false;
+  }
+  ABSL_DCHECK_GE(sliding_window_model->window_size, Duration32::Zero());
+  ABSL_DCHECK_GT(sliding_window_model->upsampling_period, Duration32::Zero());
+  raw_input_queue_.clear();
+  half_window_size_ = sliding_window_model->window_size * 0.5;
+  upsampling_period_ = sliding_window_model->upsampling_period;
+  position_epsilon_ = brush_epsilon;
+  return true;
+}
+
 void SlidingWindowInputModeler::ExtendStroke(
     InputModelerState& state, std::vector<ModeledStrokeInput>& modeled_inputs,
     const StrokeInputBatch& real_inputs,
     const StrokeInputBatch& predicted_inputs) {
   if (real_inputs.IsEmpty() && predicted_inputs.IsEmpty()) return;
   EraseUnstableModeledInputs(state, modeled_inputs);
-  AppendRawInputsToQueue(state, real_inputs);
-  int raw_input_queue_real_input_count = raw_input_queue_.Size();
-  AppendRawInputsToQueue(state, predicted_inputs);
+  AppendRawInputsToQueue(real_inputs);
+  int raw_input_queue_real_input_count =
+      static_cast<int>(raw_input_queue_.size());
+  AppendRawInputsToQueue(predicted_inputs);
   ModelUnstableInputs(state, modeled_inputs, raw_input_queue_real_input_count);
   MarkStableModeledInputs(state, modeled_inputs);
   TrimRawInputQueue(state, modeled_inputs, raw_input_queue_real_input_count);
@@ -264,18 +259,32 @@ void SlidingWindowInputModeler::EraseUnstableModeledInputs(
 }
 
 void SlidingWindowInputModeler::AppendRawInputsToQueue(
-    InputModelerState& state, const StrokeInputBatch& raw_inputs) {
-  absl::Status status = raw_input_queue_.Append(raw_inputs);
-  ABSL_DCHECK_OK(status);
+    const StrokeInputBatch& raw_inputs) {
+  for (StrokeInput input : raw_inputs) {
+    if (!raw_input_queue_.empty()) {
+      ABSL_DCHECK_OK(stroke_input_internal::ValidateConsecutiveInputs(
+          raw_input_queue_.back().input, input));
+    }
+    QueuedRawInput queued = {.input = input};
+    if (input.HasOrientation()) {
+      queued.orientation_unit_vec =
+          Vec::UnitVecWithDirection(input.orientation);
+    }
+    if (input.HasBarrelTwist()) {
+      queued.barrel_twist_unit_vec =
+          Vec::UnitVecWithDirection(input.barrel_twist);
+    }
+    raw_input_queue_.push_back(queued);
+  }
 }
 
 void SlidingWindowInputModeler::ModelUnstableInputPosition(
     std::vector<ModeledStrokeInput>& modeled_inputs, Duration32 elapsed_time,
     int& start_index, int& end_index) {
   // If we're modeling an input, there must already be at least one raw input in
-  // the queue. (And therefore it's safe to call `raw_input_queue_.First()` and
-  // `raw_input_queue_.Last()` below.)
-  int raw_input_queue_size = raw_input_queue_.Size();
+  // the queue. (And therefore it's safe to call `raw_input_queue_.front()` and
+  // `raw_input_queue_.back()` below.)
+  int raw_input_queue_size = static_cast<int>(raw_input_queue_.size());
   ABSL_DCHECK_GT(raw_input_queue_size, 0);
 
   // Get the timestamps of the first and last raw inputs in the queue. The
@@ -285,8 +294,9 @@ void SlidingWindowInputModeler::ModelUnstableInputPosition(
   //   * We only model new inputs at timestamps *after* the last stable modeled
   //     input, and we never eject raw inputs from the front of the queue whose
   //     timestamps aren't *before* the last stable modeled input.
-  Duration32 first_raw_elapsed_time = raw_input_queue_.First().elapsed_time;
-  Duration32 last_raw_elapsed_time = raw_input_queue_.Last().elapsed_time;
+  Duration32 first_raw_elapsed_time =
+      raw_input_queue_.front().input.elapsed_time;
+  Duration32 last_raw_elapsed_time = raw_input_queue_.back().input.elapsed_time;
   ABSL_DCHECK_LE(first_raw_elapsed_time, elapsed_time);
   ABSL_DCHECK_LE(elapsed_time, last_raw_elapsed_time);
 
@@ -325,13 +335,13 @@ void SlidingWindowInputModeler::ModelUnstableInputPosition(
   // March `start_index` forward until it is at or just before
   // `window_start_time`.
   while (start_index + 1 < raw_input_queue_size &&
-         raw_input_queue_.Get(start_index + 1).elapsed_time <=
+         raw_input_queue_[start_index + 1].input.elapsed_time <=
              window_start_time) {
     ++start_index;
   }
   // March `end_index` forward until it is at or just after `window_end_time`.
   while (end_index + 1 < raw_input_queue_size &&
-         raw_input_queue_.Get(end_index).elapsed_time <= window_end_time) {
+         raw_input_queue_[end_index].input.elapsed_time <= window_end_time) {
     ++end_index;
   }
 
@@ -350,9 +360,9 @@ void SlidingWindowInputModeler::ModelUnstableInputPosition(
     // we're in the middle of the stroke and `half_window_size` is nonzero, but
     // `elapsed_time` is such a huge floating point number that `elapsed_time ±
     // half_window_size` rounds to `elapsed_time`. When this happens, we'll
-    // still just use `raw_input_queue_.Get(start_index)`, and it'll have to be
-    // good enough.
-    StrokeInput input = raw_input_queue_.Get(start_index);
+    // still just use `raw_input_queue_[start_index]`, and it'll have to be good
+    // enough.
+    const StrokeInput& input = raw_input_queue_[start_index].input;
     // To help with stroke modeling, we never want the input modeler to emit two
     // consecutive modeled inputs within `position_epsilon_` of each other. Note
     // that this can result in a situation where we remove an unstable modeled
@@ -382,13 +392,13 @@ void SlidingWindowInputModeler::ModelUnstableInputPosition(
 
   StrokeInputIntegrals integrals;
   for (int i = start_index; i < end_index; ++i) {
-    StrokeInput input1 = raw_input_queue_.Get(i);
-    StrokeInput input2 = raw_input_queue_.Get(i + 1);
-    if (input1.elapsed_time < window_start_time) {
-      input1 = InterpolateStrokeInput(input1, input2, window_start_time);
+    QueuedRawInput input1 = raw_input_queue_[i];
+    QueuedRawInput input2 = raw_input_queue_[i + 1];
+    if (input1.input.elapsed_time < window_start_time) {
+      input1 = InterpolateRawInput(input1, input2, window_start_time);
     }
-    if (input2.elapsed_time > window_end_time) {
-      input2 = InterpolateStrokeInput(input1, input2, window_end_time);
+    if (input2.input.elapsed_time > window_end_time) {
+      input2 = InterpolateRawInput(input1, input2, window_end_time);
     }
     Integrate(integrals, input1, input2);
   }
@@ -402,17 +412,18 @@ void SlidingWindowInputModeler::ModelUnstableInputPosition(
       .traveled_distance = DistanceTraveled(modeled_inputs, position),
       .elapsed_time = elapsed_time,
   };
-  if (raw_input_queue_.HasPressure()) {
+  const StrokeInput& first_input = raw_input_queue_.front().input;
+  if (first_input.HasPressure()) {
     modeled_input.pressure = integrals.pressure_dt / dt;
   }
-  if (raw_input_queue_.HasTilt()) {
+  if (first_input.HasTilt()) {
     modeled_input.tilt = integrals.tilt_dt / dt;
   }
-  if (raw_input_queue_.HasOrientation()) {
+  if (first_input.HasOrientation()) {
     modeled_input.orientation =
         (integrals.orientation_dt / dt).Direction().Normalized();
   }
-  if (raw_input_queue_.HasBarrelTwist()) {
+  if (first_input.HasBarrelTwist()) {
     modeled_input.barrel_twist =
         (integrals.barrel_twist_dt / dt).Direction().Normalized();
   }
@@ -422,7 +433,7 @@ void SlidingWindowInputModeler::ModelUnstableInputPosition(
 void SlidingWindowInputModeler::ModelUnstableInputPositions(
     InputModelerState& state, std::vector<ModeledStrokeInput>& modeled_inputs,
     Duration32 real_input_cutoff) {
-  int raw_input_queue_size = raw_input_queue_.Size();
+  int raw_input_queue_size = static_cast<int>(raw_input_queue_.size());
   // As we iterate through timestamps for new modeled inputs, keep track of the
   // indices of the raw inputs at or just before/after the edges of the sliding
   // window.  We will march these start/end indices forward as we iterate (in
@@ -433,7 +444,7 @@ void SlidingWindowInputModeler::ModelUnstableInputPositions(
                                            ? modeled_inputs.back().elapsed_time
                                            : -Duration32::Infinite();
   for (int i = 0; i < raw_input_queue_size; ++i) {
-    Duration32 raw_input_time = raw_input_queue_.Get(i).elapsed_time;
+    Duration32 raw_input_time = raw_input_queue_[i].input.elapsed_time;
     if (raw_input_time <= prev_modeled_input_time) continue;
 
     // If upsampling is necessary, generate intermediate modeled inputs between
@@ -471,15 +482,17 @@ void SlidingWindowInputModeler::ModelUnstableInputPositions(
 void SlidingWindowInputModeler::ModelUnstableInputs(
     InputModelerState& state, std::vector<ModeledStrokeInput>& modeled_inputs,
     int raw_input_queue_real_input_count) {
-  ABSL_DCHECK_LE(raw_input_queue_real_input_count, raw_input_queue_.Size());
+  ABSL_DCHECK_GE(raw_input_queue_real_input_count, 0);
+  ABSL_DCHECK_LE(raw_input_queue_real_input_count,
+                 static_cast<int>(raw_input_queue_.size()));
   // Get the timestamp of the last real raw input so far, if any. Any modeled
   // inputs generated up to and including this timestamp should be considered
   // "real".
   Duration32 real_input_cutoff =
       raw_input_queue_real_input_count == 0
           ? -Duration32::Infinite()
-          : raw_input_queue_.Get(raw_input_queue_real_input_count - 1)
-                .elapsed_time;
+          : raw_input_queue_[raw_input_queue_real_input_count - 1]
+                .input.elapsed_time;
   // Append new modeled inputs, without velocity or acceleration for now.
   ModelUnstableInputPositions(state, modeled_inputs, real_input_cutoff);
   // Now that we've modeled positions, we can use them to compute the velocity
@@ -514,10 +527,12 @@ void SlidingWindowInputModeler::MarkStableModeledInputs(
 void SlidingWindowInputModeler::TrimRawInputQueue(
     InputModelerState& state, std::vector<ModeledStrokeInput>& modeled_inputs,
     int raw_input_queue_real_input_count) {
-  ABSL_DCHECK_LE(raw_input_queue_real_input_count, raw_input_queue_.Size());
+  ABSL_DCHECK_GE(raw_input_queue_real_input_count, 0);
+  ABSL_DCHECK_LE(raw_input_queue_real_input_count,
+                 static_cast<int>(raw_input_queue_.size()));
 
   // Erase all predicted raw stroke inputs from the end of the queue.
-  raw_input_queue_.Erase(raw_input_queue_real_input_count);
+  raw_input_queue_.resize(raw_input_queue_real_input_count);
 
   // We only want to trim real raw inputs that are older than the last stable
   // modeled input. If there are no stable modeled inputs yet, then there's
@@ -534,11 +549,12 @@ void SlidingWindowInputModeler::TrimRawInputQueue(
   Duration32 cutoff = last_stable_input.elapsed_time - half_window_size_;
   int next_input_index = 1;
   while (next_input_index < raw_input_queue_real_input_count &&
-         raw_input_queue_.Get(next_input_index).elapsed_time <= cutoff) {
+         raw_input_queue_[next_input_index].input.elapsed_time <= cutoff) {
     ++next_input_index;
   }
   int num_sliding_inputs_to_trim = next_input_index - 1;
-  raw_input_queue_.Erase(0, num_sliding_inputs_to_trim);
+  raw_input_queue_.erase(raw_input_queue_.begin(),
+                         raw_input_queue_.begin() + num_sliding_inputs_to_trim);
 }
 
 bool SlidingWindowInputModeler::IsWithinEpsilonOfLastInput(

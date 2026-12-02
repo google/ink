@@ -14,6 +14,8 @@
 
 #include "ink/strokes/internal/stroke_input_modeler/sliding_window_input_modeler.h"
 
+#include <vector>
+
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "fuzztest/fuzztest.h"
@@ -28,6 +30,7 @@
 #include "ink/strokes/input/stroke_input_batch.h"
 #include "ink/strokes/internal/modeled_stroke_input.h"
 #include "ink/strokes/internal/stroke_input_modeler.h"
+#include "ink/strokes/internal/type_matchers.h"
 #include "ink/types/duration.h"
 
 namespace ink::strokes_internal {
@@ -41,6 +44,7 @@ using ::testing::Ge;
 using ::testing::IsEmpty;
 using ::testing::Le;
 using ::testing::Not;
+using ::testing::Pointwise;
 using ::testing::SizeIs;
 
 TEST(SlidingWindowInputModelerTest, ConstantVelocityRawInputs) {
@@ -214,6 +218,106 @@ TEST(SlidingWindowInputModelerTest, PruneModeledInputsWithinEpsilon) {
   // single modeled input; all others should get pruned.
   EXPECT_THAT(modeler.GetModeledInputs(), SizeIs(1));
   EXPECT_EQ(modeler.GetState().real_input_count, 1);
+}
+
+TEST(SlidingWindowInputModelerTest,
+     TryResetReturnsTrueOnlyForSlidingWindowModel) {
+  SlidingWindowInputModeler modeler(Duration32::Millis(20),
+                                    Duration32::Millis(5),
+                                    /*position_epsilon=*/0.01);
+  EXPECT_TRUE(modeler.TryReset(
+      BrushFamily::SlidingWindowModel{
+          .window_size = Duration32::Millis(10),
+          .upsampling_period = Duration32::Millis(2),
+      },
+      /*brush_epsilon=*/0.05));
+  EXPECT_FALSE(modeler.TryReset(BrushFamily::PassthroughModel{},
+                                /*brush_epsilon=*/0.01));
+}
+
+TEST(SlidingWindowInputModelerTest, TryResetClearsQueueAndUpdatesParameters) {
+  absl::StatusOr<StrokeInputBatch> first_stroke_real =
+      StrokeInputBatch::Create({
+          {.position = {0, 0},
+           .elapsed_time = Duration32::Millis(0),
+           .pressure = 0.25,
+           .tilt = Angle::Radians(0.5),
+           .orientation = Angle::Degrees(10),
+           .barrel_twist = Angle::Degrees(20)},
+          {.position = {10, 0},
+           .elapsed_time = Duration32::Millis(10),
+           .pressure = 0.75,
+           .tilt = Angle::Radians(1.0),
+           .orientation = Angle::Degrees(350),
+           .barrel_twist = Angle::Degrees(340)},
+      });
+  ASSERT_THAT(first_stroke_real, IsOk());
+  absl::StatusOr<StrokeInputBatch> first_stroke_predicted =
+      StrokeInputBatch::Create({
+          {.position = {20, 0},
+           .elapsed_time = Duration32::Millis(20),
+           .pressure = 0.9,
+           .tilt = Angle::Radians(1.2),
+           .orientation = Angle::Degrees(5),
+           .barrel_twist = Angle::Degrees(15)},
+      });
+  ASSERT_THAT(first_stroke_predicted, IsOk());
+
+  SlidingWindowInputModeler reused(Duration32::Millis(20),
+                                   Duration32::Millis(5),
+                                   /*position_epsilon=*/0.01);
+  InputModelerState reused_state;
+  std::vector<ModeledStrokeInput> reused_modeled_inputs;
+  reused.ExtendStroke(reused_state, reused_modeled_inputs, *first_stroke_real,
+                      *first_stroke_predicted);
+
+  // Reset with different window size, upsampling period, and position epsilon,
+  // then model a new stroke that has no optional attributes and incremental
+  // appends.
+  BrushFamily::SlidingWindowModel second_model = {
+      .window_size = Duration32::Millis(10),
+      .upsampling_period = Duration32::Millis(2),
+  };
+  constexpr float kSecondEpsilon = 0.5;
+  ASSERT_TRUE(reused.TryReset(second_model, kSecondEpsilon));
+  reused_state = InputModelerState{};
+  reused_modeled_inputs.clear();
+
+  absl::StatusOr<StrokeInputBatch> second_stroke_part1 =
+      StrokeInputBatch::Create({
+          {.position = {0, 0}, .elapsed_time = Duration32::Millis(0)},
+          {.position = {10, 0}, .elapsed_time = Duration32::Millis(10)},
+      });
+  ASSERT_THAT(second_stroke_part1, IsOk());
+  absl::StatusOr<StrokeInputBatch> second_stroke_part2 =
+      StrokeInputBatch::Create({
+          {.position = {20, 10}, .elapsed_time = Duration32::Millis(20)},
+          {.position = {30, 20}, .elapsed_time = Duration32::Millis(30)},
+      });
+  ASSERT_THAT(second_stroke_part2, IsOk());
+  absl::StatusOr<StrokeInputBatch> second_stroke_predicted =
+      StrokeInputBatch::Create({
+          {.position = {40, 30}, .elapsed_time = Duration32::Millis(40)},
+      });
+  ASSERT_THAT(second_stroke_predicted, IsOk());
+
+  reused.ExtendStroke(reused_state, reused_modeled_inputs, *second_stroke_part1,
+                      *second_stroke_part2);
+  reused.ExtendStroke(reused_state, reused_modeled_inputs, *second_stroke_part2,
+                      *second_stroke_predicted);
+
+  SlidingWindowInputModeler fresh(
+      second_model.window_size, second_model.upsampling_period, kSecondEpsilon);
+  InputModelerState fresh_state;
+  std::vector<ModeledStrokeInput> fresh_modeled_inputs;
+  fresh.ExtendStroke(fresh_state, fresh_modeled_inputs, *second_stroke_part1,
+                     *second_stroke_part2);
+  fresh.ExtendStroke(fresh_state, fresh_modeled_inputs, *second_stroke_part2,
+                     *second_stroke_predicted);
+
+  EXPECT_THAT(reused_state, InputModelerStateEq(fresh_state));
+  EXPECT_THAT(reused_modeled_inputs,
+              Pointwise(ModeledStrokeInputEq(), fresh_modeled_inputs));
 }
 
 void CanModelAnyStrokeInputBatch(const StrokeInputBatch& inputs) {

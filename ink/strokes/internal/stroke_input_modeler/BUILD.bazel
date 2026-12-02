@@ -23,6 +23,7 @@ cc_library(
     name = "input_model_impl",
     hdrs = ["input_model_impl.h"],
     deps = [
+        "//ink/brush:brush_family",
         "//ink/strokes/input:stroke_input_batch",
         "//ink/strokes/internal:modeled_stroke_input",
     ],
@@ -34,13 +35,13 @@ cc_library(
     hdrs = ["passthrough_input_modeler.h"],
     deps = [
         ":input_model_impl",
+        "//ink/brush:brush_family",
         "//ink/geometry:distance",
         "//ink/geometry:vec",
         "//ink/strokes/input:stroke_input",
         "//ink/strokes/input:stroke_input_batch",
         "//ink/strokes/internal:modeled_stroke_input",
         "//ink/types:duration",
-        "@abseil-cpp//absl/types:span",
     ],
 )
 
@@ -48,13 +49,16 @@ cc_test(
     name = "passthrough_input_modeler_test",
     srcs = ["passthrough_input_modeler_test.cc"],
     deps = [
+        ":passthrough_input_modeler",
         "//ink/brush:brush_family",
         "//ink/geometry:angle",
         "//ink/geometry:type_matchers",
         "//ink/strokes/input:fuzz_domains",
         "//ink/strokes/input:stroke_input",
         "//ink/strokes/input:stroke_input_batch",
+        "//ink/strokes/internal:modeled_stroke_input",
         "//ink/strokes/internal:stroke_input_modeler",
+        "//ink/strokes/internal:type_matchers",
         "//ink/types:duration",
         "//ink/types:physical_distance",
         "//ink/types:type_matchers",
@@ -71,6 +75,7 @@ cc_library(
     hdrs = ["sliding_window_input_modeler.h"],
     deps = [
         ":input_model_impl",
+        "//ink/brush:brush_family",
         "//ink/geometry:angle",
         "//ink/geometry:distance",
         "//ink/geometry:point",
@@ -78,11 +83,10 @@ cc_library(
         "//ink/geometry/internal:lerp",
         "//ink/strokes/input:stroke_input",
         "//ink/strokes/input:stroke_input_batch",
+        "//ink/strokes/input/internal:stroke_input_validation_helpers",
         "//ink/strokes/internal:modeled_stroke_input",
         "//ink/types:duration",
         "@abseil-cpp//absl/log:absl_check",
-        "@abseil-cpp//absl/status",
-        "@abseil-cpp//absl/types:span",
     ],
 )
 
@@ -99,6 +103,7 @@ cc_test(
         "//ink/strokes/input:stroke_input_batch",
         "//ink/strokes/internal:modeled_stroke_input",
         "//ink/strokes/internal:stroke_input_modeler",
+        "//ink/strokes/internal:type_matchers",
         "//ink/types:duration",
         "@abseil-cpp//absl/status:status_matchers",
         "@abseil-cpp//absl/status:statusor",

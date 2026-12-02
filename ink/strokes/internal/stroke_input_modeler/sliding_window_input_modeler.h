@@ -17,7 +17,11 @@
 
 #include <vector>
 
-#include "absl/types/span.h"
+#include "ink/brush/brush_family.h"
+#include "ink/geometry/angle.h"
+#include "ink/geometry/point.h"
+#include "ink/geometry/vec.h"
+#include "ink/strokes/input/stroke_input.h"
 #include "ink/strokes/input/stroke_input_batch.h"
 #include "ink/strokes/internal/modeled_stroke_input.h"
 #include "ink/strokes/internal/stroke_input_modeler/input_model_impl.h"
@@ -46,23 +50,65 @@ class SlidingWindowInputModeler : public InputModelImpl {
                             Duration32 upsampling_period,
                             float position_epsilon);
 
+  bool TryReset(const BrushFamily::InputModel& input_model_spec,
+                float brush_epsilon) override;
+
   void ExtendStroke(InputModelerState& state,
                     std::vector<ModeledStrokeInput>& modeled_inputs,
                     const StrokeInputBatch& real_inputs,
                     const StrokeInputBatch& predicted_inputs) override;
 
  private:
+  // Holds time-weighted sums of `StrokeInput` fields, for computing average
+  // values over a window of time.
+  struct StrokeInputIntegrals {
+    Vec position_dt;
+    float pressure_dt = 0;
+    Angle tilt_dt;
+    // For orientation and barrel twist, we ultimately want a circular mean [1]
+    // of the inputs being averaged together. So rather than summing up
+    // orientation/twist angles, we sum up unit vectors in those directions. At
+    // the end, we'll divide by time and take the direction of the resulting
+    // vector as our average orientation/twist direction.
+    //
+    // [1] See https://en.wikipedia.org/wiki/Circular_mean
+    Vec orientation_dt;
+    Vec barrel_twist_dt;
+  };
+
+  // Unpacked representation of a raw `StrokeInput` stored in
+  // `raw_input_queue_`, with orientation and barrel-twist unit vectors
+  // precomputed once on insertion rather than recomputed across overlapping
+  // sliding windows.
+  struct QueuedRawInput {
+    StrokeInput input;
+    Vec orientation_unit_vec;
+    Vec barrel_twist_unit_vec;
+  };
+
+  // Integrates each of position, pressure, tilt, orientation, and barrel twist
+  // over the elapsed time between the two inputs, assuming that each of those
+  // quantities vary linearly between the two inputs, and adds the totals to
+  // `integrals`.
+  static void Integrate(StrokeInputIntegrals& integrals,
+                        const QueuedRawInput& input1,
+                        const QueuedRawInput& input2);
+
+  // Given two consecutive raw inputs and a timestamp that falls between them,
+  // produces an interpolated raw input.
+  static QueuedRawInput InterpolateRawInput(const QueuedRawInput& input1,
+                                            const QueuedRawInput& input2,
+                                            Duration32 elapsed_time);
+
   // Helper method for `ExtendStroke()`. Erases all unstable inputs from
-  // `modeled_inputs_`.
+  // `modeled_inputs`.
   void EraseUnstableModeledInputs(
       InputModelerState& state,
       std::vector<ModeledStrokeInput>& modeled_inputs);
 
   // Helper method for `ExtendStroke()`. Appends the given raw inputs to
-  // `raw_input_queue_`, and initializes `state.tool_type` and
-  // `state.stroke_unit_length` as necessary.
-  void AppendRawInputsToQueue(InputModelerState& state,
-                              const StrokeInputBatch& raw_inputs);
+  // `raw_input_queue_`.
+  void AppendRawInputsToQueue(const StrokeInputBatch& raw_inputs);
 
   // Helper method for `ExtendStroke()`. Fully models each unstable input and
   // appends it to `modeled_inputs`, updating `state.real_input_count`
@@ -116,7 +162,7 @@ class SlidingWindowInputModeler : public InputModelImpl {
   // of each `ExtendStroke` call, all predicted inputs are trimmed from the end
   // of the queue, and real inputs are trimmed from the front if they are too
   // old to be able to affect any new modeled inputs in the future.
-  StrokeInputBatch raw_input_queue_;
+  std::vector<QueuedRawInput> raw_input_queue_;
 
   // Modeling parameters provided to the constructor:
   Duration32 half_window_size_;
