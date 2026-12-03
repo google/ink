@@ -678,7 +678,7 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4<f32> {
       uniforms.forwardDerivativeAndLabelOffset >= 0;
 
   var color = convertOklabToLinearSrgb(in.color);
-  color.rgb *= color.a;
+  color = vec4<f32>(color.rgb * color.a, color.a);
   if (aaEnabled) {
     color *= simulatedPixelCoverage(in.aaPixelsPerDimension,
                                     in.aaNormalizedToEdgeLRFB,
