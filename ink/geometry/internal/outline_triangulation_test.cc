@@ -21,6 +21,8 @@
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include "fuzztest/fuzztest.h"
+#include "ink/geometry/fuzz_domains.h"
 #include "ink/geometry/internal/outline_processing.h"
 #include "ink/geometry/point.h"
 #include "ink/geometry/triangle.h"
@@ -374,6 +376,14 @@ TEST(TriangulateTest, HoleTouchingBoundaryAtVertex) {
   EXPECT_TRUE(ContainsPoint(points, triangles, Point{3, 3}));
   EXPECT_FALSE(ContainsPoint(points, triangles, Point{3, 1}));
 }
+
+// Checks that triangulating the outline of an arbitrary polygon (with finite
+// points) does not crash.
+void TriangulatePolygonDoesNotCrash(const std::vector<Point>& polygon) {
+  Triangulate(ShapeOutline({polygon}));
+}
+FUZZ_TEST(TriangulateFuzzTest, TriangulatePolygonDoesNotCrash)
+    .WithDomains(fuzztest::VectorOf(FinitePoint()));
 
 }  // namespace
 }  // namespace ink::geometry_internal

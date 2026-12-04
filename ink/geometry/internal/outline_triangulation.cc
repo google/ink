@@ -119,6 +119,10 @@ bool IsBelow(const MonotoneChain& chain_a, const MonotoneChain& chain_b) {
   Point p = chain_a.Vertices()[0];
   absl::Span<const Point> b_vertices = chain_b.Vertices();
   auto w = absl::c_upper_bound(b_vertices, p, IsLeftOrBelow);
+  // `p` lies within the x-range of `chain_b`, just in case we clamp to the
+  // first or last segment of `chain_b`.
+  if (w == b_vertices.begin()) ++w;
+  if (w == b_vertices.end()) --w;
   Point test_pt = (p == w[-1]) ? chain_a.Vertices()[1] : p;
   return Determinant(w[-1], *w, test_pt) <= 0;
 }
@@ -449,6 +453,10 @@ Triangulation Triangulate(const ShapeOutline& shape) {
         ++idx;
       }
 
+      // A split vertex always lies inside some region; if not, return to avoid
+      // crashing on malformed inputs.
+      if (event.type == EventType::kSplit && idx == regions.size()) return {};
+
       if (event.type == EventType::kStart) {
         regions.insert(regions.begin() + idx,
                        Region{.pos_chain = event.pos_chain,
@@ -463,7 +471,13 @@ Triangulation Triangulate(const ShapeOutline& shape) {
     } else {
       // Find the region whose lower chain ends at this event.
       uint32_t idx = 0;
-      while (regions[idx].pos_chain != event.pos_chain) ++idx;
+      while (idx < regions.size() &&
+             regions[idx].pos_chain != event.pos_chain) {
+        ++idx;
+      }
+      // The chain ending here always bounds some region from below; just in
+      // case, return to avoid crashing on malformed inputs.
+      if (idx == regions.size()) return {};
       Region& region = regions[idx];
 
       if (event.type == EventType::kEnd) {
@@ -474,6 +488,9 @@ Triangulation Triangulate(const ShapeOutline& shape) {
                                      triangulation);
         }
       } else {
+        // A merge vertex always has a region below it; if not, return to avoid
+        // crashing on malformed inputs.
+        if (idx == 0) return {};
         MergeRegions(regions[idx - 1], region, event_vertex, chains,
                      triangulation);
       }
