@@ -17,9 +17,7 @@
 #include <cstdint>
 
 #include "absl/log/absl_check.h"
-#include "ink/brush/brush_behavior.h"
 #include "ink/brush/internal/jni/brush_behavior_native.h"
-#include "ink/brush/internal/jni/brush_native_helper.h"
 #include "ink/jni/internal/jni_defines.h"
 #include "ink/jni/internal/jni_string_util.h"
 #include "ink/jni/internal/status_jni_helper.h"
@@ -27,6 +25,7 @@
 namespace {
 
 using ::ink::jni::JStringToStdString;
+using ::ink::jni::StdStringToJString;
 using ::ink::jni::ThrowExceptionFromStatusCallback;
 
 }  // namespace
@@ -73,8 +72,8 @@ JNI_METHOD(brush, BrushBehaviorNative, jint, getNodeTypeInt)
 
 JNI_METHOD(brush, BrushBehaviorNative, jstring, getDeveloperComment)
 (JNIEnv* env, jobject object, jlong native_pointer) {
-  return env->NewStringUTF(
-      BrushBehaviorNative_getDeveloperComment(native_pointer));
+  return StdStringToJString(
+      env, BrushBehaviorNative_getDeveloperComment(native_pointer));
 }
 
 JNI_METHOD(brush, BrushBehaviorNative, jlong, newCopyOfNode)

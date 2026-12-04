@@ -23,6 +23,7 @@
 #include "ink/jni/internal/status_jni_helper.h"
 
 using ::ink::jni::JStringToStdString;
+using ::ink::jni::StdStringToJString;
 using ::ink::jni::ThrowExceptionFromStatusCallback;
 
 extern "C" {
@@ -59,14 +60,14 @@ JNI_METHOD(brush, BrushFamilyNative, void, free)
 
 JNI_METHOD(brush, BrushFamilyNative, jstring, getClientBrushFamilyId)
 (JNIEnv* env, jobject object, jlong native_pointer) {
-  return env->NewStringUTF(
-      BrushFamilyNative_getClientBrushFamilyId(native_pointer));
+  return StdStringToJString(
+      env, BrushFamilyNative_getClientBrushFamilyId(native_pointer));
 }
 
 JNI_METHOD(brush, BrushFamilyNative, jstring, getDeveloperComment)
 (JNIEnv* env, jobject object, jlong native_pointer) {
-  return env->NewStringUTF(
-      BrushFamilyNative_getDeveloperComment(native_pointer));
+  return StdStringToJString(
+      env, BrushFamilyNative_getDeveloperComment(native_pointer));
 }
 
 JNI_METHOD(brush, BrushFamilyNative, jlong, getPaintAnimationLoopDurationMillis)

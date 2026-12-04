@@ -56,7 +56,7 @@ const char* absl_nullable OnDecodeTextureCallback::OnDecodeTexture(
   if (callback_ == nullptr) {
     return encoded_id;
   }
-  jstring encoded_id_jstring = env_->NewStringUTF(encoded_id);
+  jstring encoded_id_jstring = StdStringToJString(env_, encoded_id);
   jbyteArray pixel_data_jarray = AbslStringViewToOptionalJByteArray(
       env_, std::string(reinterpret_cast<const char*>(bitmap), bitmap_size));
   jstring new_id_jstring = static_cast<jstring>(

@@ -21,24 +21,45 @@
 #include "absl/base/nullability.h"
 #include "absl/log/absl_check.h"
 #include "absl/strings/string_view.h"
+#include "unicode/unistr.h"
 
 namespace ink {
 namespace jni {
 
-JStringView::JStringView(JNIEnv* env, jstring j_string) : env_(env) {
-  if (j_string != nullptr) {
-    j_string_ = static_cast<jstring>(env_->NewGlobalRef(j_string));
-    string_view_ =
-        absl::string_view(env_->GetStringUTFChars(j_string_, nullptr),
-                          env_->GetStringUTFLength(j_string_));
+std::string JStringToStdString(JNIEnv* env, absl_nullable jstring j_string) {
+  if (j_string == nullptr) {
+    return "";
   }
+  // Note that generally despite the behavior of "attempt to not copy",
+  // GetStringCritical still generally copies on Android. This is because
+  // Android attempts to store strings as one byte per character when possible,
+  // but this needs to return a buffer of char16_t. GetStringUTF needs to be
+  // null-terminated, so it also doesn't avoid the copy even when the underlying
+  // buffer has one-byte chars. If we want to at least avoid a heap-allocated
+  // copy for short strings, we could have an absl::InlinedVector<jchar, N>
+  // character buffer and copy to that with GetStringRegion:
+  // https://developer.android.com/ndk/guides/jni-tips#utf-8-and-utf-16-strings
+  //
+  // In Ink's current usage, this is mostly to map texture IDs to textures
+  // across the JNI boundary, and the map is constructed lazily and cached on
+  // the C++ side. Or it's to construct Kotlin strings for structs that wrap
+  // native objects, done once on initialization. That avoids the need to do
+  // these conversions e.g. on every frame. So probably not worth the extra
+  // complexity to optimize further.
+  const jchar* chars = env->GetStringCritical(j_string, nullptr);
+  icu::UnicodeString utf16_str = icu::UnicodeString(
+      /*isTerminated*/ false, reinterpret_cast<const char16_t*>(chars),
+      env->GetStringLength(j_string));
+  std::string utf8_str;
+  utf16_str.toUTF8String(utf8_str);
+  env->ReleaseStringCritical(j_string, chars);
+  return utf8_str;
 }
 
-JStringView::~JStringView() {
-  if (j_string_ != nullptr) {
-    env_->ReleaseStringUTFChars(j_string_, string_view_.data());
-    env_->DeleteGlobalRef(j_string_);
-  }
+jstring StdStringToJString(JNIEnv* env, absl::string_view str) {
+  icu::UnicodeString utf16_str = icu::UnicodeString::fromUTF8(str);
+  return env->NewString(reinterpret_cast<const jchar*>(utf16_str.getBuffer()),
+                        utf16_str.length());
 }
 
 absl_nullable jbyteArray
