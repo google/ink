@@ -196,14 +196,22 @@ class StrokeInputBatch {
   bool HasOrientation() const;
   bool HasBarrelTwist() const;
 
-  // Returns the seed value that should be used for seeding any noise generators
-  // for brush behaviors when a full stroke is regenerated with this input
-  // batch. If no seed value has yet been set for this input batch, returns the
-  // default seed of zero.
+  // Returns the per-stroke seed value that is combined with each
+  // `BrushBehavior::NoiseNode::seed` in the brush to seed noise generators when
+  // generating or regenerating a `Stroke` from this input batch. All brush
+  // coats and behaviors in a stroke share this per-stroke seed, allowing
+  // different strokes with the same brush to vary while still regenerating
+  // deterministically. If no seed value has yet been set for this input batch,
+  // returns the default seed of zero.
   uint32_t GetNoiseSeed() const;
 
-  // Sets the per-stroke seed value that should be used when regenerating a
-  // stroke from this input batch.
+  // Sets the per-stroke seed value that is combined with each
+  // `BrushBehavior::NoiseNode::seed` when generating or regenerating a `Stroke`
+  // from this input batch.
+  //
+  // Note that `InProgressStroke::EnqueueInputs()` ignores the noise seed on
+  // incoming batches; pass the per-stroke seed to `InProgressStroke::Start()`
+  // instead.
   void SetNoiseSeed(uint32_t seed);
 
   // A [0, 1) value that will determine the stroke's overall animation progress

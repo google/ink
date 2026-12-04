@@ -93,12 +93,20 @@ class InProgressStroke {
   // reused, making it slightly more efficient.
   void Clear();
 
-  // Clears and starts a new stroke with the given `brush`. The `noise_seed` is
-  // used to help seed any noise generators for brush behaviors, so that
-  // different strokes will look different. The `base_animation_phase` should be
-  // in the range [0, 1), and determines the stroke's overall animation progress
-  // at some arbitrary zero clock state, so that different strokes can be
-  // animated correctly relative to each other.
+  // Clears and starts a new stroke with the given `brush`.
+  //
+  // `noise_seed` is a per-stroke seed value that is combined with each
+  // `BrushBehavior::NoiseNode::seed` in `brush` (across all brush coats and
+  // behaviors) to seed noise generators, so that different strokes drawn with
+  // the same brush can look different. Because `noise_seed` defaults to zero,
+  // callers that want per-stroke variation should supply a different (e.g.
+  // random) value for each stroke. This seed is recorded on `GetInputs()` (and
+  // preserved on the `Stroke` returned by `CopyToStroke()`), and is unaffected
+  // by the noise seed of batches passed to `EnqueueInputs()`.
+  //
+  // `base_animation_phase` should be in the range [0, 1), and determines the
+  // stroke's overall animation progress at some arbitrary zero clock state, so
+  // that different strokes can be animated correctly relative to each other.
   //
   // This includes clearing or resetting any existing inputs, mesh data, and
   // updated region. This method must be called at least once after construction
