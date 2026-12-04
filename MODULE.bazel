@@ -92,6 +92,7 @@ git_override(
 )
 
 bazel_dep(name = "emsdk", version = "7.0.0")
+bazel_dep(name = "icu", version = "78.2.bcr.3")
 
 git_repository(
     name = "libtess2",

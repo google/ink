@@ -19,6 +19,7 @@
 #include "absl/log/absl_check.h"
 #include "absl/status/status.h"
 #include "ink/jni/internal/jni_jvm_interface.h"
+#include "ink/jni/internal/jni_string_util.h"
 
 namespace ink::jni {
 
@@ -31,8 +32,8 @@ void ThrowExceptionFromStatus(JNIEnv* env, const absl::Status& status) {
   env->CallStaticVoidMethod(
       ClassNativeExceptionHandling(env),
       MethodNativeExceptionHandlingThrowForNonOkStatus(env), status.code(),
-      env->NewStringUTF(
-          status.ToString(absl::StatusToStringMode::kWithEverything).c_str()));
+      StdStringToJString(
+          env, status.ToString(absl::StatusToStringMode::kWithEverything)));
 }
 
 void ThrowExceptionFromStatusCallback(void* jni_env, const void* status) {

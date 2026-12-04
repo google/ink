@@ -59,6 +59,12 @@ JNI_METHOD(rendering_android_canvas_internal, CanvasMeshRendererNative, void,
     return;
   }
 
+  // Note that all this code is counting on the renderer source and attribute
+  // names being in the subset of UTF-8 that overlaps with the "modified UTF-8"
+  // accepted by NewStringUTF. This is a reasonable assumption and this is code
+  // we control, as opposed to user-authored strings, so don't want to add the
+  // overhead of full Unicode support here.
+
   // Attributes
   const auto& attributes = spec_data->attributes;
   std::array<int, MeshSpecificationData::kMaxAttributes> attribute_types;

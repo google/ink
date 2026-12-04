@@ -25,6 +25,7 @@
 
 using ::ink::jni::ComposeColorLongFromComponentsCallback;
 using ::ink::jni::JStringToStdString;
+using ::ink::jni::StdStringToJString;
 using ::ink::jni::ThrowExceptionFromStatusCallback;
 
 extern "C" {
@@ -148,8 +149,8 @@ JNI_METHOD(brush, TextureLayerNative, void, free)
 
 JNI_METHOD(brush, TilingTextureNative, jstring, getClientTextureId)
 (JNIEnv* env, jobject thiz, jlong native_pointer) {
-  return env->NewStringUTF(
-      TilingTextureNative_getClientTextureId(native_pointer));
+  return StdStringToJString(
+      env, TilingTextureNative_getClientTextureId(native_pointer));
 }
 
 JNI_METHOD(brush, TilingTextureNative, jfloat, getSizeX)
@@ -179,8 +180,8 @@ JNI_METHOD(brush, TilingTextureNative, jfloat, getRotationDegrees)
 
 JNI_METHOD(brush, StampingTextureNative, jstring, getClientTextureId)
 (JNIEnv* env, jobject thiz, jlong native_pointer) {
-  return env->NewStringUTF(
-      StampingTextureNative_getClientTextureId(native_pointer));
+  return StdStringToJString(
+      env, StampingTextureNative_getClientTextureId(native_pointer));
 }
 
 JNI_METHOD(brush, StampingTextureNative, jint, getAnimationFrames)

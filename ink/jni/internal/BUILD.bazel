@@ -61,6 +61,7 @@ cc_library(
         "@abseil-cpp//absl/base:nullability",
         "@abseil-cpp//absl/log:absl_check",
         "@abseil-cpp//absl/strings:string_view",
+        "@icu//icu4c/source/common:platform",
     ] + select({
         "@platforms//os:android": [],
         "//conditions:default": [
@@ -75,6 +76,7 @@ cc_library(
     hdrs = ["status_jni_helper.h"],
     deps = [
         ":jni_jvm_interface",
+        ":jni_string_util",
         "@abseil-cpp//absl/log:absl_check",
         "@abseil-cpp//absl/status",
     ] + select({
