@@ -931,18 +931,36 @@ void Geometry::SimplifyBufferedVertices(Side& side,
     should_replace_last_vertex = false;
   }
 
-  // Check that replacing the last vertex does not result in a clockwise
-  // triangle.
-  // TODO(b/585669459): The last vertex can also be part of a second triangle if
-  // the opposite side appended a vertex after it. Check every triangle that
-  // contains the last vertex.
+  // Check that replacing the last vertex does not turn any triangle that
+  // contains it clockwise. Triangles are appended in order, so every triangle
+  // containing the last vertex comes after the last triangle whose indices are
+  // all less than the last vertex's index.
   Side& opposite_side = OpposingSide(side);
   if (should_replace_last_vertex) {
-    Triangle triangle = {.p0 = LastPosition(opposite_side),
-                         .p1 = mesh_.GetPosition(*(side.indices.rbegin() + 1)),
-                         .p2 = simplification_vertex_buffer_[1].position};
-    if (side.self_id == SideId::kLeft) std::swap(triangle.p0, triangle.p1);
-    if (triangle.SignedArea() < 0) should_replace_last_vertex = false;
+    MutableMeshView::IndexType last_index = side.indices.back();
+    Point replacement_position = simplification_vertex_buffer_[1].position;
+    for (uint32_t i = mesh_.TriangleCount(); i > 0; --i) {
+      std::array<MutableMeshView::IndexType, 3> indices =
+          mesh_.GetTriangleIndices(i - 1);
+      if (indices[0] < last_index && indices[1] < last_index &&
+          indices[2] < last_index) {
+        break;
+      }
+      if (!absl::c_linear_search(indices, last_index)) continue;
+
+      // Returns the position of vertex `index` after the replacement.
+      auto position = [&](MutableMeshView::IndexType index) {
+        return index == last_index ? replacement_position
+                                   : mesh_.GetPosition(index);
+      };
+      Triangle triangle = {.p0 = position(indices[0]),
+                           .p1 = position(indices[1]),
+                           .p2 = position(indices[2])};
+      if (triangle.SignedArea() < 0) {
+        should_replace_last_vertex = false;
+        break;
+      }
+    }
   }
 
   // If the opposite side is undergoing an intersection, then replacing a vertex
