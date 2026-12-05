@@ -255,7 +255,7 @@ absl::StatusOr<WebGpuRenderer> WebGpuRenderer::Create(
 
   wgpu::VertexState vertex_state{
       .module = shader_module,
-      .entryPoint = "vertexMain",
+      .entryPoint = "vertexMainWebGpuAndMetal",
       .bufferCount = 0,
       .buffers = nullptr,
   };
@@ -331,7 +331,7 @@ absl::StatusOr<WebGpuRenderer> WebGpuRenderer::Create(
 
     wgpu::VertexState clear_vertex_state{
         .module = shader_module,
-        .entryPoint = "clearVertexMain",
+        .entryPoint = "clearVertexMainWebGpu",
     };
     wgpu::ColorTargetState clear_color_target{
         .format = color_format,
@@ -339,7 +339,7 @@ absl::StatusOr<WebGpuRenderer> WebGpuRenderer::Create(
     };
     wgpu::FragmentState clear_fragment_state{
         .module = shader_module,
-        .entryPoint = "clearFragmentMain",
+        .entryPoint = "clearFragmentMainWebGpu",
         .targetCount = 1,
         .targets = &clear_color_target,
     };

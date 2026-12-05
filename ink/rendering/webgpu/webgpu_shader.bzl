@@ -22,23 +22,36 @@ def generate_shader(name, wgsl, entry_point, format, out, **kwargs):
     Args:
         name: The base target name.
         wgsl: The input WGSL filename.
-        entry_point: The name of the entry point (e.g., `vertexMain`, `fragmentMain`) in the `wgsl`
-            source file.
-        format: The output format, as expected by Tint's `--format` flag (e.g., `msl`).
+        entry_point: The name of the entry point (e.g., `vertexMainWebGpuAndMetal`, `vertexMainGl`,
+            `fragmentMain`) in the `wgsl` source file.
+        format: The output format (`glsl` uses Naga to target GLSL ES 3.00; other formats such as
+            `msl` are passed to Tint's `--format` flag).
         out: The output filename, to be used as a dependency by a renderer implementation.
         **kwargs: Additional arguments to pass to the genrule.
     """
 
-    # Run Tint to generate the raw shader, and annotate it with a comment.
+    # GLSL ES 3.00 is generated with Naga (Tint's GLSL backend only targets
+    # GLSL ES 3.10). GLSL ES requires `#version` on the first line with no
+    # preceding comments, so write directly via `-o`.
+    if format == "glsl":
+        tool = "//ink/rendering/webgpu:wgsl_to_glsl_naga"
+        cmd = (
+            "$(execpath //ink/rendering/webgpu:wgsl_to_glsl_naga) " +
+            "$< --ep {} -o $@"
+        ).format(entry_point)
+    else:
+        tool = "@dawn//src/tint/cmd/tint:cmd"
+        cmd = (
+            "echo '// Generated from WGSL source with Tint, do not edit manually.' > $@; " +
+            "$(execpath @dawn//src/tint/cmd/tint:cmd) $< --disable-robustness " +
+            "--format {} --ep {} >> $@"
+        ).format(format, entry_point)
+
     native.genrule(
         name = name,
         srcs = [wgsl],
         outs = [out],
-        cmd = (
-            "echo '// Generated from WGSL source with Tint, do not edit manually.' > $@; " +
-            "$(location @dawn//src/tint/cmd/tint:cmd) $< --disable-robustness " +
-            "--format {} --ep {} >> $@"
-        ).format(format, entry_point),
-        tools = ["@dawn//src/tint/cmd/tint:cmd"],
+        cmd = cmd,
+        tools = [tool],
         **kwargs
     )
