@@ -19,6 +19,8 @@
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include "fuzztest/fuzztest.h"
+#include "ink/geometry/fuzz_domains.h"
 #include "ink/geometry/internal/test_matchers.h"
 #include "ink/geometry/point.h"
 #include "ink/geometry/rect.h"
@@ -1012,5 +1014,17 @@ TEST(SubtractSegmentTests, FullyErasedSegment) {
   std::vector<Segment> result = SubtractSegment(segment, quad);
   EXPECT_THAT(result, IsEmpty());
 }
+
+// Checks that subtracting the outline of an arbitrary polygon (with finite
+// points) from a triangle does not crash.
+void SubtractPolygonFromTriangleDoesNotCrash(
+    const Triangle& triangle, const std::vector<Point>& polygon) {
+  ComputeSubtraction(ShapeOutline(triangle), ShapeOutline({polygon}));
+}
+FUZZ_TEST(ComputeSubtractionFuzzTest, SubtractPolygonFromTriangleDoesNotCrash)
+    .WithDomains(fuzztest::StructOf<Triangle>(FinitePoint(), FinitePoint(),
+                                              FinitePoint()),
+                 fuzztest::VectorOf(FinitePoint()));
+
 }  // namespace
 }  // namespace ink::geometry_internal

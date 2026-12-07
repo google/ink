@@ -798,6 +798,7 @@ void SliceChain(const MonotoneChain& chain,
   // every crossing.
 
   absl::Span<const Point> verts = chain.Vertices();
+  ABSL_DCHECK_GE(verts.size(), 2);
 
   // The orientation of resulting pieces. The subtracted chains will have
   // opposite orientation.
@@ -846,8 +847,9 @@ void SliceChain(const MonotoneChain& chain,
   // Add a sentinel representing the end of the chain to avoid a separate
   // terminal check after the loop.
   if (intersections.back().pos != verts.back()) {
+    uint32_t vertex = static_cast<uint32_t>(verts.size() - 2);
     intersections.push_back(
-        {verts.back(), static_cast<uint32_t>(verts.size() - 2), 0, 1});
+        {verts.back(), std::max(vertex, intersections.back().vertex), 0, 1});
   }
 
   // If an intersection occurs at the very start of the chain, it does not

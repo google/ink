@@ -453,11 +453,13 @@ cc_test(
     deps = [
         ":outline_processing",
         ":test_matchers",
+        "//ink/geometry:fuzz_domains",
         "//ink/geometry:point",
         "//ink/geometry:rect",
         "//ink/geometry:segment",
         "//ink/geometry:triangle",
-        "@googletest//:gtest_main",
+        "@fuzztest//fuzztest",
+        "@fuzztest//fuzztest:fuzztest_gtest_main",
     ],
 )
 
