@@ -59,9 +59,7 @@
 namespace ink {
 namespace {
 
-// TODO(b/534290635): Set a specific version for this, once we release the new
-// proto encoding for texture layers.
-constexpr Version kNewTextureLayerEncodingMinVersion = Version::kDevelopment();
+constexpr Version kNewTextureLayerEncodingMinVersion = Version::k2();
 
 proto::BrushBehavior::BinaryOp EncodeBrushBehaviorBinaryOp(
     BrushBehavior::BinaryOp binary_op) {
@@ -1282,13 +1280,29 @@ void EncodeBrushPaintTexture(Version version,
     proto::BrushPaint::StampingTexture* stamping_proto =
         layer_proto_out.mutable_stamping_texture();
     stamping_proto->set_client_texture_id(encoded_texture_id);
-    stamping_proto->set_animation_frames(layer.animation_frames);
-    stamping_proto->set_animation_rows(layer.animation_rows);
-    stamping_proto->set_animation_columns(layer.animation_columns);
-    stamping_proto->set_animation_duration_ms(
-        absl::ToInt64Milliseconds(layer.animation_duration));
-    stamping_proto->set_animation_repeat_mode(
-        EncodeBrushPaintAnimationRepeatMode(layer.animation_repeat_mode));
+    // LINT.IfChange(animation_defaults)
+    if (layer.animation_frames != 1) {
+      stamping_proto->set_animation_frames(layer.animation_frames);
+    }
+    if (layer.animation_rows != 1) {
+      stamping_proto->set_animation_rows(layer.animation_rows);
+    }
+    if (layer.animation_columns != 1) {
+      stamping_proto->set_animation_columns(layer.animation_columns);
+    }
+    if (layer.animation_duration != absl::Milliseconds(1000)) {
+      stamping_proto->set_animation_duration_ms(
+          absl::ToInt64Milliseconds(layer.animation_duration));
+    }
+    // LINT.ThenChange(
+    //   ../brush/brush_paint.cc:animation_defaults,
+    //   proto/brush_family.proto:animation_defaults
+    // )
+    if (layer.animation_repeat_mode !=
+        BrushPaint::AnimationRepeatMode::kRestart) {
+      stamping_proto->set_animation_repeat_mode(
+          EncodeBrushPaintAnimationRepeatMode(layer.animation_repeat_mode));
+    }
   }
   layer_proto_out.set_blend_mode(EncodeBrushPaintBlendMode(layer.blend_mode));
 }
