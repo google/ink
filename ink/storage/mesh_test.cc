@@ -172,6 +172,33 @@ TEST(MeshTest, EncodeSingleVertexMesh) {
               IsOkAndHolds(ElementsAre(2.25f)));
 }
 
+TEST(MeshTest, EncodeAndDecodeUnpackedMeshWithTinyNonZeroRange) {
+  // Unpacked mesh whose 24-bit storage coding params would otherwise underflow
+  // or round into subnormals.
+  absl::StatusOr<Mesh> unpacked_mesh = Mesh::Create(
+      MeshFormat(), {{0.f, 1e-43f, 3.4089337e-38f}, {0.f, 0.f, 1e-40f}},
+      {0, 1, 2});
+  ASSERT_THAT(unpacked_mesh, IsOk());
+  CodedMesh coded_unpacked;
+  EncodeMesh(*unpacked_mesh, coded_unpacked);
+  EXPECT_THAT(DecodeMesh(coded_unpacked), IsOk());
+}
+
+TEST(MeshTest, EncodeAndDecodePackedMeshWithTinyNonZeroRange) {
+  // Packed mesh whose 12-bit coding params would otherwise underflow to zero
+  // or exceed the 12-bit quantized range.
+  absl::StatusOr<MeshFormat> packed_format = MeshFormat::Create(
+      {{AttrType::kFloat2PackedInOneFloat, AttrId::kPosition}},
+      MeshFormat::IndexFormat::k16BitUnpacked16BitPacked);
+  ASSERT_THAT(packed_format, IsOk());
+  absl::StatusOr<Mesh> packed_mesh = Mesh::Create(
+      *packed_format, {{0.f, 1e-43f, 1e-43f}, {0.f, 0.f, 8.5e-42f}}, {0, 1, 2});
+  ASSERT_THAT(packed_mesh, IsOk());
+  CodedMesh coded_packed;
+  EncodeMesh(*packed_mesh, coded_packed);
+  EXPECT_THAT(DecodeMesh(coded_packed), IsOk());
+}
+
 TEST(MeshTest, EncodeAndDecodeMeshWithCustomFormat) {
   // Create a mesh format with custom, non-position attributes.
   absl::StatusOr<MeshFormat> format = MeshFormat::Create(

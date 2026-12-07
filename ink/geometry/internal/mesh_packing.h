@@ -195,6 +195,17 @@ absl::InlinedVector<PartitionInfo, 1> PartitionTriangles(
     absl::Span<const std::byte> index_data,
     MeshFormat::IndexFormat index_format, uint64_t max_vertices_per_partition);
 
+// Computes the quantization scale for an attribute component with non-negative
+// finite `range` (`max - min`) packed into integer values `[0, max_value]`.
+//
+// - If `range == 0`, returns `1.0f` (since multiplying by zero is not
+//   invertible).
+// - Otherwise, returns a finite, positive, normal (`>= FLT_MIN`) float `scale`
+//   such that `std::round(range / scale) <= max_value`.
+//
+// CHECK-fails if `range` is negative or non-finite, or if `max_value == 0`.
+float ComputeCodingScale(float range, uint32_t max_value);
+
 // Returns the `MeshAttributeCodingParams` for packing or unpacking the given
 // attribute type. `bounds` must contain the minimum and maximum values of the
 // attribute, respectively.

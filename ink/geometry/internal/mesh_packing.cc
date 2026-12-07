@@ -14,11 +14,13 @@
 
 #include "ink/geometry/internal/mesh_packing.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -81,7 +83,9 @@ bool UnpackedFloatValuesAreRepresentable(
     float packed =
         std::round((unpacked_value[i] - packing_params.components[i].offset) /
                    packing_params.components[i].scale);
-    if (packed < 0 || packed > max_values[i]) return false;
+    if (!std::isfinite(packed) || packed < 0 || packed > max_values[i]) {
+      return false;
+    }
   }
   return true;
 }
@@ -792,6 +796,34 @@ absl::InlinedVector<PartitionInfo, 1> PartitionTriangles(
   return partitions;
 }
 
+float ComputeCodingScale(float range, uint32_t max_value) {
+  ABSL_CHECK(std::isfinite(range));
+  ABSL_CHECK_GE(range, 0.f);
+  ABSL_CHECK_GT(max_value, 0u);
+  // If the min and max are the same, we would get a scale of zero, which
+  // wouldn't make sense, since multiplying by zero is not invertible. In that
+  // case, set the scale to 1 instead.
+  if (range == 0) {
+    return 1;
+  }
+  // Clamp to the smallest normal positive float so `scale` never underflows to
+  // zero (or a subnormal that can flush to zero on GPUs) and ensure the maximum
+  // quantized value stays within `[0, max_value]`. Compare in `double` because
+  // `max_value` can exceed 2^24 - 1 (exact float precision).
+  //
+  // This loop takes at most 2 iterations (at most 1 when `max_value <= 2^24`):
+  // `scale` is normal, so each `std::nextafter` step increases it by strictly
+  // more than `2^-24 * scale`, which overcomes both up to 0.5 ULP downward
+  // rounding in `range / max_value` and (for `max_value > 2^24`) up to 0.5 ULP
+  // upward rounding in `static_cast<float>(max_value)`.
+  float scale = std::max(range / max_value, std::numeric_limits<float>::min());
+  while (static_cast<double>(std::round(range / scale)) >
+         static_cast<double>(max_value)) {
+    scale = std::nextafter(scale, std::numeric_limits<float>::infinity());
+  }
+  return scale;
+}
+
 absl::StatusOr<MeshAttributeCodingParams> ComputeCodingParams(
     MeshFormat::AttributeType type, const MeshAttributeBounds& bounds) {
   int n_components = MeshFormat::ComponentCount(type);
@@ -835,10 +867,8 @@ absl::StatusOr<MeshAttributeCodingParams> ComputeCodingParamsForBitSizes(
           "Failed to compute coding params: range of values exceeds float "
           "precision");
 
-    // If the min and max are the same, we would get a scale of zero, which
-    // wouldn't make sense, since multiplying by zero is not invertible --
-    // so in that case we set the scale to 1 instead.
-    coding_params.components[i].scale = range > 0 ? range / max_values[i] : 1;
+    coding_params.components[i].scale =
+        ComputeCodingScale(range, max_values[i]);
   }
 
   return coding_params;
