@@ -177,9 +177,10 @@ class MetalRenderer {
     // =========================================================================
     // The current progress of the brush paint texture animation in [0, 1).
     float paint_animation_progress = 0.0f;  // 4 bytes
-    uint32_t padding0 = 0;                  // 4 bytes
-    uint32_t padding1 = 0;                  // 4 bytes
-    uint32_t padding2 = 0;                  // 4 bytes
+    // Unused in the Metal renderer; only used by the OpenGL renderer.
+    uint32_t unused_encode_output_as_srgb = 0;  // 4 bytes
+    uint32_t padding1 = 0;                      // 4 bytes
+    uint32_t padding2 = 0;                      // 4 bytes
 
     // =========================================================================
     // 16 byte multiples each

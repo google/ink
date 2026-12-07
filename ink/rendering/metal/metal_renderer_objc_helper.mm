@@ -196,10 +196,12 @@ absl::StatusOr<std::unique_ptr<void, std::function<void(void*)>>> CreateINKMetal
                                             error ? ": " : "",
                                             error ? error.localizedDescription.UTF8String : ""));
   }
-  id<MTLFunction> vertex_function = [shader_library newFunctionWithName:@"vertexMain"];
+  id<MTLFunction> vertex_function =
+      [shader_library newFunctionWithName:@"vertexMainWebGpuAndMetal"];
   id<MTLFunction> fragment_function = [shader_library newFunctionWithName:@"fragmentMain"];
   if (!vertex_function || !fragment_function) {
-    return absl::InternalError("Failed to load vertexMain or fragmentMain shader functions");
+    return absl::InternalError(
+        "Failed to load vertexMainWebGpuAndMetal or fragmentMain shader functions");
   }
 
   MTLRenderPipelineDescriptor* pipeline_descriptor = [[MTLRenderPipelineDescriptor alloc] init];
