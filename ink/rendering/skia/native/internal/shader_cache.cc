@@ -273,8 +273,8 @@ absl::StatusOr<sk_sp<SkShader>> ShaderCache::CreateBaseShaderForLayer(
   SkMatrix matrix = ToSkMatrix(
       ComputeTexelToSizeUnitTransform(layer, size.width(), size.height()));
   return SkShaders::Image(std::move(image), ToSkTileMode(GetWrapX(layer)),
-                          ToSkTileMode(GetWrapY(layer)), SkSamplingOptions(),
-                          &matrix);
+                          ToSkTileMode(GetWrapY(layer)),
+                          SkSamplingOptions(SkFilterMode::kLinear), &matrix);
 }
 
 absl::StatusOr<sk_sp<SkImage>> ShaderCache::GetImageForTexture(

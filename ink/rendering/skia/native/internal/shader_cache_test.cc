@@ -199,6 +199,49 @@ TEST(ShaderCacheTest, GetShaderForRotatedTilingTexture) {
   EXPECT_EQ(output.getColor(1, 1), SK_ColorBLUE);
 }
 
+TEST(ShaderCacheTest, GetShaderUsesBilinearFiltering) {
+  // Create a 2x1 image whose left texel is red and right texel is blue.
+  absl::StatusOr<sk_sp<SkImage>> test_image =
+      CreateImageFromSrgbLinearPixelData(
+          /*width=*/2, /*height=*/1,
+          std::vector<uint8_t>{0xff, 0x00, 0x00, 0xff, 0x00, 0x00, 0xff, 0xff});
+  ASSERT_THAT(test_image, IsOk());
+  FakeBitmapStore provider(*test_image);
+  ShaderCache cache(&provider);
+
+  absl::StatusOr<sk_sp<SkShader>> shader = cache.GetShaderForPaint(
+      BrushPaint{{BrushPaint::TilingTexture{
+          .client_texture_id = std::string(kTestTextureId),
+          .size_unit = BrushPaint::TextureSizeUnit::kStrokeCoordinates,
+          .wrap_x = BrushPaint::TextureWrap::kClamp,
+          .wrap_y = BrushPaint::TextureWrap::kClamp,
+          .size = {4, 1},
+      }}},
+      /*brush_size=*/1, StrokeInputBatch());
+  ASSERT_THAT(shader, IsOkAndHolds(NotNull()));
+
+  SkBitmap output;
+  ASSERT_TRUE(output.tryAllocPixels(SkImageInfo::Make(
+      4, 1, SkColorType::kRGBA_8888_SkColorType,
+      SkAlphaType::kPremul_SkAlphaType, SkColorSpace::MakeSRGBLinear())));
+  output.eraseColor(SK_ColorTRANSPARENT);
+  SkCanvas canvas(output);
+  SkPaint paint;
+  paint.setShader(*shader);
+  canvas.drawPaint(paint);
+
+  // Outer pixels clamp to pure red / pure blue; inner pixels sample at texel
+  // x=0.75 and x=1.25 and must be bilinearly interpolated rather than snapped.
+  EXPECT_EQ(output.getColor(0, 0), SK_ColorRED);
+  SkColor left_middle = output.getColor(1, 0);
+  EXPECT_GT(SkColorGetR(left_middle), SkColorGetB(left_middle));
+  EXPECT_GT(SkColorGetB(left_middle), 0u);
+  SkColor right_middle = output.getColor(2, 0);
+  EXPECT_GT(SkColorGetB(right_middle), SkColorGetR(right_middle));
+  EXPECT_GT(SkColorGetR(right_middle), 0u);
+  EXPECT_EQ(output.getColor(3, 0), SK_ColorBLUE);
+}
+
 void CanGetShaderForAnyValidInputs(const BrushPaint& brush_paint,
                                    float brush_size,
                                    const StrokeInputBatch& inputs) {
