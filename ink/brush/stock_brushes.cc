@@ -45,21 +45,21 @@ using ToolTypeFilterNode = ::ink::BrushBehavior::ToolTypeFilterNode;
 
 BrushBehavior PredictionFadeOutBehavior() {
   return BrushBehavior{
-      .nodes =
-          {SourceNode{.source = Source::kPredictedTimeElapsedInSeconds,
-                      .source_value_range = {0.0f, 0.024f}},
-           // The second branch of the binary op node keeps the opacity
-           // fade-out from starting until the predicted inputs have traveled
-           // at least 1.5x brush-size.
-           SourceNode{
-               .source =
-                   Source::kPredictedDistanceTraveledInMultiplesOfBrushSize,
-               .source_value_range = {1.5f, 2.0f}},
-           ResponseNode{
-               .response_curve = {EasingFunction::Predefined::kEaseInOut}},
-           BinaryOpNode{.operation = BinaryOp::kProduct},
-           TargetNode{.target = Target::kOpacityMultiplier,
-                      .target_modifier_range = {1.0f, 0.3f}}},
+      .nodes = {
+          SourceNode{.source = Source::kPredictedTimeElapsedInSeconds,
+                     .source_value_range = {0.0f, 0.024f}},
+          // The second branch of the binary op node keeps the opacity
+          // fade-out from starting until the predicted inputs have traveled
+          // at least 1.5x brush-size.
+          SourceNode{
+              .source =
+                  Source::kPredictedDistanceTraveledInMultiplesOfBrushSize,
+              .source_value_range = {1.5f, 2.0f}},
+          ResponseNode{
+              .response_curve = {EasingFunction::Predefined::kEaseInOut}},
+          BinaryOpNode{.operation = BinaryOp::kProduct},
+          TargetNode{.target = Target::kOpacityMultiplier,
+                     .target_modifier_range = {1.0f, 0.3f}}},
       .developer_comment =
           "Fades out the predicted portion of the stroke, to lessen the visual "
           "impact of a potentially-inaccurate prediction. The fade-out is "
@@ -100,14 +100,14 @@ BrushFamily PressurePen(const PressurePenVersion& version) {
   switch (version) {
     case PressurePenVersion::kV1: {
       BrushBehavior taper_stroke_end_behavior = {
-          .nodes = {SourceNode{
-                        .source =
-                            Source::kDistanceRemainingInMultiplesOfBrushSize,
-                        .source_out_of_range_behavior = OutOfRange::kClamp,
-                        .source_value_range = {3.0f, 0.0f},
-                    },
-                    TargetNode{.target = Target::kSizeMultiplier,
-                               .target_modifier_range = {1.0f, 0.75f}}},
+          .nodes = {
+              SourceNode{
+                  .source = Source::kDistanceRemainingInMultiplesOfBrushSize,
+                  .source_out_of_range_behavior = OutOfRange::kClamp,
+                  .source_value_range = {3.0f, 0.0f},
+              },
+              TargetNode{.target = Target::kSizeMultiplier,
+                         .target_modifier_range = {1.0f, 0.75f}}},
           .developer_comment =
               "Slightly reduces the brush size near the end of the stroke, "
               "creating a small taper."};
@@ -129,20 +129,21 @@ BrushFamily PressurePen(const PressurePenVersion& version) {
               "Slightly increases the brush size when the input is moving "
               "mostly downwards (rather than sideways or upwards)."};
       BrushBehavior acceleration_damped_to_size_behavior = {
-          .nodes = {SourceNode{
-                        .source = Source::
-                            kAccelerationLateralInCentimetersPerSecondSquared,
-                        .source_out_of_range_behavior = OutOfRange::kClamp,
-                        .source_value_range = {-80.0f, -230.0f},
-                    },
-                    DampingNode{
-                        .damp_over = ProgressDomain::kTimeInSeconds,
-                        .strength = .025f,
-                    },
-                    TargetNode{
-                        .target = Target::kSizeMultiplier,
-                        .target_modifier_range = {1.0f, 1.25f},
-                    }},
+          .nodes = {
+              SourceNode{
+                  .source =
+                      Source::kAccelerationLateralInCentimetersPerSecondSquared,
+                  .source_out_of_range_behavior = OutOfRange::kClamp,
+                  .source_value_range = {-80.0f, -230.0f},
+              },
+              DampingNode{
+                  .damp_over = ProgressDomain::kTimeInSeconds,
+                  .strength = .025f,
+              },
+              TargetNode{
+                  .target = Target::kSizeMultiplier,
+                  .target_modifier_range = {1.0f, 1.25f},
+              }},
           .developer_comment =
               "Slightly increases the brush size for negative lateral "
               "acceleration. This tends to make the stroke thicker for "
@@ -197,38 +198,38 @@ BrushFamily Highlighter(const BrushPaint::SelfOverlap& self_overlap,
   switch (version) {
     case HighlighterVersion::kV1: {
       BrushBehavior increase_opacity_near_stroke_start_behavior = {
-          .nodes = {SourceNode{
-                        .source =
-                            Source::kDistanceTraveledInMultiplesOfBrushSize,
-                        .source_out_of_range_behavior = OutOfRange::kClamp,
-                        .source_value_range = {0.0f, 3.0f},
-                    },
-                    DampingNode{
-                        .damp_over = ProgressDomain::kTimeInSeconds,
-                        .strength = 0.015f,
-                    },
-                    TargetNode{
-                        .target = Target::kOpacityMultiplier,
-                        .target_modifier_range = {1.1f, 1.0f},
-                    }},
+          .nodes = {
+              SourceNode{
+                  .source = Source::kDistanceTraveledInMultiplesOfBrushSize,
+                  .source_out_of_range_behavior = OutOfRange::kClamp,
+                  .source_value_range = {0.0f, 3.0f},
+              },
+              DampingNode{
+                  .damp_over = ProgressDomain::kTimeInSeconds,
+                  .strength = 0.015f,
+              },
+              TargetNode{
+                  .target = Target::kOpacityMultiplier,
+                  .target_modifier_range = {1.1f, 1.0f},
+              }},
           .developer_comment =
               "Subtly increases the opacity of the highlighter stroke near the "
               "start of the stroke."};
       BrushBehavior increase_opacity_near_stroke_end_behavior = {
-          .nodes = {SourceNode{
-                        .source =
-                            Source::kDistanceRemainingInMultiplesOfBrushSize,
-                        .source_out_of_range_behavior = OutOfRange::kClamp,
-                        .source_value_range = {0.0f, 3.0f},
-                    },
-                    DampingNode{
-                        .damp_over = ProgressDomain::kTimeInSeconds,
-                        .strength = 0.015f,
-                    },
-                    TargetNode{
-                        .target = Target::kOpacityMultiplier,
-                        .target_modifier_range = {1.1f, 1.0f},
-                    }},
+          .nodes = {
+              SourceNode{
+                  .source = Source::kDistanceRemainingInMultiplesOfBrushSize,
+                  .source_out_of_range_behavior = OutOfRange::kClamp,
+                  .source_value_range = {0.0f, 3.0f},
+              },
+              DampingNode{
+                  .damp_over = ProgressDomain::kTimeInSeconds,
+                  .strength = 0.015f,
+              },
+              TargetNode{
+                  .target = Target::kOpacityMultiplier,
+                  .target_modifier_range = {1.1f, 1.0f},
+              }},
           .developer_comment =
               "Subtly increases the opacity of the highlighter stroke near the "
               "end of the stroke."};
@@ -313,19 +314,19 @@ BrushCoat MiniEmojiCoat(
           "Animates each mini emoji particle to scale down over time, until it "
           "completely disappears."};
   BrushBehavior constant_hue_and_lightness_offset_behavior = {
-      .nodes = {ConstantNode{.value = 0.0f},
-                TargetNode{
-                    .target = Target::kHueOffsetInRadians,
-                    .target_modifier_range =
-                        {Angle::Degrees(59.0f).ValueInRadians(),
-                         Angle::Degrees(60.0f).ValueInRadians()},
-                },
-                ConstantNode{.value = 0.0f},
-                TargetNode{
-                    .target = Target::kLightnessOffset,
-                    .target_modifier_range = {lightness_range_start,
-                                              lightness_range_end},
-                }},
+      .nodes = {
+          ConstantNode{.value = 0.0f},
+          TargetNode{
+              .target = Target::kHueOffsetInRadians,
+              .target_modifier_range = {Angle::Degrees(59.0f).ValueInRadians(),
+                                        Angle::Degrees(60.0f).ValueInRadians()},
+          },
+          ConstantNode{.value = 0.0f},
+          TargetNode{
+              .target = Target::kLightnessOffset,
+              .target_modifier_range = {lightness_range_start,
+                                        lightness_range_end},
+          }},
       .developer_comment =
           "Applies a constant hue and lightness offset to the mini emoji "
           "particles, to help differentiate them visually from the main emoji "
@@ -372,56 +373,56 @@ BrushFamily EmojiHighlighter(std::string client_texture_id,
     case EmojiHighlighterVersion::kV1: {
       // Highlighter coat.
       BrushBehavior increase_opacity_near_stroke_start_behavior = {
-          .nodes = {SourceNode{
-                        .source =
-                            Source::kDistanceTraveledInMultiplesOfBrushSize,
-                        .source_out_of_range_behavior = OutOfRange::kClamp,
-                        .source_value_range = {0.0f, 2.0f},
-                    },
-                    DampingNode{
-                        .damp_over = ProgressDomain::kTimeInSeconds,
-                        .strength = 0.01f,
-                    },
-                    TargetNode{
-                        .target = Target::kOpacityMultiplier,
-                        .target_modifier_range = {1.2f, 1.0f},
-                    }},
+          .nodes = {
+              SourceNode{
+                  .source = Source::kDistanceTraveledInMultiplesOfBrushSize,
+                  .source_out_of_range_behavior = OutOfRange::kClamp,
+                  .source_value_range = {0.0f, 2.0f},
+              },
+              DampingNode{
+                  .damp_over = ProgressDomain::kTimeInSeconds,
+                  .strength = 0.01f,
+              },
+              TargetNode{
+                  .target = Target::kOpacityMultiplier,
+                  .target_modifier_range = {1.2f, 1.0f},
+              }},
           .developer_comment =
               "Subtly increases the opacity of the highlighter stroke near the "
               "start of the stroke."};
       BrushBehavior increase_opacity_near_stroke_end_behavior = {
-          .nodes = {SourceNode{
-                        .source =
-                            Source::kDistanceRemainingInMultiplesOfBrushSize,
-                        .source_out_of_range_behavior = OutOfRange::kClamp,
-                        .source_value_range = {0.4f, 2.4f},
-                    },
-                    DampingNode{
-                        .damp_over = ProgressDomain::kTimeInSeconds,
-                        .strength = 0.01f,
-                    },
-                    TargetNode{
-                        .target = Target::kOpacityMultiplier,
-                        .target_modifier_range = {1.2f, 1.0f},
-                    }},
+          .nodes = {
+              SourceNode{
+                  .source = Source::kDistanceRemainingInMultiplesOfBrushSize,
+                  .source_out_of_range_behavior = OutOfRange::kClamp,
+                  .source_value_range = {0.4f, 2.4f},
+              },
+              DampingNode{
+                  .damp_over = ProgressDomain::kTimeInSeconds,
+                  .strength = 0.01f,
+              },
+              TargetNode{
+                  .target = Target::kOpacityMultiplier,
+                  .target_modifier_range = {1.2f, 1.0f},
+              }},
           .developer_comment =
               "Subtly increases the opacity of the highlighter stroke near the "
               "end of the stroke."};
       BrushBehavior shrink_stroke_end_behind_emoji_stamp_behavior = {
-          .nodes = {SourceNode{
-                        .source =
-                            Source::kDistanceRemainingInMultiplesOfBrushSize,
-                        .source_out_of_range_behavior = OutOfRange::kClamp,
-                        .source_value_range = {0.3f, 0.0f},
-                    },
-                    DampingNode{
-                        .damp_over = ProgressDomain::kTimeInSeconds,
-                        .strength = 0.01f,
-                    },
-                    TargetNode{
-                        .target = Target::kSizeMultiplier,
-                        .target_modifier_range = {1.0f, 0.04f},
-                    }},
+          .nodes = {
+              SourceNode{
+                  .source = Source::kDistanceRemainingInMultiplesOfBrushSize,
+                  .source_out_of_range_behavior = OutOfRange::kClamp,
+                  .source_value_range = {0.3f, 0.0f},
+              },
+              DampingNode{
+                  .damp_over = ProgressDomain::kTimeInSeconds,
+                  .strength = 0.01f,
+              },
+              TargetNode{
+                  .target = Target::kSizeMultiplier,
+                  .target_modifier_range = {1.0f, 0.04f},
+              }},
           .developer_comment =
               "Shrinks the size of the highlighter stroke at the very end of "
               "the stroke, where it is hidden behind the large emoji stamp. "
@@ -474,30 +475,27 @@ BrushFamily EmojiHighlighter(std::string client_texture_id,
       }
       // Emoji stamp coat.
       BrushBehavior distance_to_size_behavior = {
-          .nodes =
-              {
-                  SourceNode{
-                      .source =
-                          Source::kDistanceRemainingInMultiplesOfBrushSize,
-                      .source_out_of_range_behavior = OutOfRange::kClamp,
-                      .source_value_range = {0.01f, 0.0f},
-                  },
-                  TargetNode{
-                      .target = Target::kSizeMultiplier,
-                      .target_modifier_range = {0.0f, 1.0f},
-                  },
+          .nodes = {
+              SourceNode{
+                  .source = Source::kDistanceRemainingInMultiplesOfBrushSize,
+                  .source_out_of_range_behavior = OutOfRange::kClamp,
+                  .source_value_range = {0.01f, 0.0f},
               },
+              TargetNode{
+                  .target = Target::kSizeMultiplier,
+                  .target_modifier_range = {0.0f, 1.0f},
+              },
+          },
           .developer_comment =
               "Shrinks the tip size to zero everywhere except at the very end "
               "of the stroke, effectively making this brush coat into a single "
               "stamp that moves with the input as the stroke is being drawn."};
       coats.push_back(BrushCoat{
-          .tip =
-              {
-                  .scale = {kEmojiStampScale, kEmojiStampScale},
-                  .corner_rounding = 0.0f,
-                  .behaviors = {distance_to_size_behavior},
-              },
+          .tip = {
+              .scale = {kEmojiStampScale, kEmojiStampScale},
+              .corner_rounding = 0.0f,
+              .behaviors = {distance_to_size_behavior},
+          },
           .paint_preferences = {{
               .texture_layers = {BrushPaint::TilingTexture{
                   .client_texture_id = client_texture_id,

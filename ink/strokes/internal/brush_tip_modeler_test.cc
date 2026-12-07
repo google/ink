@@ -276,37 +276,37 @@ TEST(BrushTipModelerTest, TipWithBehaviors) {
   BrushTip brush_tip = {
       .scale = {1, 0.5},
       .corner_rounding = 0,
-      .behaviors =
-          {BrushBehavior{{
-               // Increasing pressure maps to decreasing width with a 1/10
-               // second response time.
-               BrushBehavior::SourceNode{
-                   .source = BrushBehavior::Source::kNormalizedPressure,
-                   .source_value_range = {0, 1},
-               },
-               BrushBehavior::ResponseNode{
-                   .response_curve = {EasingFunction::Predefined::kEaseInOut},
-               },
-               BrushBehavior::DampingNode{
-                   .damp_over = BrushBehavior::ProgressDomain::kTimeInSeconds,
-                   .strength = 0.1,
-               },
-               BrushBehavior::TargetNode{
-                   .target = BrushBehavior::Target::kWidthMultiplier,
-                   .target_modifier_range = {1.08, 0.5},
-               },
-           }},
-           BrushBehavior{{
-               // Increasing tilt maps to increasing width
-               BrushBehavior::SourceNode{
-                   .source = BrushBehavior::Source::kTiltInRadians,
-                   .source_value_range = {0, kQuarterTurn.ValueInRadians()},
-               },
-               BrushBehavior::TargetNode{
-                   .target = BrushBehavior::Target::kWidthMultiplier,
-                   .target_modifier_range = {0.3, 1.7},
-               },
-           }}},
+      .behaviors = {
+          BrushBehavior{{
+              // Increasing pressure maps to decreasing width with a 1/10
+              // second response time.
+              BrushBehavior::SourceNode{
+                  .source = BrushBehavior::Source::kNormalizedPressure,
+                  .source_value_range = {0, 1},
+              },
+              BrushBehavior::ResponseNode{
+                  .response_curve = {EasingFunction::Predefined::kEaseInOut},
+              },
+              BrushBehavior::DampingNode{
+                  .damp_over = BrushBehavior::ProgressDomain::kTimeInSeconds,
+                  .strength = 0.1,
+              },
+              BrushBehavior::TargetNode{
+                  .target = BrushBehavior::Target::kWidthMultiplier,
+                  .target_modifier_range = {1.08, 0.5},
+              },
+          }},
+          BrushBehavior{{
+              // Increasing tilt maps to increasing width
+              BrushBehavior::SourceNode{
+                  .source = BrushBehavior::Source::kTiltInRadians,
+                  .source_value_range = {0, kQuarterTurn.ValueInRadians()},
+              },
+              BrushBehavior::TargetNode{
+                  .target = BrushBehavior::Target::kWidthMultiplier,
+                  .target_modifier_range = {0.3, 1.7},
+              },
+          }}},
   };
   modeler.StartStroke(&brush_tip, 1);
 

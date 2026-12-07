@@ -25,25 +25,12 @@
 namespace ink {
 namespace jni {
 
-// RAII wrapper that provides access to a `jstring` as an `absl::string_view`.
-class JStringView {
- public:
-  JStringView(JNIEnv* env, jstring j_string);
-  ~JStringView();
-
-  absl::string_view string_view() const { return string_view_; }
-
- private:
-  JNIEnv* env_;
-  jstring j_string_ = nullptr;
-  absl::string_view string_view_;
-};
-
 // Gets the contents of a JVM `String` object as a UTF8-encoded `std::string`.
 // Returns an empty `std::string` if the JVM `String` object is null.
-inline std::string JStringToStdString(JNIEnv* env, jstring j_string) {
-  return std::string(JStringView(env, j_string).string_view());
-}
+std::string JStringToStdString(JNIEnv* env, absl_nullable jstring j_string);
+
+// Creates a new JVM `String` object from a UTF8-encoded `std::string`.
+jstring StdStringToJString(JNIEnv* env, absl::string_view str);
 
 // Converts an `absl::string_view to a JVM `jbyteArray`. Returns `nullptr` if
 // the input string view is empty.
@@ -51,7 +38,8 @@ absl_nullable jbyteArray
 AbslStringViewToOptionalJByteArray(JNIEnv* env, absl::string_view str);
 
 // Converts a JVM `jbyteArray` to a `std::string`.
-std::string JByteArrayToStdString(JNIEnv* env, jbyteArray byteArray);
+std::string JByteArrayToStdString(JNIEnv* env,
+                                  absl_nonnull jbyteArray byteArray);
 
 }  // namespace jni
 }  // namespace ink

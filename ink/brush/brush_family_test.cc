@@ -608,8 +608,8 @@ TEST(BrushFamilyTest, CreateWithInvalidBehaviorLinearResponseCurve) {
                     .source_value_range = {0, 3},
                 },
                 BrushBehavior::ResponseNode{
-                    .response_curve = {EasingFunction::Linear{.points =
-                                                                  points}},
+                    .response_curve = {
+                        EasingFunction::Linear{.points = points}},
                 },
                 BrushBehavior::TargetNode{
                     .target = BrushBehavior::Target::kPinchOffset,

@@ -179,20 +179,18 @@ absl::StatusOr<WebGpuRenderer> WebGpuRenderer::Create(
               .binding = 0,
               .visibility =
                   wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment,
-              .buffer =
-                  {
-                      .type = wgpu::BufferBindingType::Uniform,
-                      .minBindingSize = sizeof(Uniforms),
-                  },
+              .buffer = {
+                  .type = wgpu::BufferBindingType::Uniform,
+                  .minBindingSize = sizeof(Uniforms),
+              },
           },
           {
               .binding = 1,
               .visibility = wgpu::ShaderStage::Vertex,
-              .buffer =
-                  {
-                      .type = wgpu::BufferBindingType::ReadOnlyStorage,
-                      .minBindingSize = 4,
-                  },
+              .buffer = {
+                  .type = wgpu::BufferBindingType::ReadOnlyStorage,
+                  .minBindingSize = 4,
+              },
           },
       }};
 
@@ -200,12 +198,11 @@ absl::StatusOr<WebGpuRenderer> WebGpuRenderer::Create(
     bgl_entries[2 + i] = wgpu::BindGroupLayoutEntry{
         .binding = 2 + i,
         .visibility = wgpu::ShaderStage::Fragment,
-        .texture =
-            {
-                .sampleType = wgpu::TextureSampleType::Float,
-                .viewDimension = wgpu::TextureViewDimension::e2D,
-                .multisampled = false,
-            },
+        .texture = {
+            .sampleType = wgpu::TextureSampleType::Float,
+            .viewDimension = wgpu::TextureViewDimension::e2D,
+            .multisampled = false,
+        },
     };
     bgl_entries[2 + kMaxTextureLayers + i] = wgpu::BindGroupLayoutEntry{
         .binding = 2 + kMaxTextureLayers + i,
@@ -233,18 +230,16 @@ absl::StatusOr<WebGpuRenderer> WebGpuRenderer::Create(
 
   // Premultiplied alpha blending: out = src * 1 + dst * (1 - src.a).
   wgpu::BlendState blend_state{
-      .color =
-          {
-              .operation = wgpu::BlendOperation::Add,
-              .srcFactor = wgpu::BlendFactor::One,
-              .dstFactor = wgpu::BlendFactor::OneMinusSrcAlpha,
-          },
-      .alpha =
-          {
-              .operation = wgpu::BlendOperation::Add,
-              .srcFactor = wgpu::BlendFactor::One,
-              .dstFactor = wgpu::BlendFactor::OneMinusSrcAlpha,
-          },
+      .color = {
+          .operation = wgpu::BlendOperation::Add,
+          .srcFactor = wgpu::BlendFactor::One,
+          .dstFactor = wgpu::BlendFactor::OneMinusSrcAlpha,
+      },
+      .alpha = {
+          .operation = wgpu::BlendOperation::Add,
+          .srcFactor = wgpu::BlendFactor::One,
+          .dstFactor = wgpu::BlendFactor::OneMinusSrcAlpha,
+      },
   };
 
   wgpu::ColorTargetState color_target{
@@ -287,11 +282,10 @@ absl::StatusOr<WebGpuRenderer> WebGpuRenderer::Create(
   wgpu::RenderPipelineDescriptor pipeline_desc{
       .layout = pipeline_layout,
       .vertex = vertex_state,
-      .primitive =
-          {
-              .topology = wgpu::PrimitiveTopology::TriangleList,
-              .cullMode = wgpu::CullMode::None,
-          },
+      .primitive = {
+          .topology = wgpu::PrimitiveTopology::TriangleList,
+          .cullMode = wgpu::CullMode::None,
+      },
       .depthStencil = depth_stencil_format != wgpu::TextureFormat::Undefined
                           ? &ds_normal
                           : nullptr,
@@ -347,30 +341,27 @@ absl::StatusOr<WebGpuRenderer> WebGpuRenderer::Create(
         .format = depth_stencil_format,
         .depthWriteEnabled = wgpu::OptionalBool::False,
         .depthCompare = wgpu::CompareFunction::Always,
-        .stencilFront =
-            {
-                .compare = wgpu::CompareFunction::Always,
-                .failOp = wgpu::StencilOperation::Zero,
-                .depthFailOp = wgpu::StencilOperation::Zero,
-                .passOp = wgpu::StencilOperation::Zero,
-            },
-        .stencilBack =
-            {
-                .compare = wgpu::CompareFunction::Always,
-                .failOp = wgpu::StencilOperation::Zero,
-                .depthFailOp = wgpu::StencilOperation::Zero,
-                .passOp = wgpu::StencilOperation::Zero,
-            },
+        .stencilFront = {
+            .compare = wgpu::CompareFunction::Always,
+            .failOp = wgpu::StencilOperation::Zero,
+            .depthFailOp = wgpu::StencilOperation::Zero,
+            .passOp = wgpu::StencilOperation::Zero,
+        },
+        .stencilBack = {
+            .compare = wgpu::CompareFunction::Always,
+            .failOp = wgpu::StencilOperation::Zero,
+            .depthFailOp = wgpu::StencilOperation::Zero,
+            .passOp = wgpu::StencilOperation::Zero,
+        },
         .stencilReadMask = 0xFF,
         .stencilWriteMask = 0xFF,
     };
     wgpu::RenderPipelineDescriptor clear_pipeline_desc{
         .vertex = clear_vertex_state,
-        .primitive =
-            {
-                .topology = wgpu::PrimitiveTopology::TriangleList,
-                .cullMode = wgpu::CullMode::None,
-            },
+        .primitive = {
+            .topology = wgpu::PrimitiveTopology::TriangleList,
+            .cullMode = wgpu::CullMode::None,
+        },
         .depthStencil = &ds_clear,
         .multisample = {.count = effective_sample_count},
         .fragment = &clear_fragment_state,
@@ -435,16 +426,15 @@ TextureLayerParams TextureToLayoutParams(
       .client_id = tiling.client_texture_id,
       .wrap_x = tiling.wrap_x,
       .wrap_y = tiling.wrap_y,
-      .shader_params =
-          {
-              .mapping_mode = kTextureMappingModeTiling,
-              .blend_mode = static_cast<uint32_t>(tiling.blend_mode),
-              .tiling_origin = static_cast<uint32_t>(tiling.origin),
-              .tiling_size_unit = static_cast<uint32_t>(tiling.size_unit),
-              .tiling_size = {tiling.size.x, tiling.size.y},
-              .tiling_offset = {tiling.offset.x, tiling.offset.y},
-              .tiling_rotation = tiling.rotation.ValueInRadians(),
-          },
+      .shader_params = {
+          .mapping_mode = kTextureMappingModeTiling,
+          .blend_mode = static_cast<uint32_t>(tiling.blend_mode),
+          .tiling_origin = static_cast<uint32_t>(tiling.origin),
+          .tiling_size_unit = static_cast<uint32_t>(tiling.size_unit),
+          .tiling_size = {tiling.size.x, tiling.size.y},
+          .tiling_offset = {tiling.offset.x, tiling.offset.y},
+          .tiling_rotation = tiling.rotation.ValueInRadians(),
+      },
   };
 }
 
@@ -454,24 +444,23 @@ TextureLayerParams TextureToLayoutParams(
       .client_id = stamping.client_texture_id,
       .wrap_x = BrushPaint::TextureWrap::kClamp,
       .wrap_y = BrushPaint::TextureWrap::kClamp,
-      .shader_params =
-          {
-              .mapping_mode = kTextureMappingModeStamping,
-              .blend_mode = static_cast<uint32_t>(stamping.blend_mode),
-              .tiling_origin = 0,
-              .tiling_size_unit = 0,
-              .tiling_size = {0.0f, 0.0f},
-              .tiling_offset = {0.0f, 0.0f},
-              .tiling_rotation = 0.0f,
-              .stamping_animation_frames =
-                  static_cast<uint32_t>(stamping.animation_frames),
-              .stamping_animation_rows =
-                  static_cast<uint32_t>(stamping.animation_rows),
-              .stamping_animation_columns =
-                  static_cast<uint32_t>(stamping.animation_columns),
-              .stamping_animation_repeat_mode =
-                  static_cast<uint32_t>(stamping.animation_repeat_mode),
-          },
+      .shader_params = {
+          .mapping_mode = kTextureMappingModeStamping,
+          .blend_mode = static_cast<uint32_t>(stamping.blend_mode),
+          .tiling_origin = 0,
+          .tiling_size_unit = 0,
+          .tiling_size = {0.0f, 0.0f},
+          .tiling_offset = {0.0f, 0.0f},
+          .tiling_rotation = 0.0f,
+          .stamping_animation_frames =
+              static_cast<uint32_t>(stamping.animation_frames),
+          .stamping_animation_rows =
+              static_cast<uint32_t>(stamping.animation_rows),
+          .stamping_animation_columns =
+              static_cast<uint32_t>(stamping.animation_columns),
+          .stamping_animation_repeat_mode =
+              static_cast<uint32_t>(stamping.animation_repeat_mode),
+      },
   };
 }
 
@@ -906,12 +895,11 @@ absl::Status WebGpuRenderer::BeginRenderPass(wgpu::Texture target_texture,
     wgpu::TextureDescriptor msaa_tex_desc{
         .usage = wgpu::TextureUsage::RenderAttachment,
         .dimension = wgpu::TextureDimension::e2D,
-        .size =
-            {
-                .width = target_texture.GetWidth(),
-                .height = target_texture.GetHeight(),
-                .depthOrArrayLayers = 1,
-            },
+        .size = {
+            .width = target_texture.GetWidth(),
+            .height = target_texture.GetHeight(),
+            .depthOrArrayLayers = 1,
+        },
         .format = color_format_,
         .sampleCount = effective_sample_count,
         .viewFormatCount = 1,
@@ -938,12 +926,11 @@ absl::Status WebGpuRenderer::BeginRenderPass(wgpu::Texture target_texture,
     wgpu::TextureDescriptor ds_tex_desc{
         .usage = wgpu::TextureUsage::RenderAttachment,
         .dimension = wgpu::TextureDimension::e2D,
-        .size =
-            {
-                .width = target_texture.GetWidth(),
-                .height = target_texture.GetHeight(),
-                .depthOrArrayLayers = 1,
-            },
+        .size = {
+            .width = target_texture.GetWidth(),
+            .height = target_texture.GetHeight(),
+            .depthOrArrayLayers = 1,
+        },
         .format = depth_stencil_format_,
         .sampleCount = effective_sample_count,
     };

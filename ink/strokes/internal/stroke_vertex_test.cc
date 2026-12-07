@@ -643,17 +643,16 @@ TEST(StrokeVertexTest, GetFromMesh) {
 
   StrokeVertex expected = {
       .position = {1, 2},
-      .non_position_attributes =
-          {
-              .opacity_shift = 0.25,
-              .hcl_shift = {0.25, 0.5, 0.75},
-              .side_derivative = {3, 4},
-              .side_label = StrokeVertex::kExteriorLeftLabel,
-              .forward_derivative = {6, 7},
-              .forward_label = StrokeVertex::kExteriorBackLabel,
-              .surface_uv = {0.8, 0.9},
-              .paint_animation_offset = 0.25,
-          },
+      .non_position_attributes = {
+          .opacity_shift = 0.25,
+          .hcl_shift = {0.25, 0.5, 0.75},
+          .side_derivative = {3, 4},
+          .side_label = StrokeVertex::kExteriorLeftLabel,
+          .forward_derivative = {6, 7},
+          .forward_label = StrokeVertex::kExteriorBackLabel,
+          .surface_uv = {0.8, 0.9},
+          .paint_animation_offset = 0.25,
+      },
   };
 
   uint32_t index = 2;
@@ -783,17 +782,16 @@ TEST(StrokeVertexTest, AppendToMesh) {
 
   StrokeVertex expected = {
       .position = {1, 2},
-      .non_position_attributes =
-          {
-              .opacity_shift = 0.1,
-              .hcl_shift = {0.2, 0.3, 0.4},
-              .side_derivative = {3, 4},
-              .side_label = {.encoded_value = 5},
-              .forward_derivative = {6, 7},
-              .forward_label = {.encoded_value = 8},
-              .surface_uv = {0.9, 0.1},
-              .paint_animation_offset = 0.25,
-          },
+      .non_position_attributes = {
+          .opacity_shift = 0.1,
+          .hcl_shift = {0.2, 0.3, 0.4},
+          .side_derivative = {3, 4},
+          .side_label = {.encoded_value = 5},
+          .forward_derivative = {6, 7},
+          .forward_label = {.encoded_value = 8},
+          .surface_uv = {0.9, 0.1},
+          .paint_animation_offset = 0.25,
+      },
   };
 
   StrokeVertex::AppendToMesh(mesh, expected);
@@ -859,17 +857,16 @@ TEST(StrokeVertexTest, SetInMesh) {
 
   StrokeVertex expected = {
       .position = {1, 2},
-      .non_position_attributes =
-          {
-              .opacity_shift = -0.5,
-              .hcl_shift = {-1, 0.7, 0.2},
-              .side_derivative = {3, 4},
-              .side_label = StrokeVertex::kExteriorLeftLabel,
-              .forward_derivative = {6, 7},
-              .forward_label = StrokeVertex::kExteriorBackLabel,
-              .surface_uv = {0.8, 0.9},
-              .paint_animation_offset = 0.25,
-          },
+      .non_position_attributes = {
+          .opacity_shift = -0.5,
+          .hcl_shift = {-1, 0.7, 0.2},
+          .side_derivative = {3, 4},
+          .side_label = StrokeVertex::kExteriorLeftLabel,
+          .forward_derivative = {6, 7},
+          .forward_label = StrokeVertex::kExteriorBackLabel,
+          .surface_uv = {0.8, 0.9},
+          .paint_animation_offset = 0.25,
+      },
   };
 
   uint32_t index = 3;

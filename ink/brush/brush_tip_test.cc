@@ -39,30 +39,28 @@ TEST(BrushTipTest, Stringify) {
       absl::StrCat(BrushTip{
           .scale = {1.25f, 0.75f},
           .corner_rounding = 0.f,
-          .behaviors =
-              {
-                  BrushBehavior{{
-                      BrushBehavior::SourceNode{
-                          .source =
-                              BrushBehavior::Source::kTimeOfInputInSeconds,
-                          .source_value_range = {0, 0.25},
-                      },
-                      BrushBehavior::TargetNode{
-                          .target = BrushBehavior::Target::kWidthMultiplier,
-                          .target_modifier_range = {1.5, 2},
-                      },
-                  }},
-                  BrushBehavior{{
-                      BrushBehavior::SourceNode{
-                          .source = BrushBehavior::Source::kNormalizedPressure,
-                          .source_value_range = {0, 1},
-                      },
-                      BrushBehavior::TargetNode{
-                          .target = BrushBehavior::Target::kPinchOffset,
-                          .target_modifier_range = {0, 1},
-                      },
-                  }},
-              },
+          .behaviors = {
+              BrushBehavior{{
+                  BrushBehavior::SourceNode{
+                      .source = BrushBehavior::Source::kTimeOfInputInSeconds,
+                      .source_value_range = {0, 0.25},
+                  },
+                  BrushBehavior::TargetNode{
+                      .target = BrushBehavior::Target::kWidthMultiplier,
+                      .target_modifier_range = {1.5, 2},
+                  },
+              }},
+              BrushBehavior{{
+                  BrushBehavior::SourceNode{
+                      .source = BrushBehavior::Source::kNormalizedPressure,
+                      .source_value_range = {0, 1},
+                  },
+                  BrushBehavior::TargetNode{
+                      .target = BrushBehavior::Target::kPinchOffset,
+                      .target_modifier_range = {0, 1},
+                  },
+              }},
+          },
       }),
       "BrushTip{scale=<1.25, 0.75>, corner_rounding=0, "
       "behaviors={BrushBehavior{nodes={SourceNode{source=kTimeOfInputInSeconds,"

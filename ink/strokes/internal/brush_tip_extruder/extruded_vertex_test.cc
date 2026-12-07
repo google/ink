@@ -30,17 +30,15 @@ using ::ink::strokes_internal::StrokeVertex;
 using ::testing::Eq;
 
 TEST(ExtrudedVertexTest, EqualityOperators) {
-  ExtrudedVertex a = {
-      .position = {1, 2},
-      .new_non_position_attributes = {.side_derivative = {-5, 4},
-                                      .side_label =
-                                          StrokeVertex::kExteriorRightLabel,
-                                      .forward_derivative = {8, 1},
-                                      .forward_label =
-                                          StrokeVertex::kInteriorLabel},
-      .color = {0, 0.5, 0.75, 1},
-      .texture_coords = {2, 7},
-      .secondary_texture_coords = {-2, 9}};
+  ExtrudedVertex a = {.position = {1, 2},
+                      .new_non_position_attributes = {
+                          .side_derivative = {-5, 4},
+                          .side_label = StrokeVertex::kExteriorRightLabel,
+                          .forward_derivative = {8, 1},
+                          .forward_label = StrokeVertex::kInteriorLabel},
+                      .color = {0, 0.5, 0.75, 1},
+                      .texture_coords = {2, 7},
+                      .secondary_texture_coords = {-2, 9}};
   ExtrudedVertex b = a;
 
   // The "NOLINT" comments help prevent suggestions to use EXPECT_EQ / NE
@@ -110,26 +108,24 @@ TEST(ExtrudedVertexTest, ConvertedToLegacy) {
 
 TEST(ExtrudedVertexTest, Interpolate) {
   StrokeVertex::Label shared_side_label = StrokeVertex::kExteriorLeftLabel;
-  ExtrudedVertex a = {
-      .position = {1, 2},
-      .new_non_position_attributes = {.side_derivative = {1, 2},
-                                      .side_label = shared_side_label,
-                                      .forward_derivative = {4, 5},
-                                      .forward_label =
-                                          StrokeVertex::kExteriorFrontLabel},
-      .color = {1, 0, 0, 1},
-      .texture_coords = {5, -5},
-      .secondary_texture_coords = {1, 0}};
-  ExtrudedVertex b = {
-      .position = {2, 3},
-      .new_non_position_attributes = {.side_derivative = {1, 2},
-                                      .side_label = shared_side_label,
-                                      .forward_derivative = {4, 5},
-                                      .forward_label =
-                                          StrokeVertex::kExteriorBackLabel},
-      .color = {0, 0, 1, 1},
-      .texture_coords = {10, 0},
-      .secondary_texture_coords = {5, 2}};
+  ExtrudedVertex a = {.position = {1, 2},
+                      .new_non_position_attributes = {
+                          .side_derivative = {1, 2},
+                          .side_label = shared_side_label,
+                          .forward_derivative = {4, 5},
+                          .forward_label = StrokeVertex::kExteriorFrontLabel},
+                      .color = {1, 0, 0, 1},
+                      .texture_coords = {5, -5},
+                      .secondary_texture_coords = {1, 0}};
+  ExtrudedVertex b = {.position = {2, 3},
+                      .new_non_position_attributes = {
+                          .side_derivative = {1, 2},
+                          .side_label = shared_side_label,
+                          .forward_derivative = {4, 5},
+                          .forward_label = StrokeVertex::kExteriorBackLabel},
+                      .color = {0, 0, 1, 1},
+                      .texture_coords = {10, 0},
+                      .secondary_texture_coords = {5, 2}};
   ExtrudedVertex vertex = Lerp(a, b, 0.75);
 
   EXPECT_THAT(vertex.position, PointNear({1.75, 2.75}, 0.01));
@@ -142,28 +138,24 @@ TEST(ExtrudedVertexTest, Interpolate) {
 }
 
 TEST(ExtrudedVertexTest, Extrapolate) {
-  ExtrudedVertex a = {
-      .position = {1, 2},
-      .new_non_position_attributes = {.side_derivative = {1, 2},
-                                      .side_label =
-                                          StrokeVertex::kExteriorLeftLabel,
-                                      .forward_derivative = {4, 5},
-                                      .forward_label =
-                                          StrokeVertex::kExteriorFrontLabel},
-      .color = {0.5, 0, 0.5, 1},
-      .texture_coords = {5, -5},
-      .secondary_texture_coords = {1, 0}};
-  ExtrudedVertex b = {
-      .position = {2, 3},
-      .new_non_position_attributes = {.side_derivative = {7, 8},
-                                      .side_label =
-                                          StrokeVertex::kExteriorRightLabel,
-                                      .forward_derivative = {10, 11},
-                                      .forward_label =
-                                          StrokeVertex::kExteriorBackLabel},
-      .color = {0, 0, 1, 1},
-      .texture_coords = {10, 0},
-      .secondary_texture_coords = {5, 2}};
+  ExtrudedVertex a = {.position = {1, 2},
+                      .new_non_position_attributes = {
+                          .side_derivative = {1, 2},
+                          .side_label = StrokeVertex::kExteriorLeftLabel,
+                          .forward_derivative = {4, 5},
+                          .forward_label = StrokeVertex::kExteriorFrontLabel},
+                      .color = {0.5, 0, 0.5, 1},
+                      .texture_coords = {5, -5},
+                      .secondary_texture_coords = {1, 0}};
+  ExtrudedVertex b = {.position = {2, 3},
+                      .new_non_position_attributes = {
+                          .side_derivative = {7, 8},
+                          .side_label = StrokeVertex::kExteriorRightLabel,
+                          .forward_derivative = {10, 11},
+                          .forward_label = StrokeVertex::kExteriorBackLabel},
+                      .color = {0, 0, 1, 1},
+                      .texture_coords = {10, 0},
+                      .secondary_texture_coords = {5, 2}};
   ExtrudedVertex vertex = Lerp(a, b, -0.5);
 
   EXPECT_THAT(vertex.position, PointNear({0.5, 1.5}, 0.01));

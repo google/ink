@@ -199,14 +199,13 @@ TEST(MutableMeshViewTest, GetAndSetPositionAndVertexWithNewMesh) {
 
   ExtrudedVertex set_vertex = {
       .position = {-2, -3},
-      .new_non_position_attributes = {.opacity_shift = -0.3,
-                                      .hcl_shift = {0.5, 0.4, 1.0},
-                                      .side_derivative = {-4, -5},
-                                      .side_label =
-                                          StrokeVertex::kExteriorRightLabel,
-                                      .forward_derivative = {-7, -8},
-                                      .forward_label =
-                                          StrokeVertex::kExteriorFrontLabel},
+      .new_non_position_attributes = {
+          .opacity_shift = -0.3,
+          .hcl_shift = {0.5, 0.4, 1.0},
+          .side_derivative = {-4, -5},
+          .side_label = StrokeVertex::kExteriorRightLabel,
+          .forward_derivative = {-7, -8},
+          .forward_label = StrokeVertex::kExteriorFrontLabel},
   };
   mesh_view.SetVertex(2, set_vertex);
   stored_vertex = mesh_view.GetVertex(2);

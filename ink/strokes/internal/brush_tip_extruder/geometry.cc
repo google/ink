@@ -1586,14 +1586,12 @@ Side::IndexOffsetRanges Geometry::GetIntersectionTriangleFanOffsetRanges(
   }
 
   return {
-      .left =
-          {
-              .first =
-                  vertex_side_ids_[triangle_indices[0]] == SideId::kLeft
-                      ? side_offsets_[triangle_indices[0]]
-                      : static_cast<uint32_t>(left_side_.indices.size()) - 1,
-              .last = LastOutlineIndexOffset(left_side_),
-          },
+      .left = {
+          .first = vertex_side_ids_[triangle_indices[0]] == SideId::kLeft
+                       ? side_offsets_[triangle_indices[0]]
+                       : static_cast<uint32_t>(left_side_.indices.size()) - 1,
+          .last = LastOutlineIndexOffset(left_side_),
+      },
       .right = {
           .first = vertex_side_ids_[triangle_indices[1]] == SideId::kRight
                        ? side_offsets_[triangle_indices[1]]

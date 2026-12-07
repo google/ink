@@ -171,16 +171,16 @@ TEST(BrushTest, DecodeBrushProto) {
   // Expected brush family.
   absl::StatusOr<BrushFamily> expected_family = BrushFamily::Create(
       BrushTip{.corner_rounding = 0.5f},
-      {.texture_layers =
-           {BrushPaint::StampingTexture{
-                .client_texture_id = std::string(kTestTextureId1Decoded),
-                .blend_mode = BrushPaint::BlendMode::kDstOut},
-            BrushPaint::StampingTexture{
-                .client_texture_id = std::string(kTestTextureId2Decoded),
-                .blend_mode = BrushPaint::BlendMode::kDstOut},
-            BrushPaint::StampingTexture{
-                .client_texture_id = std::string(kTestTextureId1Decoded),
-                .blend_mode = BrushPaint::BlendMode::kDstOut}}},
+      {.texture_layers = {
+           BrushPaint::StampingTexture{
+               .client_texture_id = std::string(kTestTextureId1Decoded),
+               .blend_mode = BrushPaint::BlendMode::kDstOut},
+           BrushPaint::StampingTexture{
+               .client_texture_id = std::string(kTestTextureId2Decoded),
+               .blend_mode = BrushPaint::BlendMode::kDstOut},
+           BrushPaint::StampingTexture{
+               .client_texture_id = std::string(kTestTextureId1Decoded),
+               .blend_mode = BrushPaint::BlendMode::kDstOut}}},
       BrushFamily::PassthroughModel{});
   ASSERT_THAT(expected_family, IsOk());
 

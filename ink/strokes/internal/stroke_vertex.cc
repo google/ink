@@ -502,10 +502,10 @@ StrokeVertex::NonPositionAttributes BarycentricLerp(
   return {
       .opacity_shift =
           BarycentricLerp(a.opacity_shift, b.opacity_shift, c.opacity_shift, t),
-      .hcl_shift =
-          {BarycentricLerp(a.hcl_shift[0], b.hcl_shift[0], c.hcl_shift[0], t),
-           BarycentricLerp(a.hcl_shift[1], b.hcl_shift[1], c.hcl_shift[1], t),
-           BarycentricLerp(a.hcl_shift[2], b.hcl_shift[2], c.hcl_shift[2], t)},
+      .hcl_shift = {
+          BarycentricLerp(a.hcl_shift[0], b.hcl_shift[0], c.hcl_shift[0], t),
+          BarycentricLerp(a.hcl_shift[1], b.hcl_shift[1], c.hcl_shift[1], t),
+          BarycentricLerp(a.hcl_shift[2], b.hcl_shift[2], c.hcl_shift[2], t)},
       .side_label =
           BarycentricLerpLabel(a.side_label, b.side_label, c.side_label, t),
       .forward_label = BarycentricLerpLabel(a.forward_label, b.forward_label,
