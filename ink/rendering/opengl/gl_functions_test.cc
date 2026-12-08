@@ -62,6 +62,8 @@ TEST(GlFunctionsTest, LoadAllSucceedsWithCustomLoader) {
   absl::StatusOr<GlFunctions> gl = LoadGlFunctions(&StubGetProcAllPresent);
   ASSERT_THAT(gl, IsOk());
   EXPECT_NE(gl->get_error, nullptr);
+  EXPECT_NE(gl->get_integer64i_v, nullptr);
+  EXPECT_NE(gl->bind_buffer_range, nullptr);
   EXPECT_NE(gl->get_uniform_block_index, nullptr);
   EXPECT_NE(gl->uniform_block_binding, nullptr);
   EXPECT_NE(gl->gen_vertex_arrays, nullptr);

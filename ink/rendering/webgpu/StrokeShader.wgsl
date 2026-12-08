@@ -109,6 +109,7 @@ const MAX_TEXTURE_LAYERS = 4u;
 // LINT.ThenChange(
 //   :texture_layer_bindings,
 //   ../metal/metal_renderer.h:max_texture_layers,
+//   ../opengl/scoped_gl_state.h:max_texture_layers,
 //   webgpu_renderer.h:max_texture_layers,
 //   ../../brush/brush_paint.cc:max_texture_layers
 // )
@@ -540,6 +541,7 @@ fn ubyte4AsF32To4xF32In0To255(ubyte4AsF32: f32) -> vec4<f32> {
   return vec4<f32>(ubyte4As4xU8);
 }
 
+// LINT.IfChange(srgb_transfer_function)
 fn linearChannelToSrgb(c: f32) -> f32 {
   let clamped = clamp(c, 0.0, 1.0);
   if (clamped <= 0.0031308) {
@@ -547,6 +549,7 @@ fn linearChannelToSrgb(c: f32) -> f32 {
   }
   return 1.055 * pow(clamped, 1.0 / 2.4) - 0.055;
 }
+// LINT.ThenChange(../../color/color_space.cc:srgb_gamma_encode)
 
 fn encodePremulLinearToSrgb(premulLinear: vec4<f32>) -> vec4<f32> {
   if (premulLinear.a <= 0.0) {

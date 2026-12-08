@@ -187,6 +187,7 @@ absl::StatusOr<GlFunctions> LoadGlFunctions(
   INK_LOAD_GL_PROC(get_string, glGetString);
   INK_LOAD_GL_PROC(get_integerv, glGetIntegerv);
   INK_LOAD_GL_PROC(get_integeri_v, glGetIntegeri_v);
+  INK_LOAD_GL_PROC(get_integer64i_v, glGetInteger64i_v);
   INK_LOAD_GL_PROC(get_booleanv, glGetBooleanv);
   INK_LOAD_GL_PROC(is_enabled, glIsEnabled);
   INK_LOAD_GL_PROC(enable, glEnable);
@@ -216,6 +217,7 @@ absl::StatusOr<GlFunctions> LoadGlFunctions(
   INK_LOAD_GL_PROC(buffer_data, glBufferData);
   INK_LOAD_GL_PROC(buffer_sub_data, glBufferSubData);
   INK_LOAD_GL_PROC(bind_buffer_base, glBindBufferBase);
+  INK_LOAD_GL_PROC(bind_buffer_range, glBindBufferRange);
   INK_LOAD_GL_PROC(gen_vertex_arrays, glGenVertexArrays);
   INK_LOAD_GL_PROC(delete_vertex_arrays, glDeleteVertexArrays);
   INK_LOAD_GL_PROC(bind_vertex_array, glBindVertexArray);

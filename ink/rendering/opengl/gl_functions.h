@@ -38,6 +38,7 @@ using GlEnum = uint32_t;
 using GlBoolean = uint8_t;
 using GlBitfield = uint32_t;
 using GlInt = int32_t;
+using GlInt64 = int64_t;
 using GlSizei = int32_t;
 using GlUbyte = uint8_t;
 using GlUint = uint32_t;
@@ -138,6 +139,10 @@ inline constexpr GlEnum kGlDynamicDraw = 0x88E8;
 
 inline constexpr GlEnum kGlUniformBuffer = 0x8A11;
 inline constexpr GlEnum kGlUniformBufferBinding = 0x8A28;
+inline constexpr GlEnum kGlUniformBufferStart = 0x8A29;
+inline constexpr GlEnum kGlUniformBufferSize = 0x8A2A;
+inline constexpr GlEnum kGlPixelUnpackBuffer = 0x88EC;
+inline constexpr GlEnum kGlPixelUnpackBufferBinding = 0x88EF;
 inline constexpr GlUint kGlInvalidIndex = 0xFFFFFFFFu;
 
 inline constexpr GlEnum kGlVertexArrayBinding = 0x85B5;
@@ -170,6 +175,8 @@ struct GlFunctions {
   const GlUbyte* (*get_string)(GlEnum name) = nullptr;
   void (*get_integerv)(GlEnum pname, GlInt* data) = nullptr;
   void (*get_integeri_v)(GlEnum target, GlUint index, GlInt* data) = nullptr;
+  void (*get_integer64i_v)(GlEnum target, GlUint index,
+                           GlInt64* data) = nullptr;
   void (*get_booleanv)(GlEnum pname, GlBoolean* data) = nullptr;
   GlBoolean (*is_enabled)(GlEnum cap) = nullptr;
   void (*enable)(GlEnum cap) = nullptr;
@@ -210,6 +217,8 @@ struct GlFunctions {
                           const void* data) = nullptr;
   void (*bind_buffer_base)(GlEnum target, GlUint index,
                            GlUint buffer) = nullptr;
+  void (*bind_buffer_range)(GlEnum target, GlUint index, GlUint buffer,
+                            GlIntptr offset, GlSizeiptr size) = nullptr;
   void (*gen_vertex_arrays)(GlSizei n, GlUint* arrays) = nullptr;
   void (*delete_vertex_arrays)(GlSizei n, const GlUint* arrays) = nullptr;
   void (*bind_vertex_array)(GlUint array) = nullptr;

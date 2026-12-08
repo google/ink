@@ -56,6 +56,28 @@ cc_library(
     ],
 )
 
+cc_library(
+    name = "scoped_gl_state",
+    srcs = ["scoped_gl_state.cc"],
+    hdrs = ["scoped_gl_state.h"],
+    deps = [
+        ":gl_functions",
+        "@abseil-cpp//absl/log:absl_check",
+    ],
+)
+
+cc_library(
+    name = "opengl_texture_store",
+    srcs = ["opengl_texture_store.cc"],
+    hdrs = ["opengl_texture_store.h"],
+    deps = [
+        "//ink/color:color_space",
+        "@abseil-cpp//absl/container:flat_hash_map",
+        "@abseil-cpp//absl/strings:string_view",
+        "@abseil-cpp//absl/types:span",
+    ],
+)
+
 cc_test(
     name = "gl_functions_test",
     srcs = ["gl_functions_test.cc"],
@@ -69,10 +91,22 @@ cc_test(
     ],
 )
 
+cc_test(
+    name = "opengl_texture_store_test",
+    srcs = ["opengl_texture_store_test.cc"],
+    deps = [
+        ":opengl_texture_store",
+        "@abseil-cpp//absl/strings:string_view",
+        "@googletest//:gtest_main",
+    ],
+)
+
 build_test(
     name = "opengl_build_test",
     targets = [
         ":embedded_shaders",
         ":gl_functions",
+        ":opengl_texture_store",
+        ":scoped_gl_state",
     ],
 )
