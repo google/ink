@@ -221,22 +221,16 @@ absl::Status ValidateTextureLayer(const BrushPaint::StampingTexture& layer) {
 absl::Status ValidateAdjacentTextureLayers(
     const BrushPaint::TextureLayer& layer1,
     const BrushPaint::TextureLayer& layer2) {
+  if (layer1.index() != layer2.index()) {
+    return absl::InvalidArgumentError(
+        "All texture layers in a `BrushPaint` must use the same mapping mode. "
+        "To combine textures with different mapping modes, put them in "
+        "different `BrushCoat`s.");
+  }
   return std::visit(
       absl::Overload(
-          [&layer2](const BrushPaint::TilingTexture& tiling1) {
-            if (!std::holds_alternative<BrushPaint::TilingTexture>(layer2)) {
-              return absl::InvalidArgumentError(
-                  "All texture layers must use the same mapping "
-                  "mode.");
-            }
-            return absl::OkStatus();
-          },
+          [](const BrushPaint::TilingTexture&) { return absl::OkStatus(); },
           [&layer2](const BrushPaint::StampingTexture& stamping1) {
-            if (!std::holds_alternative<BrushPaint::StampingTexture>(layer2)) {
-              return absl::InvalidArgumentError(
-                  "All texture layers must use the same mapping "
-                  "mode.");
-            }
             const BrushPaint::StampingTexture& stamping2 =
                 std::get<BrushPaint::StampingTexture>(layer2);
             if (stamping2.animation_frames != stamping1.animation_frames) {

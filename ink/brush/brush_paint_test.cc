@@ -39,6 +39,7 @@ namespace {
 
 using ::absl_testing::IsOk;
 using ::absl_testing::StatusIs;
+using ::testing::AllOf;
 using ::testing::HasSubstr;
 
 static_assert(std::numeric_limits<float>::has_quiet_NaN);
@@ -585,7 +586,16 @@ TEST(BrushPaintTest, MismatchedTextureMappings) {
                    BrushPaint::StampingTexture{
                        .client_texture_id = std::string(kTestTextureId)}}}),
               StatusIs(absl::StatusCode::kInvalidArgument,
-                       HasSubstr("must use the same mapping mode")));
+                       AllOf(HasSubstr("must use the same mapping mode"),
+                             HasSubstr("BrushCoat"))));
+  EXPECT_THAT(brush_internal::ValidateBrushPaint(BrushPaint{
+                  {BrushPaint::StampingTexture{.client_texture_id =
+                                                   std::string(kTestTextureId)},
+                   BrushPaint::TilingTexture{
+                       .client_texture_id = std::string(kTestTextureId)}}}),
+              StatusIs(absl::StatusCode::kInvalidArgument,
+                       AllOf(HasSubstr("must use the same mapping mode"),
+                             HasSubstr("BrushCoat"))));
 }
 
 TEST(BrushPaintTest, MismatchedAnimationFrames) {
