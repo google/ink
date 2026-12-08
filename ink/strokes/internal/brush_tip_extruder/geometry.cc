@@ -802,8 +802,8 @@ Point Geometry::LastPosition(const Side& side) const {
 
 Geometry::TriangleWinding Geometry::ProposedTriangleWinding(
     Point proposed_position) const {
-  float signed_area = Triangle{.p0 = LastVertex(left_side_).position,
-                               .p1 = LastVertex(right_side_).position,
+  float signed_area = Triangle{.p0 = LastPosition(left_side_),
+                               .p1 = LastPosition(right_side_),
                                .p2 = proposed_position}
                           .SignedArea();
   if (signed_area > 0) return TriangleWinding::kCounterClockwise;

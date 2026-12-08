@@ -1052,5 +1052,34 @@ TEST(StrokeVertexDeathTest, MakeCustomPackingArrayWithTooManyAttributes) {
   EXPECT_DEATH_IF_SUPPORTED(StrokeVertex::MakeCustomPackingArray(*format), "");
 }
 
+// Verifies that direct-memcpy mesh accessors CHECK-fail rather than reading or
+// writing out of bounds when `index >= mesh.VertexCount()` (here, index 0 on an
+// empty mesh).
+TEST(StrokeVertexDeathTest, MeshAccessOutOfBoundsCrashes) {
+  MutableMesh mesh(StrokeVertex::FullMeshFormat());
+  EXPECT_DEATH_IF_SUPPORTED(StrokeVertex::GetFromMesh(mesh, 0), "");
+  EXPECT_DEATH_IF_SUPPORTED(StrokeVertex::GetSideDerivativeFromMesh(mesh, 0),
+                            "");
+  EXPECT_DEATH_IF_SUPPORTED(StrokeVertex::SetInMesh(mesh, 0, {}), "");
+  EXPECT_DEATH_IF_SUPPORTED(
+      StrokeVertex::SetSideDerivativeInMesh(mesh, 0, {1, 2}), "");
+}
+
+// Verifies that direct-memcpy mesh accessors CHECK-fail rather than reading or
+// writing past the vertex buffer when given a `MutableMesh` whose vertex stride
+// does not match `sizeof(StrokeVertex)` (a default-constructed `MutableMesh`
+// uses a position-only 8-byte format rather than `FullMeshFormat()`).
+TEST(StrokeVertexDeathTest, MeshAccessWrongStrideCrashes) {
+  MutableMesh mesh;
+  mesh.AppendVertex({0, 0});
+  EXPECT_DEATH_IF_SUPPORTED(StrokeVertex::GetFromMesh(mesh, 0), "");
+  EXPECT_DEATH_IF_SUPPORTED(StrokeVertex::GetSideDerivativeFromMesh(mesh, 0),
+                            "");
+  EXPECT_DEATH_IF_SUPPORTED(StrokeVertex::SetInMesh(mesh, 0, {}), "");
+  EXPECT_DEATH_IF_SUPPORTED(
+      StrokeVertex::SetSideDerivativeInMesh(mesh, 0, {1, 2}), "");
+  EXPECT_DEATH_IF_SUPPORTED(StrokeVertex::AppendToMesh(mesh, {}), "");
+}
+
 }  // namespace
 }  // namespace ink::strokes_internal
