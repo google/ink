@@ -102,7 +102,11 @@ struct TextureLayer {
   padding1: u32,
   padding2: u32,
 };
-// LINT.ThenChange(../metal/metal_renderer.h:texture_layer, webgpu_renderer.h:texture_layer)
+// LINT.ThenChange(
+//   ../metal/metal_renderer.h:texture_layer,
+//   ../opengl/shader_uniforms.h:texture_layer,
+//   webgpu_renderer.h:texture_layer
+// )
 
 // LINT.IfChange(max_texture_layers)
 const MAX_TEXTURE_LAYERS = 4u;
@@ -110,6 +114,7 @@ const MAX_TEXTURE_LAYERS = 4u;
 //   :texture_layer_bindings,
 //   ../metal/metal_renderer.h:max_texture_layers,
 //   ../opengl/scoped_gl_state.h:max_texture_layers,
+//   ../opengl/shader_uniforms.h:max_texture_layers,
 //   webgpu_renderer.h:max_texture_layers,
 //   ../../brush/brush_paint.cc:max_texture_layers
 // )
@@ -178,7 +183,11 @@ struct Uniforms {
   // ===========================================================================
   layers: array<TextureLayer, MAX_TEXTURE_LAYERS>,
 }
-// LINT.ThenChange(../metal/metal_renderer.h:uniforms, webgpu_renderer.h:uniforms)
+// LINT.ThenChange(
+//   ../metal/metal_renderer.h:uniforms,
+//   ../opengl/shader_uniforms.h:uniforms,
+//   webgpu_renderer.h:uniforms
+// )
 
 @group(0) @binding(0) var<uniform> uniforms: Uniforms;
 @group(0) @binding(1) var<storage, read> vertices: array<f32>;

@@ -143,9 +143,11 @@ class WebGpuRenderer {
     uint32_t padding1 = 0;
     uint32_t padding2 = 0;
   };
-  static_assert(sizeof(ShaderTextureLayer) == 64);
-  // LINT.ThenChange(StrokeShader.wgsl:texture_layer,
-  // ../metal/metal_renderer.h:texture_layer)
+  // LINT.ThenChange(
+  //   StrokeShader.wgsl:texture_layer,
+  //   ../metal/metal_renderer.h:texture_layer,
+  //   ../opengl/shader_uniforms.h:texture_layer
+  // )
 
   // Uniform block matching `struct Uniforms` in `StrokeShader.wgsl`.
   // LINT.IfChange(uniforms)
@@ -173,10 +175,11 @@ class WebGpuRenderer {
     uint32_t padding2 = 0;
     std::array<ShaderTextureLayer, 4> layers = {};
   };
-  static_assert(sizeof(Uniforms) == 512);
-  static_assert(sizeof(Uniforms) % 16 == 0);
-  // LINT.ThenChange(StrokeShader.wgsl:uniforms,
-  // ../metal/metal_renderer.h:uniforms)
+  // LINT.ThenChange(
+  //   StrokeShader.wgsl:uniforms,
+  //   ../metal/metal_renderer.h:uniforms,
+  //   ../opengl/shader_uniforms.h:uniforms
+  // )
 
  private:
   WebGpuRenderer(

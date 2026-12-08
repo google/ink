@@ -78,6 +78,31 @@ cc_library(
     ],
 )
 
+cc_library(
+    name = "shader_uniforms",
+    hdrs = ["shader_uniforms.h"],
+    deps = [
+        "//ink/brush:brush_paint",
+    ],
+)
+
+cc_library(
+    name = "opengl_renderer",
+    srcs = ["opengl_renderer.cc"],
+    hdrs = ["opengl_renderer.h"],
+    visibility = ["//visibility:public"],
+    deps = [
+        ":opengl_texture_store",
+        "//ink/geometry:affine_transform",
+        "//ink/strokes:in_progress_stroke",
+        "//ink/strokes:stroke",
+        "@abseil-cpp//absl/base:nullability",
+        "@abseil-cpp//absl/status",
+        "@abseil-cpp//absl/status:statusor",
+        "@abseil-cpp//absl/time",
+    ],
+)
+
 cc_test(
     name = "gl_functions_test",
     srcs = ["gl_functions_test.cc"],
@@ -106,7 +131,9 @@ build_test(
     targets = [
         ":embedded_shaders",
         ":gl_functions",
+        ":opengl_renderer",
         ":opengl_texture_store",
         ":scoped_gl_state",
+        ":shader_uniforms",
     ],
 )

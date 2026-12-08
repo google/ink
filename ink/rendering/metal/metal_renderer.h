@@ -42,6 +42,7 @@ class MetalRenderer {
   // LINT.ThenChange(
   //   ../webgpu/StrokeShader.wgsl:max_texture_layers,
   //   ../webgpu/webgpu_renderer.h:max_texture_layers,
+  //   ../opengl/shader_uniforms.h:max_texture_layers,
   //   ../../brush/brush_paint.cc:max_texture_layers
   // )
 
@@ -52,7 +53,7 @@ class MetalRenderer {
   // Grouped into 16 byte chunks and padded to ensure 16 byte alignment, as
   // Metal copies uniform data in 16-byte increments.
   // LINT.IfChange(texture_layer)
-  struct ShaderTextureLayer {
+  struct alignas(16) ShaderTextureLayer {
     // =========================================================================
     // 16 bytes total
     // =========================================================================
@@ -87,10 +88,11 @@ class MetalRenderer {
     uint32_t padding1 = 0;                           // 4 bytes
     uint32_t padding2 = 0;                           // 4 bytes
   };
-  // LINT.ThenChange(../webgpu/StrokeShader.wgsl:texture_layer,
-  // ../webgpu/webgpu_renderer.h:texture_layer)
-
-  static_assert(sizeof(ShaderTextureLayer) % 16 == 0);
+  // LINT.ThenChange(
+  //   ../webgpu/StrokeShader.wgsl:texture_layer,
+  //   ../webgpu/webgpu_renderer.h:texture_layer,
+  //   ../opengl/shader_uniforms.h:texture_layer
+  // )
 
   // Uniforms passed to the vertex and fragment shaders.
   //
@@ -99,7 +101,7 @@ class MetalRenderer {
   // Grouped into 16 byte chunks and padded to ensure 16 byte alignment, as
   // Metal copies uniform data in 16-byte increments.
   // LINT.IfChange(uniforms)
-  struct Uniforms {
+  struct alignas(16) Uniforms {
     // =========================================================================
     // 16 byte multiples each
     // =========================================================================
@@ -189,10 +191,11 @@ class MetalRenderer {
     ShaderTextureLayer layers[kMaxTextureLayers] = {};
     // LINT.ThenChange(:max_texture_layers)
   };
-  // LINT.ThenChange(../webgpu/StrokeShader.wgsl:uniforms,
-  // ../webgpu/webgpu_renderer.h:uniforms)
-
-  static_assert(sizeof(Uniforms) % 16 == 0);
+  // LINT.ThenChange(
+  //   ../webgpu/StrokeShader.wgsl:uniforms,
+  //   ../webgpu/webgpu_renderer.h:uniforms,
+  //   ../opengl/shader_uniforms.h:uniforms
+  // )
 
   // Creates a `MetalRenderer`.
   //
