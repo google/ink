@@ -99,23 +99,15 @@ TEST(PremultiplySrgbRgba8Test, PremultipliesInLinearSpaceNotSrgbSpace) {
   // sRGB-space premultiplication would produce 128).
   std::vector<uint8_t> pixels = {255, 255, 255, 128};
   std::vector<uint8_t> premul = opengl_internal::PremultiplySrgbRgba8(pixels);
-  ASSERT_EQ(premul.size(), 4);
-  EXPECT_EQ(premul[0], 188);
-  EXPECT_EQ(premul[1], 188);
-  EXPECT_EQ(premul[2], 188);
-  EXPECT_EQ(premul[3], 128);
+  EXPECT_THAT(premul, ElementsAre(188, 188, 188, 128));
 }
 
 TEST(PremultiplySrgbRgba8Test, HandlesDarkLowLinearBranch) {
   // Low sRGB values fall on the linear-slope segment (<= 0.04045).
   std::vector<uint8_t> pixels = {8, 128, 0, 128};
   std::vector<uint8_t> premul = opengl_internal::PremultiplySrgbRgba8(pixels);
-  ASSERT_EQ(premul.size(), 4);
-  EXPECT_EQ(premul[0], 4);
   // sRGB 128 -> linear ~0.21586; * (128/255) = ~0.10835 -> sRGB ~92.74 -> 93.
-  EXPECT_EQ(premul[1], 93);
-  EXPECT_EQ(premul[2], 0);
-  EXPECT_EQ(premul[3], 128);
+  EXPECT_THAT(premul, ElementsAre(4, 93, 0, 128));
 }
 
 }  // namespace
