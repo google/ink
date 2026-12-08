@@ -20,21 +20,19 @@
 #include "absl/status/statusor.h"
 #include "ink/brush/brush.h"
 #include "ink/brush/brush_family.h"
-#include "ink/brush/internal/jni/brush_native_helper.h"
 #include "ink/color/color.h"
 #include "ink/color/color_space.h"
 #include "ink/color/internal/jni/color_native_helper.h"
+#include "ink/jni/internal/native_object_helper.h"
 
 using ::ink::Brush;
 using ::ink::BrushFamily;
 using ::ink::Color;
 using ::ink::ColorSpace;
-using ::ink::native::CastToBrush;
-using ::ink::native::CastToBrushFamily;
+using ::ink::native::CastToObject;
 using ::ink::native::ComputeColorLong;
-using ::ink::native::DeleteNativeBrush;
-using ::ink::native::NewNativeBrush;
-using ::ink::native::NewNativeBrushFamily;
+using ::ink::native::DeleteNativeObject;
+using ::ink::native::NewNativeObject;
 
 extern "C" {
 
@@ -43,7 +41,7 @@ int64_t BrushNative_create(
     float color_green, float color_blue, float color_alpha, int color_space_id,
     float size, float epsilon,
     void (*throw_from_status_callback)(void* jni_env, const void* status)) {
-  const BrushFamily& family = CastToBrushFamily(family_native_pointer);
+  const BrushFamily& family = CastToObject<BrushFamily>(family_native_pointer);
 
   const Color color = Color::FromFloat(
       color_red, color_green, color_blue, color_alpha,
@@ -55,11 +53,11 @@ int64_t BrushNative_create(
     return 0;
   }
 
-  return NewNativeBrush(*std::move(brush));
+  return NewNativeObject<Brush>(*std::move(brush));
 }
 
 void BrushNative_free(int64_t native_pointer) {
-  DeleteNativeBrush(native_pointer);
+  DeleteNativeObject<Brush>(native_pointer);
 }
 
 int64_t BrushNative_computeComposeColorLong(
@@ -68,20 +66,21 @@ int64_t BrushNative_computeComposeColorLong(
                                                            float, float,
                                                            float)) {
   return ComputeColorLong(jni_env_pass_through,
-                          CastToBrush(native_pointer).GetColor(),
+                          CastToObject<Brush>(native_pointer).GetColor(),
                           compose_color_long_from_components_callback);
 }
 
 float BrushNative_getSize(int64_t native_pointer) {
-  return CastToBrush(native_pointer).GetSize();
+  return CastToObject<Brush>(native_pointer).GetSize();
 }
 
 float BrushNative_getEpsilon(int64_t native_pointer) {
-  return CastToBrush(native_pointer).GetEpsilon();
+  return CastToObject<Brush>(native_pointer).GetEpsilon();
 }
 
 int64_t BrushNative_newCopyOfBrushFamily(int64_t native_pointer) {
-  return NewNativeBrushFamily(CastToBrush(native_pointer).GetFamily());
+  return NewNativeObject<BrushFamily>(
+      CastToObject<Brush>(native_pointer).GetFamily());
 }
 
 }  // extern "C"

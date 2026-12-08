@@ -25,6 +25,7 @@
 #include "absl/status/statusor.h"
 #include "ink/brush/brush_family.h"
 #include "ink/brush/internal/jni/brush_native_helper.h"
+#include "ink/jni/internal/native_object_helper.h"
 #include "ink/storage/brush.h"
 #include "ink/storage/internal/jni/brush_family_serialization_native_helper.h"
 #include "ink/storage/internal/jni/byte_array_native_helper.h"
@@ -39,15 +40,15 @@ using ::ink::EncodeBrushFamily;
 using ::ink::EncodedTextureIdProvider;
 using ::ink::EncodeMultipleBrushFamilies;
 using ::ink::TextureBitmapProvider;
-using ::ink::native::CastToBrushFamily;
-using ::ink::native::CastToMutableMultipleBrushFamilies;
+using ::ink::native::CastToMutableObject;
+using ::ink::native::CastToObject;
 using ::ink::native::ClientTextureIdProviderAndBitmapReceiverFromNativeCallback;
-using ::ink::native::DeleteMultipleBrushFamilies;
+using ::ink::native::DeleteNativeObject;
 using ::ink::native::EncodedTextureIdProviderFromNativeArrays;
 using ::ink::native::IntToVersion;
-using ::ink::native::NewNativeBrushFamily;
+using ::ink::native::MultipleBrushFamilies;
 using ::ink::native::NewNativeByteArrayFromProto;
-using ::ink::native::NewNativeMultipleBrushFamilies;
+using ::ink::native::NewNativeObject;
 using ::ink::native::TextureBitmapProviderFromNativeArrays;
 
 namespace {
@@ -94,7 +95,7 @@ int64_t BrushFamilySerializationNative_createFromProto(
     throw_from_status_callback(jni_env_pass_through, &brush_family.status());
     return 0;
   }
-  return NewNativeBrushFamily(*std::move(brush_family));
+  return NewNativeObject<BrushFamily>(*std::move(brush_family));
 }
 
 int8_t* BrushFamilySerializationNative_encode(
@@ -111,8 +112,9 @@ int8_t* BrushFamilySerializationNative_encode(
                                                encoded_texture_id_map_values,
                                                encoded_texture_id_map_size);
   ink::proto::BrushFamily brush_family_proto;
-  EncodeBrushFamily(CastToBrushFamily(native_pointer), brush_family_proto,
-                    texture_bitmap_provider, encoded_texture_id_provider);
+  EncodeBrushFamily(CastToObject<BrushFamily>(native_pointer),
+                    brush_family_proto, texture_bitmap_provider,
+                    encoded_texture_id_provider);
   return NewNativeByteArrayFromProto(alloc_native_array_pass_through,
                                      brush_family_proto,
                                      alloc_native_array_callback);
@@ -135,7 +137,7 @@ int8_t* BrushFamilySerializationNative_encodeMultiple(
   std::vector<std::reference_wrapper<const BrushFamily>> brush_families;
   brush_families.reserve(num_brush_families);
   for (int i = 0; i < num_brush_families; ++i) {
-    brush_families.push_back(CastToBrushFamily(native_pointers[i]));
+    brush_families.push_back(CastToObject<BrushFamily>(native_pointers[i]));
   }
   ink::proto::BrushFamily brush_family_proto;
   EncodeMultipleBrushFamilies(brush_families, brush_family_proto,
@@ -175,11 +177,11 @@ int64_t MultipleBrushFamiliesNative_createFromProto(
   for (BrushFamily& brush_family : *brush_families) {
     result.push_back(std::make_unique<BrushFamily>(std::move(brush_family)));
   }
-  return NewNativeMultipleBrushFamilies(std::move(result));
+  return NewNativeObject<MultipleBrushFamilies>(std::move(result));
 }
 
 int MultipleBrushFamiliesNative_getBrushFamilyCount(int64_t native_pointer) {
-  return CastToMutableMultipleBrushFamilies(native_pointer).size();
+  return CastToObject<MultipleBrushFamilies>(native_pointer).size();
 }
 
 int64_t MultipleBrushFamiliesNative_releaseBrushFamily(int64_t native_pointer,
@@ -187,11 +189,12 @@ int64_t MultipleBrushFamiliesNative_releaseBrushFamily(int64_t native_pointer,
   // This is already a heap-allocated BrushFamily, handed off so that the new
   // Kotlin BrushFamily will start managing cleanup.
   return reinterpret_cast<int64_t>(
-      CastToMutableMultipleBrushFamilies(native_pointer)[index].release());
+      CastToMutableObject<MultipleBrushFamilies>(native_pointer)[index]
+          .release());
 }
 
 void MultipleBrushFamiliesNative_free(int64_t native_pointer) {
-  DeleteMultipleBrushFamilies(native_pointer);
+  DeleteNativeObject<MultipleBrushFamilies>(native_pointer);
 }
 
 }  // extern "C"

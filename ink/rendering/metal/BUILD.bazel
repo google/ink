@@ -148,10 +148,10 @@ cc_library(
     deps = [
         ":metal_renderer",
         ":metal_renderer_objc_helper",
+        "//ink/jni/internal:native_object_helper",
         "//ink/strokes:in_progress_stroke",
         "//ink/strokes:stroke",
         "//ink/strokes/internal/jni:in_progress_stroke_native_helper",
-        "//ink/strokes/internal/jni:stroke_native_helper",
         "@abseil-cpp//absl/status:statusor",
         "@abseil-cpp//absl/time",
     ],

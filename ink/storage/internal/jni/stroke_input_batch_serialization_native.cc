@@ -19,17 +19,17 @@
 
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
+#include "ink/jni/internal/native_object_helper.h"
 #include "ink/storage/internal/jni/byte_array_native_helper.h"
 #include "ink/storage/proto/stroke_input_batch.pb.h"
 #include "ink/storage/stroke_input_batch.h"
 #include "ink/strokes/input/stroke_input_batch.h"
-#include "ink/strokes/internal/jni/stroke_input_batch_native_helper.h"
 
 using ::ink::DecodeStrokeInputBatch;
 using ::ink::StrokeInputBatch;
-using ::ink::native::CastToStrokeInputBatch;
+using ::ink::native::CastToObject;
 using ::ink::native::NewNativeByteArrayFromProto;
-using ::ink::native::NewNativeStrokeInputBatch;
+using ::ink::native::NewNativeObject;
 using ::ink::proto::CodedStrokeInputBatch;
 
 extern "C" {
@@ -52,14 +52,15 @@ int64_t StrokeInputBatchSerializationNative_createFromProto(
     throw_from_status_callback(jni_env_pass_through, &input.status());
     return 0;
   }
-  return NewNativeStrokeInputBatch(*std::move(input));
+  return NewNativeObject<StrokeInputBatch>(*std::move(input));
 }
 
 int8_t* StrokeInputBatchSerializationNative_encode(
     void* alloc_native_array_pass_through, int64_t native_pointer,
     int8_t* (*alloc_native_array_callback)(void* pass_through, int size)) {
   CodedStrokeInputBatch coded_input;
-  EncodeStrokeInputBatch(CastToStrokeInputBatch(native_pointer), coded_input);
+  EncodeStrokeInputBatch(CastToObject<StrokeInputBatch>(native_pointer),
+                         coded_input);
   return NewNativeByteArrayFromProto(alloc_native_array_pass_through,
                                      coded_input, alloc_native_array_callback);
 }

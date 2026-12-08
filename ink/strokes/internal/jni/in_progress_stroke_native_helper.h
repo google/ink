@@ -19,7 +19,6 @@
 #include <cstdint>
 #include <vector>
 
-#include "absl/log/absl_check.h"
 #include "absl/status/status.h"
 #include "absl/types/span.h"
 #include "ink/brush/brush.h"
@@ -119,35 +118,6 @@ class InProgressStrokeWrapper {
   // buffers underlying multiple meshes.
   std::vector<internal::PartitionedCoatIndices> coat_buffer_partitions_;
 };
-
-// Creates a new heap-allocated `ink::jni::InProgressStrokeWrapper` containing
-// an empty `InProgressStroke` and returns a pointer to it as a int64_t,
-// suitable for wrapping in a Kotlin InProgressStroke.
-inline int64_t NewNativeInProgressStroke() {
-  return reinterpret_cast<int64_t>(new InProgressStrokeWrapper());
-}
-
-// Casts a Kotlin InProgressStroke.nativePointer to a mutable reference to a
-// C++ InProgressStrokeWrapper.
-inline InProgressStrokeWrapper& CastToMutableInProgressStrokeWrapper(
-    int64_t native_pointer) {
-  ABSL_CHECK_NE(native_pointer, 0);
-  return *reinterpret_cast<InProgressStrokeWrapper*>(native_pointer);
-}
-
-// Casts a Kotlin InProgressStroke.nativePointer to a const reference to a
-// C++ InProgressStrokeWrapper.
-inline const InProgressStrokeWrapper& CastToInProgressStrokeWrapper(
-    int64_t native_pointer) {
-  ABSL_CHECK_NE(native_pointer, 0);
-  return *reinterpret_cast<const InProgressStrokeWrapper*>(native_pointer);
-}
-
-// Frees a Kotlin InProgressStroke.nativePointer.
-inline void DeleteNativeInProgressStroke(int64_t native_pointer) {
-  ABSL_CHECK_NE(native_pointer, 0);
-  delete reinterpret_cast<InProgressStrokeWrapper*>(native_pointer);
-}
 
 }  // namespace ink::native
 

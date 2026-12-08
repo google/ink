@@ -17,7 +17,6 @@
 
 #include <cstdint>
 #include <memory>
-#include <utility>
 #include <vector>
 
 #include "absl/base/nullability.h"
@@ -27,21 +26,6 @@
 namespace ink::native {
 
 using MultipleBrushFamilies = std::vector<std::unique_ptr<BrushFamily>>;
-
-inline int64_t NewNativeMultipleBrushFamilies(
-    MultipleBrushFamilies&& families) {
-  return reinterpret_cast<int64_t>(
-      new MultipleBrushFamilies(std::forward<MultipleBrushFamilies>(families)));
-}
-
-inline MultipleBrushFamilies& CastToMutableMultipleBrushFamilies(
-    int64_t native_pointer) {
-  return *reinterpret_cast<MultipleBrushFamilies*>(native_pointer);
-}
-
-inline void DeleteMultipleBrushFamilies(int64_t native_pointer) {
-  delete reinterpret_cast<MultipleBrushFamilies*>(native_pointer);
-}
 
 ClientTextureIdProviderAndBitmapReceiver
 ClientTextureIdProviderAndBitmapReceiverFromNativeCallback(

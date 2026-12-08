@@ -23,17 +23,15 @@
 #include "absl/functional/overload.h"
 #include "absl/status/status.h"
 #include "ink/brush/brush_behavior.h"
-#include "ink/brush/internal/jni/brush_native_helper.h"
+#include "ink/jni/internal/native_object_helper.h"
 
 namespace {
 using ::ink::BrushBehavior;
 using ::ink::brush_internal::CalculateMinimumRequiredVersion;
 using ::ink::brush_internal::ValidateBrushBehaviorTopLevel;
-using ::ink::native::CastToBrushBehavior;
-using ::ink::native::CastToBrushBehaviorNode;
-using ::ink::native::DeleteNativeBrushBehavior;
-using ::ink::native::NewNativeBrushBehavior;
-using ::ink::native::NewNativeBrushBehaviorNode;
+using ::ink::native::CastToObject;
+using ::ink::native::DeleteNativeObject;
+using ::ink::native::NewNativeObject;
 
 static constexpr int kSourceNode = 0;
 static constexpr int kConstantNode = 1;
@@ -58,22 +56,22 @@ int64_t BrushBehaviorNative_createFromOrderedNodes(
   brush_behavior.nodes.reserve(num_nodes);
   for (int i = 0; i < num_nodes; ++i) {
     brush_behavior.nodes.push_back(
-        CastToBrushBehaviorNode(node_native_pointers[i]));
+        CastToObject<BrushBehavior::Node>(node_native_pointers[i]));
   }
   if (absl::Status status = ValidateBrushBehaviorTopLevel(brush_behavior);
       !status.ok()) {
     throw_from_status_callback(jni_env_pass_through, &status);
     return 0;
   }
-  return NewNativeBrushBehavior(std::move(brush_behavior));
+  return NewNativeObject<BrushBehavior>(std::move(brush_behavior));
 }
 
 void BrushBehaviorNative_free(int64_t native_ptr) {
-  DeleteNativeBrushBehavior(native_ptr);
+  DeleteNativeObject<BrushBehavior>(native_ptr);
 }
 
 int BrushBehaviorNative_getNodeCount(int64_t native_ptr) {
-  return CastToBrushBehavior(native_ptr).nodes.size();
+  return CastToObject<BrushBehavior>(native_ptr).nodes.size();
 }
 
 int BrushBehaviorNative_getNodeTypeInt(int64_t native_ptr, int index) {
@@ -93,20 +91,22 @@ int BrushBehaviorNative_getNodeTypeInt(int64_t native_ptr, int index) {
       },
       [](const BrushBehavior::TargetNode&) { return kTargetNode; },
       [](const BrushBehavior::PolarTargetNode&) { return kPolarTargetNode; }};
-  return std::visit(visitor, CastToBrushBehavior(native_ptr).nodes[index]);
+  return std::visit(visitor,
+                    CastToObject<BrushBehavior>(native_ptr).nodes[index]);
 }
 
 const char* BrushBehaviorNative_getDeveloperComment(int64_t native_ptr) {
-  return CastToBrushBehavior(native_ptr).developer_comment.c_str();
+  return CastToObject<BrushBehavior>(native_ptr).developer_comment.c_str();
 }
 
 int64_t BrushBehaviorNative_newCopyOfNode(int64_t native_ptr, int index) {
-  return NewNativeBrushBehaviorNode(
-      CastToBrushBehavior(native_ptr).nodes[index]);
+  return NewNativeObject<BrushBehavior::Node>(
+      CastToObject<BrushBehavior>(native_ptr).nodes[index]);
 }
 
 int BrushBehaviorNative_calculateMinimumRequiredVersion(int64_t native_ptr) {
-  return CalculateMinimumRequiredVersion(CastToBrushBehavior(native_ptr))
+  return CalculateMinimumRequiredVersion(
+             CastToObject<BrushBehavior>(native_ptr))
       .value();
 }
 

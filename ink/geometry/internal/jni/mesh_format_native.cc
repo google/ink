@@ -16,33 +16,35 @@
 
 #include <cstdint>
 
-#include "ink/geometry/internal/jni/mesh_format_native_helper.h"
 #include "ink/geometry/mesh_format.h"
+#include "ink/jni/internal/native_object_helper.h"
 
 using ::ink::MeshFormat;
-using ::ink::native::CastToMeshFormat;
-using ::ink::native::DeleteNativeMeshFormat;
+using ::ink::native::CastToObject;
+using ::ink::native::DeleteNativeObject;
 
 extern "C" {
 
 bool MeshFormatNative_isPackedEquivalent(int64_t native_ptr,
                                          int64_t other_native_ptr) {
-  return MeshFormat::IsPackedEquivalent(CastToMeshFormat(native_ptr),
-                                        CastToMeshFormat(other_native_ptr));
+  return MeshFormat::IsPackedEquivalent(
+      CastToObject<MeshFormat>(native_ptr),
+      CastToObject<MeshFormat>(other_native_ptr));
 }
 
 bool MeshFormatNative_isUnpackedEquivalent(int64_t native_ptr,
                                            int64_t other_native_ptr) {
-  return MeshFormat::IsUnpackedEquivalent(CastToMeshFormat(native_ptr),
-                                          CastToMeshFormat(other_native_ptr));
+  return MeshFormat::IsUnpackedEquivalent(
+      CastToObject<MeshFormat>(native_ptr),
+      CastToObject<MeshFormat>(other_native_ptr));
 }
 
 int MeshFormatNative_attributeCount(int64_t native_ptr) {
-  return CastToMeshFormat(native_ptr).Attributes().size();
+  return CastToObject<MeshFormat>(native_ptr).Attributes().size();
 }
 
 void MeshFormatNative_free(int64_t native_ptr) {
-  DeleteNativeMeshFormat(native_ptr);
+  DeleteNativeObject<MeshFormat>(native_ptr);
 }
 
 }  // extern "C"

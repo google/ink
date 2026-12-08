@@ -21,18 +21,16 @@
 #include "absl/log/absl_check.h"
 #include "ink/brush/brush_coat.h"
 #include "ink/brush/brush_paint.h"
-#include "ink/brush/internal/jni/brush_native_helper.h"
+#include "ink/brush/brush_tip.h"
+#include "ink/jni/internal/native_object_helper.h"
 
 using ::ink::BrushCoat;
 using ::ink::BrushPaint;
+using ::ink::BrushTip;
 using ::ink::brush_internal::CalculateMinimumRequiredVersion;
-using ::ink::native::CastToBrushCoat;
-using ::ink::native::CastToBrushPaint;
-using ::ink::native::CastToBrushTip;
-using ::ink::native::DeleteNativeBrushCoat;
-using ::ink::native::NewNativeBrushCoat;
-using ::ink::native::NewNativeBrushPaint;
-using ::ink::native::NewNativeBrushTip;
+using ::ink::native::CastToObject;
+using ::ink::native::DeleteNativeObject;
+using ::ink::native::NewNativeObject;
 
 extern "C" {
 
@@ -44,34 +42,35 @@ int64_t BrushCoatNative_create(int64_t tip_native_pointer,
   paint_preferences.reserve(num_paint_preferences);
   for (int i = 0; i < num_paint_preferences; ++i) {
     int64_t paint_native_pointer = paint_preferences_native_pointers[i];
-    paint_preferences.push_back(CastToBrushPaint(paint_native_pointer));
+    paint_preferences.push_back(CastToObject<BrushPaint>(paint_native_pointer));
   }
-  return NewNativeBrushCoat(BrushCoat{
-      .tip = CastToBrushTip(tip_native_pointer),
+  return NewNativeObject<BrushCoat>(BrushCoat{
+      .tip = CastToObject<BrushTip>(tip_native_pointer),
       .paint_preferences = std::move(paint_preferences),
   });
 }
 
 void BrushCoatNative_free(int64_t native_pointer) {
-  DeleteNativeBrushCoat(native_pointer);
+  DeleteNativeObject<BrushCoat>(native_pointer);
 }
 
 int64_t BrushCoatNative_newCopyOfBrushTip(int64_t native_pointer) {
-  return NewNativeBrushTip(CastToBrushCoat(native_pointer).tip);
+  return NewNativeObject<BrushTip>(CastToObject<BrushCoat>(native_pointer).tip);
 }
 
 int BrushCoatNative_getBrushPaintPreferencesCount(int64_t native_pointer) {
-  return CastToBrushCoat(native_pointer).paint_preferences.size();
+  return CastToObject<BrushCoat>(native_pointer).paint_preferences.size();
 }
 
 int64_t BrushCoatNative_newCopyOfBrushPaintPreference(int64_t native_pointer,
                                                       int index) {
-  return NewNativeBrushPaint(
-      CastToBrushCoat(native_pointer).paint_preferences[index]);
+  return NewNativeObject<BrushPaint>(
+      CastToObject<BrushCoat>(native_pointer).paint_preferences[index]);
 }
 
 int BrushCoatNative_calculateMinimumRequiredVersion(int64_t native_pointer) {
-  return CalculateMinimumRequiredVersion(CastToBrushCoat(native_pointer))
+  return CalculateMinimumRequiredVersion(
+             CastToObject<BrushCoat>(native_pointer))
       .value();
 }
 

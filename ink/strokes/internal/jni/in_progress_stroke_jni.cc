@@ -19,6 +19,7 @@
 #include "ink/geometry/internal/jni/vec_jni_helper.h"
 #include "ink/jni/internal/jni_buffer_util.h"
 #include "ink/jni/internal/jni_defines.h"
+#include "ink/jni/internal/native_object_helper.h"
 #include "ink/jni/internal/status_jni_helper.h"
 #include "ink/strokes/internal/jni/in_progress_stroke_native.h"
 #include "ink/strokes/internal/jni/in_progress_stroke_native_helper.h"
@@ -29,7 +30,8 @@ using ::ink::jni::FillJBoxAccumulatorOrThrow;
 using ::ink::jni::FillJMutableVecOrThrow;
 using ::ink::jni::ThrowExceptionFromStatusCallback;
 using ::ink::jni::UpdateJStrokeInputOrThrow;
-using ::ink::native::CastToInProgressStrokeWrapper;
+using ::ink::native::CastToObject;
+using ::ink::native::InProgressStrokeWrapper;
 
 extern "C" {
 
@@ -143,18 +145,21 @@ JNI_METHOD(strokes, InProgressStrokeNative, jint, getBrushCoatCount)
 JNI_METHOD(strokes, InProgressStrokeNative, void, fillMeshBounds)
 (JNIEnv* env, jobject thiz, jlong native_pointer, jint coat_index,
  jobject j_out_envelope) {
-  FillJBoxAccumulatorOrThrow(env,
-                             CastToInProgressStrokeWrapper(native_pointer)
-                                 .Stroke()
-                                 .GetMeshBounds(coat_index),
-                             j_out_envelope);
+  FillJBoxAccumulatorOrThrow(
+      env,
+      CastToObject<InProgressStrokeWrapper>(native_pointer)
+          .Stroke()
+          .GetMeshBounds(coat_index),
+      j_out_envelope);
 }
 
 JNI_METHOD(strokes, InProgressStrokeNative, void, fillUpdatedRegion)
 (JNIEnv* env, jobject thiz, jlong native_pointer, jobject j_out_envelope) {
   FillJBoxAccumulatorOrThrow(
       env,
-      CastToInProgressStrokeWrapper(native_pointer).Stroke().GetUpdatedRegion(),
+      CastToObject<InProgressStrokeWrapper>(native_pointer)
+          .Stroke()
+          .GetUpdatedRegion(),
       j_out_envelope);
 }
 
@@ -215,7 +220,7 @@ JNI_METHOD(strokes, JvmInProgressStrokeNative, absl_nullable jobject,
   // The resulting buffer will be writeable, but it will be wrapped at the
   // Kotlin layer in a read-only buffer that delegates to this one.
   return ByteSpanToUnsafelyMutableDirectByteBuffer(
-      env, CastToInProgressStrokeWrapper(native_pointer)
+      env, CastToObject<InProgressStrokeWrapper>(native_pointer)
                .GetRawVertexData(coat_index, mesh_index));
 }
 
@@ -234,7 +239,7 @@ JNI_METHOD(strokes, JvmInProgressStrokeNative, absl_nullable jobject,
   // The resulting buffer will be writeable, but it will be wrapped at the
   // Kotlin layer in a read-only buffer that delegates to this one.
   return ByteSpanToUnsafelyMutableDirectByteBuffer(
-      env, CastToInProgressStrokeWrapper(native_pointer)
+      env, CastToObject<InProgressStrokeWrapper>(native_pointer)
                .GetRawTriangleIndexData(coat_index, mesh_index));
 }
 

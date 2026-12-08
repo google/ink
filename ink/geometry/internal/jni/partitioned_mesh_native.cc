@@ -23,7 +23,6 @@
 #include "absl/types/span.h"
 #include "ink/geometry/affine_transform.h"
 #include "ink/geometry/angle.h"
-#include "ink/geometry/internal/jni/partitioned_mesh_native_helper.h"
 #include "ink/geometry/mesh.h"
 #include "ink/geometry/mesh_format.h"
 #include "ink/geometry/mesh_index_types.h"
@@ -32,6 +31,7 @@
 #include "ink/geometry/quad.h"
 #include "ink/geometry/rect.h"
 #include "ink/geometry/triangle.h"
+#include "ink/jni/internal/native_object_helper.h"
 
 using ::ink::AffineTransform;
 using ::ink::Angle;
@@ -43,14 +43,14 @@ using ::ink::Quad;
 using ::ink::Rect;
 using ::ink::Triangle;
 using ::ink::VertexIndexPair;
-using ::ink::native::CastToPartitionedMesh;
-using ::ink::native::DeleteNativePartitionedMesh;
-using ::ink::native::NewNativePartitionedMesh;
+using ::ink::native::CastToObject;
+using ::ink::native::DeleteNativeObject;
+using ::ink::native::NewNativeObject;
 
 extern "C" {
 
 int64_t PartitionedMeshNative_createEmptyForTesting() {
-  return NewNativePartitionedMesh();
+  return NewNativeObject<PartitionedMesh>();
 }
 
 int64_t PartitionedMeshNative_createFromTriangleForTesting(
@@ -65,35 +65,35 @@ int64_t PartitionedMeshNative_createFromTriangleForTesting(
   absl::StatusOr<PartitionedMesh> partitioned_mesh =
       PartitionedMesh::FromMeshes({*mesh}, {{{0, 0}, {0, 1}, {0, 2}}});
   ABSL_CHECK_OK(partitioned_mesh);
-  return NewNativePartitionedMesh(*partitioned_mesh);
+  return NewNativeObject<PartitionedMesh>(*partitioned_mesh);
 }
 
 void PartitionedMeshNative_free(int64_t native_ptr) {
-  DeleteNativePartitionedMesh(native_ptr);
+  DeleteNativeObject<PartitionedMesh>(native_ptr);
 }
 
 int PartitionedMeshNative_getRenderGroupCount(int64_t native_ptr) {
-  return CastToPartitionedMesh(native_ptr).RenderGroupCount();
+  return CastToObject<PartitionedMesh>(native_ptr).RenderGroupCount();
 }
 
 void PartitionedMeshNative_fillRenderGroupMeshPointers(int64_t native_ptr,
                                                        int group_index,
                                                        int64_t* out_pointers) {
   absl::Span<const Mesh> meshes =
-      CastToPartitionedMesh(native_ptr).RenderGroupMeshes(group_index);
+      CastToObject<PartitionedMesh>(native_ptr).RenderGroupMeshes(group_index);
   for (size_t i = 0; i < meshes.size(); ++i) {
     out_pointers[i] = reinterpret_cast<int64_t>(&meshes[i]);
   }
 }
 
 int PartitionedMeshNative_getOutlineCount(int64_t native_ptr, int group_index) {
-  return CastToPartitionedMesh(native_ptr).OutlineCount(group_index);
+  return CastToObject<PartitionedMesh>(native_ptr).OutlineCount(group_index);
 }
 
 int PartitionedMeshNative_getOutlineVertexCount(int64_t native_ptr,
                                                 int group_index,
                                                 int outline_index) {
-  return CastToPartitionedMesh(native_ptr)
+  return CastToObject<PartitionedMesh>(native_ptr)
       .Outline(group_index, outline_index)
       .size();
 }
@@ -101,7 +101,8 @@ int PartitionedMeshNative_getOutlineVertexCount(int64_t native_ptr,
 PartitionedMeshNative_Vec PartitionedMeshNative_getOutlineVertexPosition(
     int64_t native_ptr, int group_index, int outline_index,
     int outline_vertex_index) {
-  const PartitionedMesh& partitioned_mesh = CastToPartitionedMesh(native_ptr);
+  const PartitionedMesh& partitioned_mesh =
+      CastToObject<PartitionedMesh>(native_ptr);
   VertexIndexPair pair = partitioned_mesh.Outline(
       group_index, outline_index)[outline_vertex_index];
   const Mesh& mesh =
@@ -111,12 +112,12 @@ PartitionedMeshNative_Vec PartitionedMeshNative_getOutlineVertexPosition(
 }
 
 bool PartitionedMeshNative_isEmpty(int64_t native_ptr) {
-  return CastToPartitionedMesh(native_ptr).Bounds().IsEmpty();
+  return CastToObject<PartitionedMesh>(native_ptr).Bounds().IsEmpty();
 }
 
 PartitionedMeshNative_Box PartitionedMeshNative_getBounds(int64_t native_ptr) {
   std::optional<Rect> bounds_rect =
-      CastToPartitionedMesh(native_ptr).Bounds().AsRect();
+      CastToObject<PartitionedMesh>(native_ptr).Bounds().AsRect();
   ABSL_CHECK(bounds_rect.has_value());
   return {bounds_rect->XMin(), bounds_rect->YMin(), bounds_rect->XMax(),
           bounds_rect->YMax()};
@@ -126,7 +127,7 @@ float PartitionedMeshNative_triangleCoverage(
     int64_t native_ptr, float triangle_p0_x, float triangle_p0_y,
     float triangle_p1_x, float triangle_p1_y, float triangle_p2_x,
     float triangle_p2_y, float a, float b, float c, float d, float e, float f) {
-  return CastToPartitionedMesh(native_ptr)
+  return CastToObject<PartitionedMesh>(native_ptr)
       .Coverage(Triangle{{triangle_p0_x, triangle_p0_y},
                          {triangle_p1_x, triangle_p1_y},
                          {triangle_p2_x, triangle_p2_y}},
@@ -137,7 +138,7 @@ float PartitionedMeshNative_boxCoverage(int64_t native_ptr, float x_min,
                                         float y_min, float x_max, float y_max,
                                         float a, float b, float c, float d,
                                         float e, float f) {
-  return CastToPartitionedMesh(native_ptr)
+  return CastToObject<PartitionedMesh>(native_ptr)
       .Coverage(Rect::FromTwoPoints({x_min, y_min}, {x_max, y_max}),
                 AffineTransform(a, b, c, d, e, f));
 }
@@ -146,7 +147,7 @@ float PartitionedMeshNative_parallelogramCoverage(
     int64_t native_ptr, float center_x, float center_y, float width,
     float height, float angle_radian, float shear_factor, float a, float b,
     float c, float d, float e, float f) {
-  return CastToPartitionedMesh(native_ptr)
+  return CastToObject<PartitionedMesh>(native_ptr)
       .Coverage(Quad::FromCenterDimensionsRotationAndSkew(
                     {center_x, center_y}, width, height,
                     Angle::Radians(angle_radian), shear_factor),
@@ -157,8 +158,8 @@ float PartitionedMeshNative_partitionedMeshCoverage(int64_t native_ptr,
                                                     int64_t other_ptr, float a,
                                                     float b, float c, float d,
                                                     float e, float f) {
-  return CastToPartitionedMesh(native_ptr)
-      .Coverage(CastToPartitionedMesh(other_ptr),
+  return CastToObject<PartitionedMesh>(native_ptr)
+      .Coverage(CastToObject<PartitionedMesh>(other_ptr),
                 AffineTransform(a, b, c, d, e, f));
 }
 
@@ -167,7 +168,7 @@ bool PartitionedMeshNative_triangleCoverageIsGreaterThan(
     float triangle_p1_x, float triangle_p1_y, float triangle_p2_x,
     float triangle_p2_y, float threshold, float a, float b, float c, float d,
     float e, float f) {
-  return CastToPartitionedMesh(native_ptr)
+  return CastToObject<PartitionedMesh>(native_ptr)
       .CoverageIsGreaterThan(Triangle{{triangle_p0_x, triangle_p0_y},
                                       {triangle_p1_x, triangle_p1_y},
                                       {triangle_p2_x, triangle_p2_y}},
@@ -177,7 +178,7 @@ bool PartitionedMeshNative_triangleCoverageIsGreaterThan(
 bool PartitionedMeshNative_boxCoverageIsGreaterThan(
     int64_t native_ptr, float x_min, float y_min, float x_max, float y_max,
     float threshold, float a, float b, float c, float d, float e, float f) {
-  return CastToPartitionedMesh(native_ptr)
+  return CastToObject<PartitionedMesh>(native_ptr)
       .CoverageIsGreaterThan(
           Rect::FromTwoPoints({x_min, y_min}, {x_max, y_max}), threshold,
           AffineTransform(a, b, c, d, e, f));
@@ -187,7 +188,7 @@ bool PartitionedMeshNative_parallelogramCoverageIsGreaterThan(
     int64_t native_ptr, float center_x, float center_y, float width,
     float height, float angle_radian, float shear_factor, float threshold,
     float a, float b, float c, float d, float e, float f) {
-  return CastToPartitionedMesh(native_ptr)
+  return CastToObject<PartitionedMesh>(native_ptr)
       .CoverageIsGreaterThan(Quad::FromCenterDimensionsRotationAndSkew(
                                  {center_x, center_y}, width, height,
                                  Angle::Radians(angle_radian), shear_factor),
@@ -197,22 +198,22 @@ bool PartitionedMeshNative_parallelogramCoverageIsGreaterThan(
 bool PartitionedMeshNative_partitionedMeshCoverageIsGreaterThan(
     int64_t native_ptr, int64_t other_ptr, float threshold, float a, float b,
     float c, float d, float e, float f) {
-  return CastToPartitionedMesh(native_ptr)
-      .CoverageIsGreaterThan(CastToPartitionedMesh(other_ptr), threshold,
-                             AffineTransform(a, b, c, d, e, f));
+  return CastToObject<PartitionedMesh>(native_ptr)
+      .CoverageIsGreaterThan(CastToObject<PartitionedMesh>(other_ptr),
+                             threshold, AffineTransform(a, b, c, d, e, f));
 }
 
 void PartitionedMeshNative_initializeSpatialIndex(int64_t native_ptr) {
-  CastToPartitionedMesh(native_ptr).InitializeSpatialIndex();
+  CastToObject<PartitionedMesh>(native_ptr).InitializeSpatialIndex();
 }
 
 bool PartitionedMeshNative_isSpatialIndexInitialized(int64_t native_ptr) {
-  return CastToPartitionedMesh(native_ptr).IsSpatialIndexInitialized();
+  return CastToObject<PartitionedMesh>(native_ptr).IsSpatialIndexInitialized();
 }
 
 int PartitionedMeshNative_getRenderGroupMeshCount(int64_t native_ptr,
                                                   int group_index) {
-  return CastToPartitionedMesh(native_ptr)
+  return CastToObject<PartitionedMesh>(native_ptr)
       .RenderGroupMeshes(group_index)
       .size();
 }

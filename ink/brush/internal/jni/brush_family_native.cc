@@ -28,21 +28,16 @@
 #include "absl/types/span.h"
 #include "ink/brush/brush_coat.h"
 #include "ink/brush/brush_family.h"
-#include "ink/brush/internal/jni/brush_native_helper.h"
+#include "ink/jni/internal/native_object_helper.h"
 #include "ink/types/duration.h"
 
 using ::ink::BrushCoat;
 using ::ink::BrushFamily;
 using ::ink::Duration32;
 using ::ink::brush_internal::CalculateMinimumRequiredVersion;
-using ::ink::native::CastToBrushCoat;
-using ::ink::native::CastToBrushFamily;
-using ::ink::native::CastToInputModel;
-using ::ink::native::DeleteNativeBrushFamily;
-using ::ink::native::DeleteNativeInputModel;
-using ::ink::native::NewNativeBrushCoat;
-using ::ink::native::NewNativeBrushFamily;
-using ::ink::native::NewNativeInputModel;
+using ::ink::native::CastToObject;
+using ::ink::native::DeleteNativeObject;
+using ::ink::native::NewNativeObject;
 
 namespace {
 
@@ -86,11 +81,11 @@ int64_t BrushFamilyNative_create(
   coats.reserve(num_coats);
   ABSL_CHECK(coat_native_pointers != nullptr);
   for (int i = 0; i < num_coats; ++i) {
-    coats.push_back(CastToBrushCoat(coat_native_pointers[i]));
+    coats.push_back(CastToObject<BrushCoat>(coat_native_pointers[i]));
   }
 
   absl::StatusOr<BrushFamily> brush_family = BrushFamily::Create(
-      coats, CastToInputModel(input_model_pointer),
+      coats, CastToObject<BrushFamily::InputModel>(input_model_pointer),
       BrushFamily::Metadata{
           .client_brush_family_id =
               client_brush_family_id ? client_brush_family_id : "",
@@ -101,101 +96,107 @@ int64_t BrushFamilyNative_create(
     return 0;
   }
 
-  return NewNativeBrushFamily(*std::move(brush_family));
+  return NewNativeObject<BrushFamily>(*std::move(brush_family));
 }
 
 void BrushFamilyNative_free(int64_t native_pointer) {
-  DeleteNativeBrushFamily(native_pointer);
+  DeleteNativeObject<BrushFamily>(native_pointer);
 }
 
 const char* BrushFamilyNative_getClientBrushFamilyId(int64_t native_pointer) {
-  const BrushFamily& brush_family = CastToBrushFamily(native_pointer);
+  const BrushFamily& brush_family = CastToObject<BrushFamily>(native_pointer);
   return brush_family.GetMetadata().client_brush_family_id.c_str();
 }
 
 const char* BrushFamilyNative_getDeveloperComment(int64_t native_pointer) {
-  const BrushFamily& brush_family = CastToBrushFamily(native_pointer);
+  const BrushFamily& brush_family = CastToObject<BrushFamily>(native_pointer);
   return brush_family.GetMetadata().developer_comment.c_str();
 }
 
 int64_t BrushFamilyNative_getPaintAnimationLoopDurationMillis(
     int64_t native_pointer) {
-  const BrushFamily& brush_family = CastToBrushFamily(native_pointer);
+  const BrushFamily& brush_family = CastToObject<BrushFamily>(native_pointer);
   return absl::ToInt64Milliseconds(
       brush_family.GetPaintAnimationLoopDuration());
 }
 
 int64_t BrushFamilyNative_getBrushCoatCount(int64_t native_pointer) {
-  const BrushFamily& brush_family = CastToBrushFamily(native_pointer);
+  const BrushFamily& brush_family = CastToObject<BrushFamily>(native_pointer);
   return brush_family.GetCoats().size();
 }
 
 int64_t BrushFamilyNative_newCopyOfBrushCoat(int64_t native_pointer,
                                              int index) {
-  const BrushFamily& brush_family = CastToBrushFamily(native_pointer);
-  return NewNativeBrushCoat(brush_family.GetCoats()[index]);
+  const BrushFamily& brush_family = CastToObject<BrushFamily>(native_pointer);
+  return NewNativeObject<BrushCoat>(brush_family.GetCoats()[index]);
 }
 
 int BrushFamilyNative_getInputModelType(int64_t native_pointer) {
-  const BrushFamily& brush_family = CastToBrushFamily(native_pointer);
+  const BrushFamily& brush_family = CastToObject<BrushFamily>(native_pointer);
   return InputModelType(brush_family.GetInputModel());
 }
 
 int64_t BrushFamilyNative_newCopyOfInputModel(int64_t native_pointer) {
-  const BrushFamily& brush_family = CastToBrushFamily(native_pointer);
-  return NewNativeInputModel(brush_family.GetInputModel());
+  const BrushFamily& brush_family = CastToObject<BrushFamily>(native_pointer);
+  return NewNativeObject<BrushFamily::InputModel>(brush_family.GetInputModel());
 }
 
 int BrushFamilyNative_calculateMinimumRequiredVersion(int64_t native_pointer) {
-  const BrushFamily& brush_family = CastToBrushFamily(native_pointer);
+  const BrushFamily& brush_family = CastToObject<BrushFamily>(native_pointer);
   return brush_family.CalculateMinimumRequiredVersion().value();
 }
 
 bool BrushFamilyNative_hasFallbacks(int64_t native_pointer) {
-  return CastToBrushFamily(native_pointer).HasFallbacks();
+  return CastToObject<BrushFamily>(native_pointer).HasFallbacks();
 }
 
 int64_t InputModelNative_createNoParametersModel(int type) {
-  return NewNativeInputModel(TypeToInputModel(type));
+  return NewNativeObject<BrushFamily::InputModel>(TypeToInputModel(type));
 }
 
 int64_t InputModelNative_createSlidingWindowModel(int64_t window_size_millis,
                                                   int upsampling_frequency_hz) {
-  return NewNativeInputModel({BrushFamily::SlidingWindowModel{
-      .window_size = Duration32::Millis(window_size_millis),
-      .upsampling_period = upsampling_frequency_hz > 0
-                               ? Duration32::Seconds(1) /
-                                     static_cast<float>(upsampling_frequency_hz)
-                               : Duration32::Infinite(),
-  }});
+  return NewNativeObject<BrushFamily::InputModel>(
+      BrushFamily::SlidingWindowModel{
+          .window_size = Duration32::Millis(window_size_millis),
+          .upsampling_period =
+              upsampling_frequency_hz > 0
+                  ? Duration32::Seconds(1) /
+                        static_cast<float>(upsampling_frequency_hz)
+                  : Duration32::Infinite(),
+      });
 }
 
 int64_t InputModelNative_createSlidingWindowModelWithDefaultParameters() {
-  return NewNativeInputModel({BrushFamily::SlidingWindowModel{}});
+  return NewNativeObject<BrushFamily::InputModel>(
+      BrushFamily::SlidingWindowModel{});
 }
 
 void InputModelNative_free(int64_t native_pointer) {
-  DeleteNativeInputModel(native_pointer);
+  DeleteNativeObject<BrushFamily::InputModel>(native_pointer);
 }
 
 int64_t InputModelNative_getSlidingWindowDurationMillis(
     int64_t native_pointer) {
-  return static_cast<int64_t>(std::get<BrushFamily::SlidingWindowModel>(
-                                  CastToInputModel(native_pointer))
-                                  .window_size.ToMillis());
+  return static_cast<int64_t>(
+      std::get<BrushFamily::SlidingWindowModel>(
+          CastToObject<BrushFamily::InputModel>(native_pointer))
+          .window_size.ToMillis());
 }
 
 int InputModelNative_getSlidingUpsamplingFrequencyHz(int64_t native_pointer) {
-  float upsampling_period_seconds = std::get<BrushFamily::SlidingWindowModel>(
-                                        CastToInputModel(native_pointer))
-                                        .upsampling_period.ToSeconds();
+  float upsampling_period_seconds =
+      std::get<BrushFamily::SlidingWindowModel>(
+          CastToObject<BrushFamily::InputModel>(native_pointer))
+          .upsampling_period.ToSeconds();
   return static_cast<int>(
       std::min(1.0f / upsampling_period_seconds,
                static_cast<float>(std::numeric_limits<int>::max())));
 }
 
 int InputModelNative_calculateMinimumRequiredVersion(int64_t native_pointer) {
-  return CalculateMinimumRequiredVersion(CastToInputModel(native_pointer))
+  return CalculateMinimumRequiredVersion(
+             CastToObject<BrushFamily::InputModel>(native_pointer))
       .value();
 }
 

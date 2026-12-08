@@ -23,13 +23,13 @@
 #include "absl/time/time.h"
 #include "ink/brush/brush_paint.h"
 #include "ink/brush/color_function.h"
-#include "ink/brush/internal/jni/brush_native_helper.h"
 #include "ink/color/color.h"
 #include "ink/color/color_space.h"
 #include "ink/color/internal/jni/color_native_helper.h"
 #include "ink/geometry/angle.h"
-#include "ink/geometry/internal/jni/mesh_format_native_helper.h"
+#include "ink/geometry/mesh_format.h"
 #include "ink/geometry/vec.h"
+#include "ink/jni/internal/native_object_helper.h"
 
 namespace {
 
@@ -38,23 +38,17 @@ using ::ink::BrushPaint;
 using ::ink::Color;
 using ::ink::ColorFunction;
 using ::ink::ColorSpace;
+using ::ink::MeshFormat;
 using ::ink::Vec;
 using ::ink::brush_internal::CalculateMinimumRequiredVersion;
 using ::ink::brush_internal::CalculatePaintAnimationLoopDuration;
 using ::ink::brush_internal::IsCompatibleWithMeshFormat;
 using ::ink::brush_internal::ValidateBrushPaint;
 using ::ink::brush_internal::ValidateBrushPaintTextureLayer;
-using ::ink::native::CastToBrushPaint;
-using ::ink::native::CastToColorFunction;
-using ::ink::native::CastToMeshFormat;
-using ::ink::native::CastToTextureLayer;
+using ::ink::native::CastToObject;
 using ::ink::native::ComputeColorLong;
-using ::ink::native::DeleteNativeBrushPaint;
-using ::ink::native::DeleteNativeColorFunction;
-using ::ink::native::DeleteNativeTextureLayer;
-using ::ink::native::NewNativeBrushPaint;
-using ::ink::native::NewNativeColorFunction;
-using ::ink::native::NewNativeTextureLayer;
+using ::ink::native::DeleteNativeObject;
+using ::ink::native::NewNativeObject;
 
 int64_t ValidateAndHoistColorFunctionOrThrow(
     ColorFunction::Parameters parameters, void* jni_env_pass_through,
@@ -66,7 +60,7 @@ int64_t ValidateAndHoistColorFunctionOrThrow(
     throw_from_status_callback(jni_env_pass_through, &status);
     return 0;
   }
-  return NewNativeColorFunction(std::move(color_function));
+  return NewNativeObject<ColorFunction>(std::move(color_function));
 }
 
 }  // namespace
@@ -81,15 +75,15 @@ int64_t BrushPaintNative_create(
   std::vector<BrushPaint::TextureLayer> texture_layers;
   texture_layers.reserve(num_texture_layers);
   for (int i = 0; i < num_texture_layers; ++i) {
-    texture_layers.push_back(
-        CastToTextureLayer(texture_layer_native_pointers[i]));
+    texture_layers.push_back(CastToObject<BrushPaint::TextureLayer>(
+        texture_layer_native_pointers[i]));
   }
 
   std::vector<ColorFunction> color_functions;
   color_functions.reserve(num_color_functions);
   for (int i = 0; i < num_color_functions; ++i) {
     color_functions.push_back(
-        CastToColorFunction(color_function_native_pointers[i]));
+        CastToObject<ColorFunction>(color_function_native_pointers[i]));
   }
 
   BrushPaint brush_paint{
@@ -100,55 +94,58 @@ int64_t BrushPaintNative_create(
     throw_from_status_callback(jni_env_pass_through, &status);
     return 0;
   }
-  return NewNativeBrushPaint(std::move(brush_paint));
+  return NewNativeObject<BrushPaint>(std::move(brush_paint));
 }
 
 void BrushPaintNative_free(int64_t native_ptr) {
-  DeleteNativeBrushPaint(native_ptr);
+  DeleteNativeObject<BrushPaint>(native_ptr);
 }
 
 int BrushPaintNative_getTextureLayerCount(int64_t native_ptr) {
-  return CastToBrushPaint(native_ptr).texture_layers.size();
+  return CastToObject<BrushPaint>(native_ptr).texture_layers.size();
 }
 
 int BrushPaintNative_getTextureLayerMappingInt(int64_t native_ptr, int index) {
-  return CastToBrushPaint(native_ptr).texture_layers[index].index();
+  return CastToObject<BrushPaint>(native_ptr).texture_layers[index].index();
 }
 
 int64_t BrushPaintNative_newCopyOfTextureLayer(int64_t native_ptr, int index) {
-  return NewNativeTextureLayer(
-      CastToBrushPaint(native_ptr).texture_layers[index]);
+  return NewNativeObject<BrushPaint::TextureLayer>(
+      CastToObject<BrushPaint>(native_ptr).texture_layers[index]);
 }
 
 int BrushPaintNative_getColorFunctionCount(int64_t native_ptr) {
-  return CastToBrushPaint(native_ptr).color_functions.size();
+  return CastToObject<BrushPaint>(native_ptr).color_functions.size();
 }
 
 int BrushPaintNative_getColorFunctionParametersTypeInt(int64_t native_ptr,
                                                        int index) {
-  return CastToBrushPaint(native_ptr).color_functions[index].parameters.index();
+  return CastToObject<BrushPaint>(native_ptr)
+      .color_functions[index]
+      .parameters.index();
 }
 
 int64_t BrushPaintNative_newCopyOfColorFunction(int64_t native_ptr, int index) {
-  return NewNativeColorFunction(
-      CastToBrushPaint(native_ptr).color_functions[index]);
+  return NewNativeObject<ColorFunction>(
+      CastToObject<BrushPaint>(native_ptr).color_functions[index]);
 }
 
 int BrushPaintNative_getSelfOverlapInt(int64_t native_ptr) {
-  return static_cast<int>(CastToBrushPaint(native_ptr).self_overlap);
+  return static_cast<int>(CastToObject<BrushPaint>(native_ptr).self_overlap);
 }
 
 int64_t BrushPaintNative_getPaintAnimationLoopDurationMillis(
     int64_t native_pointer) {
-  const BrushPaint& brush_paint = CastToBrushPaint(native_pointer);
+  const BrushPaint& brush_paint = CastToObject<BrushPaint>(native_pointer);
   return absl::ToInt64Milliseconds(
       CalculatePaintAnimationLoopDuration(brush_paint));
 }
 
 bool BrushPaintNative_isCompatibleWithMeshFormat(
     int64_t native_ptr, int64_t mesh_format_native_ptr) {
-  return IsCompatibleWithMeshFormat(CastToBrushPaint(native_ptr),
-                                    CastToMeshFormat(mesh_format_native_ptr));
+  return IsCompatibleWithMeshFormat(
+      CastToObject<BrushPaint>(native_ptr),
+      CastToObject<MeshFormat>(mesh_format_native_ptr));
 }
 
 // ************ Native C-API of BrushPaint TextureLayer ************
@@ -174,7 +171,7 @@ int64_t TilingTextureNative_create(
     throw_from_status_callback(jni_env_pass_through, &status);
     return 0;
   }
-  return NewNativeTextureLayer(std::move(texture_layer));
+  return NewNativeObject<BrushPaint::TextureLayer>(std::move(texture_layer));
 }
 
 int64_t StampingTextureNative_create(
@@ -198,107 +195,123 @@ int64_t StampingTextureNative_create(
     throw_from_status_callback(jni_env_pass_through, &status);
     return 0;
   }
-  return NewNativeTextureLayer(std::move(texture_layer));
+  return NewNativeObject<BrushPaint::TextureLayer>(std::move(texture_layer));
 }
 
 void TextureLayerNative_free(int64_t native_ptr) {
-  DeleteNativeTextureLayer(native_ptr);
+  DeleteNativeObject<BrushPaint::TextureLayer>(native_ptr);
 }
 
 const char* TilingTextureNative_getClientTextureId(int64_t native_ptr) {
-  return std::get<BrushPaint::TilingTexture>(CastToTextureLayer(native_ptr))
+  return std::get<BrushPaint::TilingTexture>(
+             CastToObject<BrushPaint::TextureLayer>(native_ptr))
       .client_texture_id.c_str();
 }
 
 float TilingTextureNative_getSizeX(int64_t native_ptr) {
-  return std::get<BrushPaint::TilingTexture>(CastToTextureLayer(native_ptr))
+  return std::get<BrushPaint::TilingTexture>(
+             CastToObject<BrushPaint::TextureLayer>(native_ptr))
       .size.x;
 }
 
 float TilingTextureNative_getSizeY(int64_t native_ptr) {
-  return std::get<BrushPaint::TilingTexture>(CastToTextureLayer(native_ptr))
+  return std::get<BrushPaint::TilingTexture>(
+             CastToObject<BrushPaint::TextureLayer>(native_ptr))
       .size.y;
 }
 
 float TilingTextureNative_getOffsetX(int64_t native_ptr) {
-  return std::get<BrushPaint::TilingTexture>(CastToTextureLayer(native_ptr))
+  return std::get<BrushPaint::TilingTexture>(
+             CastToObject<BrushPaint::TextureLayer>(native_ptr))
       .offset.x;
 }
 
 float TilingTextureNative_getOffsetY(int64_t native_ptr) {
-  return std::get<BrushPaint::TilingTexture>(CastToTextureLayer(native_ptr))
+  return std::get<BrushPaint::TilingTexture>(
+             CastToObject<BrushPaint::TextureLayer>(native_ptr))
       .offset.y;
 }
 
 float TilingTextureNative_getRotationDegrees(int64_t native_ptr) {
-  return std::get<BrushPaint::TilingTexture>(CastToTextureLayer(native_ptr))
+  return std::get<BrushPaint::TilingTexture>(
+             CastToObject<BrushPaint::TextureLayer>(native_ptr))
       .rotation.ValueInDegrees();
 }
 
 const char* StampingTextureNative_getClientTextureId(int64_t native_ptr) {
-  return std::get<BrushPaint::StampingTexture>(CastToTextureLayer(native_ptr))
+  return std::get<BrushPaint::StampingTexture>(
+             CastToObject<BrushPaint::TextureLayer>(native_ptr))
       .client_texture_id.c_str();
 }
 
 int StampingTextureNative_getAnimationFrames(int64_t native_ptr) {
-  return std::get<BrushPaint::StampingTexture>(CastToTextureLayer(native_ptr))
+  return std::get<BrushPaint::StampingTexture>(
+             CastToObject<BrushPaint::TextureLayer>(native_ptr))
       .animation_frames;
 }
 
 int StampingTextureNative_getAnimationRows(int64_t native_ptr) {
-  return std::get<BrushPaint::StampingTexture>(CastToTextureLayer(native_ptr))
+  return std::get<BrushPaint::StampingTexture>(
+             CastToObject<BrushPaint::TextureLayer>(native_ptr))
       .animation_rows;
 }
 
 int StampingTextureNative_getAnimationColumns(int64_t native_ptr) {
-  return std::get<BrushPaint::StampingTexture>(CastToTextureLayer(native_ptr))
+  return std::get<BrushPaint::StampingTexture>(
+             CastToObject<BrushPaint::TextureLayer>(native_ptr))
       .animation_columns;
 }
 
 int64_t StampingTextureNative_getAnimationDurationMillis(int64_t native_ptr) {
   return absl::ToInt64Milliseconds(
-      std::get<BrushPaint::StampingTexture>(CastToTextureLayer(native_ptr))
+      std::get<BrushPaint::StampingTexture>(
+          CastToObject<BrushPaint::TextureLayer>(native_ptr))
           .animation_duration);
 }
 
 int StampingTextureNative_getAnimationRepeatModeInt(int64_t native_ptr) {
   return static_cast<int>(
-      std::get<BrushPaint::StampingTexture>(CastToTextureLayer(native_ptr))
+      std::get<BrushPaint::StampingTexture>(
+          CastToObject<BrushPaint::TextureLayer>(native_ptr))
           .animation_repeat_mode);
 }
 
 int TilingTextureNative_getSizeUnitInt(int64_t native_ptr) {
   return static_cast<int>(
-      std::get<BrushPaint::TilingTexture>(CastToTextureLayer(native_ptr))
+      std::get<BrushPaint::TilingTexture>(
+          CastToObject<BrushPaint::TextureLayer>(native_ptr))
           .size_unit);
 }
 
 int TilingTextureNative_getOriginInt(int64_t native_ptr) {
   return static_cast<int>(
-      std::get<BrushPaint::TilingTexture>(CastToTextureLayer(native_ptr))
+      std::get<BrushPaint::TilingTexture>(
+          CastToObject<BrushPaint::TextureLayer>(native_ptr))
           .origin);
 }
 
 int TextureLayerNative_getMappingInt(int64_t native_ptr) {
-  return CastToTextureLayer(native_ptr).index();
+  return CastToObject<BrushPaint::TextureLayer>(native_ptr).index();
 }
 
 int TilingTextureNative_getWrapXInt(int64_t native_ptr) {
   return static_cast<int>(
-      std::get<BrushPaint::TilingTexture>(CastToTextureLayer(native_ptr))
+      std::get<BrushPaint::TilingTexture>(
+          CastToObject<BrushPaint::TextureLayer>(native_ptr))
           .wrap_x);
 }
 
 int TilingTextureNative_getWrapYInt(int64_t native_ptr) {
   return static_cast<int>(
-      std::get<BrushPaint::TilingTexture>(CastToTextureLayer(native_ptr))
+      std::get<BrushPaint::TilingTexture>(
+          CastToObject<BrushPaint::TextureLayer>(native_ptr))
           .wrap_y);
 }
 
 int TextureLayerNative_getBlendModeInt(int64_t native_ptr) {
   return static_cast<int>(
       std::visit([](const auto& layer) { return layer.blend_mode; },
-                 CastToTextureLayer(native_ptr)));
+                 CastToObject<BrushPaint::TextureLayer>(native_ptr)));
 }
 
 // ************ Native C-API of BrushPaint ColorFunction ************
@@ -348,30 +361,30 @@ int64_t ColorFunctionNative_createReplaceColor(
 }
 
 void ColorFunctionNative_free(int64_t native_ptr) {
-  DeleteNativeColorFunction(native_ptr);
+  DeleteNativeObject<ColorFunction>(native_ptr);
 }
 
 float ColorFunctionNative_getOpacityMultiplier(int64_t native_ptr) {
   return std::get<ColorFunction::OpacityMultiplier>(
-             CastToColorFunction(native_ptr).parameters)
+             CastToObject<ColorFunction>(native_ptr).parameters)
       .multiplier;
 }
 
 float ColorFunctionNative_getHueOffsetDegrees(int64_t native_ptr) {
   return std::get<ColorFunction::HueOffset>(
-             CastToColorFunction(native_ptr).parameters)
+             CastToObject<ColorFunction>(native_ptr).parameters)
       .offset.ValueInDegrees();
 }
 
 float ColorFunctionNative_getChromaMultiplier(int64_t native_ptr) {
   return std::get<ColorFunction::ChromaMultiplier>(
-             CastToColorFunction(native_ptr).parameters)
+             CastToObject<ColorFunction>(native_ptr).parameters)
       .multiplier;
 }
 
 float ColorFunctionNative_getLightnessOffset(int64_t native_ptr) {
   return std::get<ColorFunction::LightnessOffset>(
-             CastToColorFunction(native_ptr).parameters)
+             CastToObject<ColorFunction>(native_ptr).parameters)
       .offset;
 }
 
@@ -380,11 +393,12 @@ int64_t ColorFunctionNative_computeReplaceColorLong(
     int64_t (*compose_color_long_from_components_callback)(void*, int, float,
                                                            float, float,
                                                            float)) {
-  return ComputeColorLong(jni_env_pass_through,
-                          std::get<ColorFunction::ReplaceColor>(
-                              CastToColorFunction(native_ptr).parameters)
-                              .color,
-                          compose_color_long_from_components_callback);
+  return ComputeColorLong(
+      jni_env_pass_through,
+      std::get<ColorFunction::ReplaceColor>(
+          CastToObject<ColorFunction>(native_ptr).parameters)
+          .color,
+      compose_color_long_from_components_callback);
 }
 
 int64_t ColorFunctionNative_computeTransformedColorLong(
@@ -396,13 +410,15 @@ int64_t ColorFunctionNative_computeTransformedColorLong(
   const Color input_color = Color::FromFloat(
       color_red, color_green, color_blue, color_alpha,
       Color::Format::kGammaEncoded, static_cast<ColorSpace>(color_space_id));
-  const Color output_color = CastToColorFunction(native_ptr)(input_color);
+  const Color output_color =
+      CastToObject<ColorFunction>(native_ptr)(input_color);
   return ComputeColorLong(jni_env_pass_through, output_color,
                           compose_color_long_from_components_callback);
 }
 
 int BrushPaintNative_calculateMinimumRequiredVersion(int64_t native_ptr) {
-  return CalculateMinimumRequiredVersion(CastToBrushPaint(native_ptr)).value();
+  return CalculateMinimumRequiredVersion(CastToObject<BrushPaint>(native_ptr))
+      .value();
 }
 
 int BrushPaintNative_getBlendModeMinimumRequiredVersion(int blend_mode_int) {
@@ -439,12 +455,14 @@ int BrushPaintNative_getAnimationRepeatModeMinimumRequiredVersion(
 }
 
 int TextureLayerNative_calculateMinimumRequiredVersion(int64_t native_ptr) {
-  return CalculateMinimumRequiredVersion(CastToTextureLayer(native_ptr))
+  return CalculateMinimumRequiredVersion(
+             CastToObject<BrushPaint::TextureLayer>(native_ptr))
       .value();
 }
 
 int ColorFunctionNative_calculateMinimumRequiredVersion(int64_t native_ptr) {
-  return CalculateMinimumRequiredVersion(CastToColorFunction(native_ptr))
+  return CalculateMinimumRequiredVersion(
+             CastToObject<ColorFunction>(native_ptr))
       .value();
 }
 

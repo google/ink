@@ -13,6 +13,7 @@
 # limitations under the License.
 
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("@rules_cc//cc:cc_test.bzl", "cc_test")
 
 package(
     default_visibility = ["//ink:__subpackages__"],
@@ -21,6 +22,23 @@ package(
 cc_library(
     name = "jni_defines",
     hdrs = ["jni_defines.h"],
+)
+
+cc_library(
+    name = "native_object_helper",
+    hdrs = ["native_object_helper.h"],
+    deps = [
+        "@abseil-cpp//absl/log:absl_check",
+    ],
+)
+
+cc_test(
+    name = "native_object_helper_test",
+    srcs = ["native_object_helper_test.cc"],
+    deps = [
+        ":native_object_helper",
+        "@googletest//:gtest_main",
+    ],
 )
 
 cc_library(

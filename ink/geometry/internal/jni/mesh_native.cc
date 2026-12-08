@@ -20,53 +20,56 @@
 
 #include "absl/log/absl_check.h"
 #include "absl/types/span.h"
-#include "ink/geometry/internal/jni/mesh_format_native_helper.h"
-#include "ink/geometry/internal/jni/mesh_native_helper.h"
 #include "ink/geometry/mesh.h"
 #include "ink/geometry/mesh_format.h"
 #include "ink/geometry/mesh_packing_types.h"
 #include "ink/geometry/point.h"
 #include "ink/geometry/rect.h"
+#include "ink/jni/internal/native_object_helper.h"
 
+using ::ink::Mesh;
+using ::ink::MeshFormat;
 using ::ink::Point;
 using ::ink::Rect;
-using ::ink::native::CastToMesh;
-using ::ink::native::DeleteNativeMesh;
-using ::ink::native::NewNativeMesh;
-using ::ink::native::NewNativeMeshFormat;
+using ::ink::native::CastToObject;
+using ::ink::native::DeleteNativeObject;
+using ::ink::native::NewNativeObject;
 
 extern "C" {
 
-void MeshNative_free(int64_t native_ptr) { DeleteNativeMesh(native_ptr); }
+void MeshNative_free(int64_t native_ptr) {
+  DeleteNativeObject<Mesh>(native_ptr);
+}
 
-int64_t MeshNative_createEmpty() { return NewNativeMesh(); }
+int64_t MeshNative_createEmpty() { return NewNativeObject<Mesh>(); }
 
 int64_t MeshNative_newCopy(int64_t other_native_ptr) {
-  return NewNativeMesh(CastToMesh(other_native_ptr));
+  return NewNativeObject<Mesh>(CastToObject<Mesh>(other_native_ptr));
 }
 
 int MeshNative_getVertexCount(int64_t native_ptr) {
-  return CastToMesh(native_ptr).VertexCount();
+  return CastToObject<Mesh>(native_ptr).VertexCount();
 }
 
 int MeshNative_getVertexStride(int64_t native_ptr) {
-  return CastToMesh(native_ptr).VertexStride();
+  return CastToObject<Mesh>(native_ptr).VertexStride();
 }
 
 int MeshNative_getTriangleCount(int64_t native_ptr) {
-  return CastToMesh(native_ptr).TriangleCount();
+  return CastToObject<Mesh>(native_ptr).TriangleCount();
 }
 
 int MeshNative_getAttributeCount(int64_t native_ptr) {
-  return CastToMesh(native_ptr).Format().Attributes().size();
+  return CastToObject<Mesh>(native_ptr).Format().Attributes().size();
 }
 
 bool MeshNative_isEmpty(int64_t native_ptr) {
-  return CastToMesh(native_ptr).Bounds().IsEmpty();
+  return CastToObject<Mesh>(native_ptr).Bounds().IsEmpty();
 }
 
 MeshNative_Box MeshNative_getBounds(int64_t native_ptr) {
-  std::optional<Rect> bounds_rect = CastToMesh(native_ptr).Bounds().AsRect();
+  std::optional<Rect> bounds_rect =
+      CastToObject<Mesh>(native_ptr).Bounds().AsRect();
   ABSL_CHECK(bounds_rect.has_value());
   return {bounds_rect->XMin(), bounds_rect->YMin(), bounds_rect->XMax(),
           bounds_rect->YMax()};
@@ -78,7 +81,7 @@ int MeshNative_fillAttributeUnpackingParams(int64_t native_ptr,
   ABSL_CHECK_GE(attribute_index, 0);
   ABSL_CHECK_LT(attribute_index, MeshNative_getAttributeCount(native_ptr));
   absl::Span<const ink::MeshAttributeCodingParams::ComponentCodingParams>
-      coding_params = CastToMesh(native_ptr)
+      coding_params = CastToObject<Mesh>(native_ptr)
                           .VertexAttributeUnpackingParams(attribute_index)
                           .components.Values();
   for (size_t i = 0; i < coding_params.size(); ++i) {
@@ -89,12 +92,12 @@ int MeshNative_fillAttributeUnpackingParams(int64_t native_ptr,
 }
 
 int64_t MeshNative_newCopyOfFormat(int64_t native_ptr) {
-  return NewNativeMeshFormat(CastToMesh(native_ptr).Format());
+  return NewNativeObject<MeshFormat>(CastToObject<Mesh>(native_ptr).Format());
 }
 
 MeshNative_Vec MeshNative_getVertexPosition(int64_t native_ptr,
                                             int vertex_index) {
-  Point p = CastToMesh(native_ptr).VertexPosition(vertex_index);
+  Point p = CastToObject<Mesh>(native_ptr).VertexPosition(vertex_index);
   return {p.x, p.y};
 }
 

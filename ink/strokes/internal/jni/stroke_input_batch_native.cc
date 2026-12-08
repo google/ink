@@ -19,8 +19,9 @@
 
 #include "absl/status/status.h"
 #include "ink/geometry/angle.h"
+#include "ink/jni/internal/native_object_helper.h"
 #include "ink/strokes/input/stroke_input.h"
-#include "ink/strokes/internal/jni/stroke_input_batch_native_helper.h"
+#include "ink/strokes/input/stroke_input_batch.h"
 #include "ink/types/duration.h"
 #include "ink/types/physical_distance.h"
 
@@ -28,28 +29,29 @@ using ::ink::Angle;
 using ::ink::Duration32;
 using ::ink::PhysicalDistance;
 using ::ink::StrokeInput;
-using ::ink::native::CastToMutableStrokeInputBatch;
-using ::ink::native::CastToStrokeInputBatch;
-using ::ink::native::DeleteNativeStrokeInputBatch;
-using ::ink::native::NewNativeStrokeInputBatch;
+using ::ink::StrokeInputBatch;
+using ::ink::native::CastToMutableObject;
+using ::ink::native::CastToObject;
+using ::ink::native::DeleteNativeObject;
+using ::ink::native::NewNativeObject;
 
 extern "C" {
 
 int64_t StrokeInputBatchNative_create(void) {
-  return NewNativeStrokeInputBatch();
+  return NewNativeObject<StrokeInputBatch>();
 }
 
 void StrokeInputBatchNative_free(int64_t native_pointer) {
-  DeleteNativeStrokeInputBatch(native_pointer);
+  DeleteNativeObject<StrokeInputBatch>(native_pointer);
 }
 
 int StrokeInputBatchNative_getSize(int64_t native_pointer) {
-  return CastToStrokeInputBatch(native_pointer).Size();
+  return CastToObject<StrokeInputBatch>(native_pointer).Size();
 }
 
 StrokeInputBatchNative_Input StrokeInputBatchNative_getStrokeInput(
     int64_t native_pointer, int index) {
-  StrokeInput input = CastToStrokeInputBatch(native_pointer).Get(index);
+  StrokeInput input = CastToObject<StrokeInputBatch>(native_pointer).Get(index);
   return {.tool_type_int = static_cast<int>(input.tool_type),
           .x = input.position.x,
           .y = input.position.y,
@@ -63,51 +65,55 @@ StrokeInputBatchNative_Input StrokeInputBatchNative_getStrokeInput(
 }
 
 int64_t StrokeInputBatchNative_getDurationMillis(int64_t native_pointer) {
-  return CastToStrokeInputBatch(native_pointer).GetDuration().ToMillis();
+  return CastToObject<StrokeInputBatch>(native_pointer)
+      .GetDuration()
+      .ToMillis();
 }
 
 int StrokeInputBatchNative_getToolType(int64_t native_pointer) {
-  return static_cast<int>(CastToStrokeInputBatch(native_pointer).GetToolType());
+  return static_cast<int>(
+      CastToObject<StrokeInputBatch>(native_pointer).GetToolType());
 }
 
 float StrokeInputBatchNative_getStrokeUnitLengthCm(int64_t native_pointer) {
   std::optional<PhysicalDistance> stroke_unit_length =
-      CastToStrokeInputBatch(native_pointer).GetStrokeUnitLength();
+      CastToObject<StrokeInputBatch>(native_pointer).GetStrokeUnitLength();
   if (!stroke_unit_length.has_value()) return 0;
   return stroke_unit_length->ToCentimeters();
 }
 
 bool StrokeInputBatchNative_hasStrokeUnitLength(int64_t native_pointer) {
-  return CastToStrokeInputBatch(native_pointer).HasStrokeUnitLength();
+  return CastToObject<StrokeInputBatch>(native_pointer).HasStrokeUnitLength();
 }
 
 bool StrokeInputBatchNative_hasPressure(int64_t native_pointer) {
-  return CastToStrokeInputBatch(native_pointer).HasPressure();
+  return CastToObject<StrokeInputBatch>(native_pointer).HasPressure();
 }
 
 bool StrokeInputBatchNative_hasTilt(int64_t native_pointer) {
-  return CastToStrokeInputBatch(native_pointer).HasTilt();
+  return CastToObject<StrokeInputBatch>(native_pointer).HasTilt();
 }
 
 bool StrokeInputBatchNative_hasOrientation(int64_t native_pointer) {
-  return CastToStrokeInputBatch(native_pointer).HasOrientation();
+  return CastToObject<StrokeInputBatch>(native_pointer).HasOrientation();
 }
 
 bool StrokeInputBatchNative_hasBarrelTwist(int64_t native_pointer) {
-  return CastToStrokeInputBatch(native_pointer).HasBarrelTwist();
+  return CastToObject<StrokeInputBatch>(native_pointer).HasBarrelTwist();
 }
 
 int StrokeInputBatchNative_getNoiseSeed(int64_t native_pointer) {
-  return CastToStrokeInputBatch(native_pointer).GetNoiseSeed();
+  return CastToObject<StrokeInputBatch>(native_pointer).GetNoiseSeed();
 }
 
 float StrokeInputBatchNative_getBasePaintAnimationPhase(
     int64_t native_pointer) {
-  return CastToStrokeInputBatch(native_pointer).GetBasePaintAnimationPhase();
+  return CastToObject<StrokeInputBatch>(native_pointer)
+      .GetBasePaintAnimationPhase();
 }
 
 void MutableStrokeInputBatchNative_clear(int64_t native_pointer) {
-  CastToMutableStrokeInputBatch(native_pointer).Clear();
+  CastToMutableObject<StrokeInputBatch>(native_pointer).Clear();
 }
 
 bool MutableStrokeInputBatchNative_appendSingle(
@@ -127,7 +133,7 @@ bool MutableStrokeInputBatchNative_appendSingle(
       .barrel_twist = Angle::Radians(barrel_twist)};
 
   if (absl::Status status =
-          CastToMutableStrokeInputBatch(native_pointer).Append(input);
+          CastToMutableObject<StrokeInputBatch>(native_pointer).Append(input);
       !status.ok()) {
     throw_from_status_callback(jni_env_pass_through, &status);
     return false;
@@ -140,8 +146,9 @@ bool MutableStrokeInputBatchNative_appendBatch(
     int64_t append_from_native_pointer,
     void (*throw_from_status_callback)(void* jni_env, const void* status)) {
   if (absl::Status status =
-          CastToMutableStrokeInputBatch(native_pointer)
-              .Append(CastToStrokeInputBatch(append_from_native_pointer));
+          CastToMutableObject<StrokeInputBatch>(native_pointer)
+              .Append(
+                  CastToObject<StrokeInputBatch>(append_from_native_pointer));
       !status.ok()) {
     throw_from_status_callback(jni_env_pass_through, &status);
     return false;
@@ -150,17 +157,18 @@ bool MutableStrokeInputBatchNative_appendBatch(
 }
 
 int64_t MutableStrokeInputBatchNative_newCopy(int64_t native_pointer) {
-  return NewNativeStrokeInputBatch(CastToStrokeInputBatch(native_pointer));
+  return NewNativeObject<StrokeInputBatch>(
+      CastToObject<StrokeInputBatch>(native_pointer));
 }
 
 void MutableStrokeInputBatchNative_setNoiseSeed(int64_t native_pointer,
                                                 int seed) {
-  CastToMutableStrokeInputBatch(native_pointer).SetNoiseSeed(seed);
+  CastToMutableObject<StrokeInputBatch>(native_pointer).SetNoiseSeed(seed);
 }
 
 void MutableStrokeInputBatchNative_setBasePaintAnimationPhase(
     int64_t native_pointer, float phase) {
-  CastToMutableStrokeInputBatch(native_pointer)
+  CastToMutableObject<StrokeInputBatch>(native_pointer)
       .SetBasePaintAnimationPhase(phase);
 }
 

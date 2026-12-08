@@ -79,7 +79,7 @@ cc_library(
     deps = [
         ":byte_array_native_helper",
         "//ink/geometry:partitioned_mesh",
-        "//ink/geometry/internal/jni:partitioned_mesh_native_helper",
+        "//ink/jni/internal:native_object_helper",
         "//ink/storage:partitioned_mesh",
         "//ink/storage/proto:mesh_cc_proto",
         "@abseil-cpp//absl/status",
@@ -112,10 +112,10 @@ cc_library(
     hdrs = ["stroke_input_batch_serialization_native.h"],
     deps = [
         ":byte_array_native_helper",
+        "//ink/jni/internal:native_object_helper",
         "//ink/storage:stroke_input_batch",
         "//ink/storage/proto:stroke_input_batch_cc_proto",
         "//ink/strokes/input:stroke_input_batch",
-        "//ink/strokes/internal/jni:stroke_input_batch_native_helper",
         "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:statusor",
     ],
@@ -128,9 +128,6 @@ cc_library(
     deps = [
         ":brush_family_serialization_jni_helper",
         ":brush_family_serialization_native",
-        ":brush_family_serialization_native_helper",
-        "//ink/brush:brush_family",
-        "//ink/brush/internal/jni:brush_native_helper",
         "//ink/jni/internal:jni_defines",
         "//ink/jni/internal:jni_proto_util",
         "//ink/jni/internal:status_jni_helper",
@@ -138,8 +135,6 @@ cc_library(
         "//ink/storage/proto:brush_cc_proto",
         "//ink/storage/proto:brush_family_cc_proto",
         "@abseil-cpp//absl/base:nullability",
-        "@abseil-cpp//absl/status",
-        "@abseil-cpp//absl/status:statusor",
     ] + select({
         "@platforms//os:android": [],
         "//conditions:default": [
@@ -158,6 +153,7 @@ cc_library(
         ":byte_array_native_helper",
         "//ink/brush:brush_family",
         "//ink/brush/internal/jni:brush_native_helper",
+        "//ink/jni/internal:native_object_helper",
         "//ink/storage:brush",
         "//ink/storage/proto:brush_cc_proto",
         "//ink/storage/proto:brush_family_cc_proto",

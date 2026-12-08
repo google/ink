@@ -18,23 +18,25 @@
 
 #include "ink/geometry/affine_transform.h"
 #include "ink/geometry/angle.h"
-#include "ink/geometry/internal/jni/partitioned_mesh_native_helper.h"
 #include "ink/geometry/intersects.h"
+#include "ink/geometry/partitioned_mesh.h"
 #include "ink/geometry/point.h"
 #include "ink/geometry/quad.h"
 #include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
+#include "ink/jni/internal/native_object_helper.h"
 
 using ::ink::AffineTransform;
 using ::ink::Angle;
 using ::ink::Intersects;
+using ::ink::PartitionedMesh;
 using ::ink::Point;
 using ::ink::Quad;
 using ::ink::Rect;
 using ::ink::Segment;
 using ::ink::Triangle;
-using ::ink::native::CastToPartitionedMesh;
+using ::ink::native::CastToObject;
 
 extern "C" {
 
@@ -214,7 +216,7 @@ bool IntersectionNative_partitionedMeshVecIntersects(
     int64_t partitioned_mesh_ptr, float vec_x, float vec_y, float a, float b,
     float c, float d, float e, float f) {
   return Intersects(Point{vec_x, vec_y},
-                    CastToPartitionedMesh(partitioned_mesh_ptr),
+                    CastToObject<PartitionedMesh>(partitioned_mesh_ptr),
                     AffineTransform(a, b, c, d, e, f));
 }
 
@@ -224,7 +226,7 @@ bool IntersectionNative_partitionedMeshSegmentIntersects(
     float d, float e, float f) {
   return Intersects(Segment{{segment_start_x, segment_start_y},
                             {segment_end_x, segment_end_y}},
-                    CastToPartitionedMesh(partitioned_mesh_ptr),
+                    CastToObject<PartitionedMesh>(partitioned_mesh_ptr),
                     AffineTransform(a, b, c, d, e, f));
 }
 
@@ -235,7 +237,7 @@ bool IntersectionNative_partitionedMeshTriangleIntersects(
   return Intersects(Triangle{{triangle_p0_x, triangle_p0_y},
                              {triangle_p1_x, triangle_p1_y},
                              {triangle_p2_x, triangle_p2_y}},
-                    CastToPartitionedMesh(partitioned_mesh_ptr),
+                    CastToObject<PartitionedMesh>(partitioned_mesh_ptr),
                     AffineTransform(a, b, c, d, e, f));
 }
 
@@ -245,7 +247,7 @@ bool IntersectionNative_partitionedMeshBoxIntersects(
     float e, float f) {
   return Intersects(
       Rect::FromTwoPoints({box_x_min, box_y_min}, {box_x_max, box_y_max}),
-      CastToPartitionedMesh(partitioned_mesh_ptr),
+      CastToObject<PartitionedMesh>(partitioned_mesh_ptr),
       AffineTransform(a, b, c, d, e, f));
 }
 
@@ -260,7 +262,7 @@ bool IntersectionNative_partitionedMeshParallelogramIntersects(
           {parallelogram_center_x, parallelogram_center_y}, parallelogram_width,
           parallelogram_height, Angle::Radians(parallelogram_angle_radian),
           parallelogram_shear_factor),
-      CastToPartitionedMesh(partitioned_mesh_ptr),
+      CastToObject<PartitionedMesh>(partitioned_mesh_ptr),
       AffineTransform(a, b, c, d, e, f));
 }
 
@@ -270,9 +272,9 @@ bool IntersectionNative_partitionedMeshPartitionedMeshIntersects(
     float this_f, float other_a, float other_b, float other_c, float other_d,
     float other_e, float other_f) {
   return Intersects(
-      CastToPartitionedMesh(this_partitioned_mesh_ptr),
+      CastToObject<PartitionedMesh>(this_partitioned_mesh_ptr),
       AffineTransform(this_a, this_b, this_c, this_d, this_e, this_f),
-      CastToPartitionedMesh(other_partitioned_mesh_ptr),
+      CastToObject<PartitionedMesh>(other_partitioned_mesh_ptr),
       AffineTransform(other_a, other_b, other_c, other_d, other_e, other_f));
 }
 

@@ -21,15 +21,14 @@
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
 #include "absl/types/span.h"
-#include "ink/geometry/internal/jni/partitioned_mesh_native_helper.h"
 #include "ink/geometry/internal/polyline_processing.h"
 #include "ink/geometry/mesh.h"
 #include "ink/geometry/mesh_format.h"
 #include "ink/geometry/partitioned_mesh.h"
 #include "ink/geometry/point.h"
 #include "ink/geometry/tessellator.h"
+#include "ink/jni/internal/native_object_helper.h"
 #include "ink/strokes/input/stroke_input_batch.h"
-#include "ink/strokes/internal/jni/stroke_input_batch_native_helper.h"
 
 namespace {
 
@@ -37,8 +36,8 @@ using ::ink::Mesh;
 using ::ink::PartitionedMesh;
 using ::ink::Point;
 using ::ink::StrokeInputBatch;
-using ::ink::native::CastToStrokeInputBatch;
-using ::ink::native::NewNativePartitionedMesh;
+using ::ink::native::CastToObject;
+using ::ink::native::NewNativeObject;
 
 // private method to calculate the slope of a line segment. If the slope is
 // infinite, return float::infinity.
@@ -63,13 +62,13 @@ int64_t MeshCreationNative_createClosedShapeFromStrokeInputBatch(
   };
 
   const StrokeInputBatch& input =
-      CastToStrokeInputBatch(stroke_input_batch_native_pointer);
+      CastToObject<StrokeInputBatch>(stroke_input_batch_native_pointer);
 
   // If the input is empty then this will return an empty PartitionedMesh with
   // no location and no area. This will not intersect with anything if used for
   // hit testing.
   if (input.IsEmpty()) {
-    return NewNativePartitionedMesh();
+    return NewNativeObject<PartitionedMesh>();
   }
 
   std::vector<Point> points;
@@ -145,7 +144,7 @@ int64_t MeshCreationNative_createClosedShapeFromStrokeInputBatch(
   if (!partitioned_mesh.ok()) {
     return throw_from_status(partitioned_mesh.status());
   }
-  return NewNativePartitionedMesh(*partitioned_mesh);
+  return NewNativeObject<PartitionedMesh>(*partitioned_mesh);
 }
 
 }  // extern "C

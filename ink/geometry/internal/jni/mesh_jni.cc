@@ -21,11 +21,11 @@
 #include "absl/types/span.h"
 #include "ink/geometry/internal/jni/box_jni_helper.h"
 #include "ink/geometry/internal/jni/mesh_native.h"
-#include "ink/geometry/internal/jni/mesh_native_helper.h"
 #include "ink/geometry/internal/jni/vec_jni_helper.h"
 #include "ink/geometry/mesh.h"
 #include "ink/jni/internal/jni_buffer_util.h"
 #include "ink/jni/internal/jni_defines.h"
+#include "ink/jni/internal/native_object_helper.h"
 
 namespace {
 
@@ -33,7 +33,7 @@ using ::ink::Mesh;
 using ::ink::jni::ByteSpanToUnsafelyMutableDirectByteBuffer;
 using ::ink::jni::CreateJImmutableBoxOrThrow;
 using ::ink::jni::FillJMutableVecOrThrow;
-using ::ink::native::CastToMesh;
+using ::ink::native::CastToObject;
 
 // The maximum supported number of attribute unpacking components.
 //
@@ -69,7 +69,7 @@ JNI_METHOD(geometry, MeshNative, jlong, newCopy)
 JNI_METHOD(geometry, JvmMeshNative, absl_nullable jobject,
            createUnsafelyMutableMeshOwnedRawVertexBuffer)
 (JNIEnv* env, jobject object, jlong native_pointer) {
-  const Mesh& mesh = CastToMesh(native_pointer);
+  const Mesh& mesh = CastToObject<Mesh>(native_pointer);
   const absl::Span<const std::byte> raw_vertex_data = mesh.RawVertexData();
   // The resulting buffer will be writeable, but it will be wrapped at the
   // Kotlin layer in a read-only buffer that delegates to this one.
@@ -94,7 +94,7 @@ JNI_METHOD(geometry, MeshNative, jint, getVertexCount)
 JNI_METHOD(geometry, JvmMeshNative, jobject,
            createUnsafelyMutableMeshOwnedRawTriangleIndexBuffer)
 (JNIEnv* env, jobject object, jlong native_pointer) {
-  const Mesh& mesh = CastToMesh(native_pointer);
+  const Mesh& mesh = CastToObject<Mesh>(native_pointer);
   // `Mesh`'s indices should always be two bytes each.
   ABSL_CHECK_EQ(mesh.IndexStride(), 2u);
   const absl::Span<const std::byte> raw_triangle_index_data =

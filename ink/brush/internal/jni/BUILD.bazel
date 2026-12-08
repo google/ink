@@ -63,17 +63,8 @@ cc_library(
     srcs = ["brush_native_helper.cc"],
     hdrs = ["brush_native_helper.h"],
     deps = [
-        "//ink/brush",
-        "//ink/brush:brush_behavior",
-        "//ink/brush:brush_coat",
-        "//ink/brush:brush_family",
-        "//ink/brush:brush_paint",
-        "//ink/brush:brush_tip",
-        "//ink/brush:color_function",
-        "//ink/brush:easing_function",
         "//ink/brush:version",
         "@abseil-cpp//absl/log:absl_check",
-        "@abseil-cpp//absl/status:statusor",
     ],
 )
 
@@ -101,8 +92,8 @@ cc_library(
     srcs = ["brush_behavior_native.cc"],
     hdrs = ["brush_behavior_native.h"],
     deps = [
-        ":brush_native_helper",
         "//ink/brush:brush_behavior",
+        "//ink/jni/internal:native_object_helper",
         "@abseil-cpp//absl/functional:overload",
         "@abseil-cpp//absl/status",
     ],
@@ -113,11 +104,11 @@ cc_library(
     srcs = ["brush_tip_native.cc"],
     hdrs = ["brush_tip_native.h"],
     deps = [
-        ":brush_native_helper",
         "//ink/brush:brush_behavior",
         "//ink/brush:brush_tip",
         "//ink/geometry:angle",
         "//ink/geometry:vec",
+        "//ink/jni/internal:native_object_helper",
         "//ink/types:duration",
         "@abseil-cpp//absl/status",
     ],
@@ -129,15 +120,8 @@ cc_library(
     tags = ["keep_dep"],
     deps = [
         ":brush_behavior_node_native",
-        ":brush_native_helper",
-        "//ink/brush",
-        "//ink/brush:brush_behavior",
         "//ink/jni/internal:jni_defines",
-        "//ink/jni/internal:jni_string_util",
         "//ink/jni/internal:status_jni_helper",
-        "//ink/types:duration",
-        "@abseil-cpp//absl/log:absl_check",
-        "@abseil-cpp//absl/status",
     ] + select({
         "@platforms//os:android": [],
         "//conditions:default": [
@@ -152,8 +136,9 @@ cc_library(
     srcs = ["brush_behavior_node_native.cc"],
     hdrs = ["brush_behavior_node_native.h"],
     deps = [
-        ":brush_native_helper",
         "//ink/brush:brush_behavior",
+        "//ink/brush:easing_function",
+        "//ink/jni/internal:native_object_helper",
         "@abseil-cpp//absl/status",
     ],
 )
@@ -163,18 +148,9 @@ cc_library(
     srcs = ["brush_tip_jni.cc"],
     tags = ["keep_dep"],
     deps = [
-        ":brush_native_helper",
         ":brush_tip_native",
-        "//ink/brush",
-        "//ink/brush:brush_behavior",
-        "//ink/brush:brush_tip",
-        "//ink/geometry:angle",
-        "//ink/geometry:vec",
         "//ink/jni/internal:jni_defines",
         "//ink/jni/internal:status_jni_helper",
-        "//ink/types:duration",
-        "@abseil-cpp//absl/log:absl_check",
-        "@abseil-cpp//absl/status",
     ] + select({
         "@platforms//os:android": [],
         "//conditions:default": [
@@ -189,15 +165,15 @@ cc_library(
     srcs = ["brush_paint_native.cc"],
     hdrs = ["brush_paint_native.h"],
     deps = [
-        ":brush_native_helper",
         "//ink/brush:brush_paint",
         "//ink/brush:color_function",
         "//ink/color",
         "//ink/color:color_space",
         "//ink/color/internal/jni:color_native_helper",
         "//ink/geometry:angle",
+        "//ink/geometry:mesh_format",
         "//ink/geometry:vec",
-        "//ink/geometry/internal/jni:mesh_format_native_helper",
+        "//ink/jni/internal:native_object_helper",
         "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/time",
     ],
@@ -227,9 +203,10 @@ cc_library(
     srcs = ["brush_coat_native.cc"],
     hdrs = ["brush_coat_native.h"],
     deps = [
-        ":brush_native_helper",
         "//ink/brush:brush_coat",
         "//ink/brush:brush_paint",
+        "//ink/brush:brush_tip",
+        "//ink/jni/internal:native_object_helper",
         "@abseil-cpp//absl/container:inlined_vector",
         "@abseil-cpp//absl/log:absl_check",
     ],
@@ -257,11 +234,11 @@ cc_library(
     srcs = ["stock_brushes_native.cc"],
     hdrs = ["stock_brushes_native.h"],
     deps = [
-        ":brush_native_helper",
-        "//ink/brush",
+        "//ink/brush:brush_behavior",
         "//ink/brush:brush_family",
         "//ink/brush:brush_paint",
         "//ink/brush:stock_brushes",
+        "//ink/jni/internal:native_object_helper",
     ],
 )
 
@@ -287,9 +264,9 @@ cc_library(
     srcs = ["brush_family_native.cc"],
     hdrs = ["brush_family_native.h"],
     deps = [
-        ":brush_native_helper",
         "//ink/brush:brush_coat",
         "//ink/brush:brush_family",
+        "//ink/jni/internal:native_object_helper",
         "//ink/types:duration",
         "@abseil-cpp//absl/functional:overload",
         "@abseil-cpp//absl/log:absl_check",
@@ -304,12 +281,12 @@ cc_library(
     srcs = ["brush_native.cc"],
     hdrs = ["brush_native.h"],
     deps = [
-        ":brush_native_helper",
         "//ink/brush",
         "//ink/brush:brush_family",
         "//ink/color",
         "//ink/color:color_space",
         "//ink/color/internal/jni:color_native_helper",
+        "//ink/jni/internal:native_object_helper",
         "@abseil-cpp//absl/status:statusor",
     ],
 )
@@ -373,9 +350,9 @@ cc_library(
     srcs = ["easing_function_native.cc"],
     hdrs = ["easing_function_native.h"],
     deps = [
-        ":brush_native_helper",
         "//ink/brush:easing_function",
         "//ink/geometry:point",
+        "//ink/jni/internal:native_object_helper",
         "@abseil-cpp//absl/functional:overload",
         "@abseil-cpp//absl/status",
     ],
