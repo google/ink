@@ -48,6 +48,7 @@ bool IntersectsPartitionedMesh(const PartitionedMesh& a,
     // This is an `auto` instead of `ObjectType` because the `Rect` overload of
     // `AffineTransform::Apply` returns a `Quad`, not a `Rect`.
     auto transformed_b = inverse_a_transform->Apply(b);
+    if (!Intersects(*a.Bounds().AsRect(), transformed_b)) return false;
     bool found_intersection = false;
     a.VisitIntersectedTriangles(transformed_b,
                                 [&found_intersection](const TriangleIndexPair) {
@@ -100,6 +101,13 @@ std::optional<bool> TryOneWayPartitionedMeshToPartitionedMeshIntersects(
       rhs_transform.Inverse();
   if (!inverse_rhs_transform.has_value()) return std::nullopt;
 
+  AffineTransform lhs_to_rhs_transform = *inverse_rhs_transform * lhs_transform;
+  if (lhs_to_rhs_transform.Inverse().has_value() &&
+      !Intersects(*rhs.Bounds().AsRect(),
+                  lhs_to_rhs_transform.Apply(*lhs.Bounds().AsRect()))) {
+    return false;
+  }
+
   bool found_intersection = false;
   rhs.VisitIntersectedTriangles(
       lhs,
@@ -107,7 +115,7 @@ std::optional<bool> TryOneWayPartitionedMeshToPartitionedMeshIntersects(
         found_intersection = true;
         return PartitionedMesh::FlowControl::kBreak;
       },
-      *inverse_rhs_transform * lhs_transform);
+      lhs_to_rhs_transform);
   return found_intersection;
 }
 

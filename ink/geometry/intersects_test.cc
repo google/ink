@@ -1970,5 +1970,31 @@ TEST(IntersectsTest,
   EXPECT_FALSE(Intersects(line_at_origin, transform1, empty, transform0));
 }
 
+TEST(IntersectsTest,
+     PartitionedMeshOutsideBoundsDoesNotInitializeSpatialIndex) {
+  PartitionedMesh line = MakeStraightLinePartitionedMesh(3);
+  PartitionedMesh far_ring = MakeCoiledRingPartitionedMesh(
+      12, 6, {}, AffineTransform::Translate({20, 20}));
+
+  EXPECT_FALSE(Intersects(line, AffineTransform::Identity(), Point{20, 20}));
+  EXPECT_FALSE(Intersects(line, AffineTransform::Identity(),
+                          Segment{{20, 20}, {22, 22}}));
+  EXPECT_FALSE(Intersects(line, AffineTransform::Identity(),
+                          Triangle{{20, 20}, {22, 20}, {20, 22}}));
+  EXPECT_FALSE(Intersects(line, AffineTransform::Identity(),
+                          Rect::FromTwoPoints({20, 20}, {22, 22})));
+  EXPECT_FALSE(Intersects(line, AffineTransform::Identity(),
+                          Quad::FromCenterAndDimensions({20, 20}, 2, 2)));
+  EXPECT_FALSE(
+      Intersects(line, AffineTransform::Translate({-20, -20}), Point{0, 0}));
+  EXPECT_FALSE(Intersects(line, AffineTransform::Identity(), far_ring,
+                          AffineTransform::Identity()));
+  EXPECT_FALSE(Intersects(line, AffineTransform::Translate({-10, 0}), far_ring,
+                          AffineTransform::Scale(0.5)));
+
+  EXPECT_FALSE(line.IsSpatialIndexInitialized());
+  EXPECT_FALSE(far_ring.IsSpatialIndexInitialized());
+}
+
 }  // namespace
 }  // namespace ink
