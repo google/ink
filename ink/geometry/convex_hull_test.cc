@@ -22,19 +22,15 @@
 #include "gtest/gtest.h"
 #include "fuzztest/fuzztest.h"
 #include "ink/geometry/fuzz_domains.h"
-#include "ink/geometry/internal/convex_hull_helper.h"
+#include "ink/geometry/internal/predicates.h"
 #include "ink/geometry/point.h"
 
 namespace ink {
 namespace {
 
-using ::ink::geometry_internal::convex_hull_internal::ExactOrientation;
+using ::ink::geometry_internal::ExactOrientation;
 using ::testing::ElementsAreArray;
 using ::testing::IsEmpty;
-
-double ExactCrossProduct(Point o, Point a, Point b) {
-  return ExactOrientation(o.x, o.y, a.x, a.y, b.x, b.y);
-}
 
 TEST(ConvexHullTest, ReturnsEmptyForEmptyPoints) {
   EXPECT_THAT(ConvexHull({}), IsEmpty());
@@ -206,19 +202,19 @@ void ConvexHullIsValidForFinitePoints(const std::vector<Point>& points) {
       Point a = hull[i];
       Point b = hull[(i + 1) % hull.size()];
       Point c = hull[(i + 2) % hull.size()];
-      EXPECT_GT(ExactCrossProduct(a, b, c), 0.0);
+      EXPECT_GT(ExactOrientation(a, b, c), 0);
     }
     for (size_t i = 0; i < hull.size(); ++i) {
       Point a = hull[i];
       Point b = hull[(i + 1) % hull.size()];
       for (Point p : points) {
-        EXPECT_GE(ExactCrossProduct(a, b, p), 0.0);
+        EXPECT_GE(ExactOrientation(a, b, p), 0);
       }
     }
   } else if (hull.size() == 2) {
     EXPECT_NE(hull[0], hull[1]);
     for (Point p : points) {
-      EXPECT_EQ(ExactCrossProduct(hull[0], hull[1], p), 0.0);
+      EXPECT_EQ(ExactOrientation(hull[0], hull[1], p), 0);
     }
   } else {
     for (Point p : points) {
