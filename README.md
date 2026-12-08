@@ -67,9 +67,23 @@ structure is:
     transforms, utility functions, and algorithms (intersection, envelope).
 *   `brush`: Defines stroke styles and behaviors.
 *   `strokes`: The primary `Stroke` data type and `InProgressStroke` builder.
-*   `rendering`: Rendering utilities for strokes. Currently only has support for
-    android.graphics.Mesh based rendering.
+*   `rendering`: Rendering utilities and backends for strokes, supporting
+    `android.graphics.Mesh`, Skia, Metal, WebGPU, and OpenGL.
 *   `storage`: Protobuf serialization utilities for `Stroke` and related types.
+
+Other directories in this repository provide language bindings, build
+configuration, and CI rather than direct C++ client APIs:
+
+*   `jni`: Shared JNI helpers and the `libink.so` native library exposing Ink
+    APIs to Android and JVM callers (such as Jetpack Ink).
+*   `kmp`: Kotlin Multiplatform integration targets, including the combined
+    C-ABI static library and headers for Kotlin/Native cinterop and WebAssembly
+    (Embind) builds.
+*   `patches`: Patches applied to external Bazel dependencies (such as Dawn) in
+    `MODULE.bazel`.
+*   `skia_user_config`: `@skia_user_config` local repository providing
+    `SkUserConfig.h` and build flags required by the Bazel Skia dependency.
+*   `.github`: GitHub Actions CI workflows.
 
 ## Contributing
 
