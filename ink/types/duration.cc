@@ -28,7 +28,7 @@ Duration32 operator*(Duration32 d, float scale) {
     return d >= Duration32::Zero() ? Duration32::Infinite()
                                    : -Duration32::Infinite();
   }
-  if (!d.IsFinite()) {
+  if (!d.IsFinite() || !std::isfinite(scale)) {
     return (d >= Duration32::Zero()) == (scale >= 0) ? Duration32::Infinite()
                                                      : -Duration32::Infinite();
   }
@@ -40,7 +40,7 @@ Duration32 operator/(Duration32 d, float divisor) {
     return d >= Duration32::Zero() ? Duration32::Infinite()
                                    : -Duration32::Infinite();
   }
-  if (!d.IsFinite()) {
+  if (!d.IsFinite() || divisor == 0) {
     return (d >= Duration32::Zero()) == (divisor >= 0)
                ? Duration32::Infinite()
                : -Duration32::Infinite();

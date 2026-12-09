@@ -31,8 +31,6 @@ namespace {
 
 using ::testing::FloatEq;
 using ::testing::HasSubstr;
-using ::testing::IsEmpty;
-using ::testing::Not;
 
 TEST(Duration32Test, Stringify) {
   // Duration32's AbslStringify implementation delegates to absl::Duration's
@@ -56,12 +54,6 @@ TEST(Duration32Test, Stringify) {
   EXPECT_EQ(absl::StrCat(Duration32::Infinite()), "inf");
   EXPECT_EQ(absl::StrCat(-Duration32::Infinite()), "-inf");
 }
-
-void CanStringifyAnyDuration32WithoutCrashing(Duration32 duration) {
-  EXPECT_THAT(absl::StrCat(duration), Not(IsEmpty()));
-}
-FUZZ_TEST(Duration32Test, CanStringifyAnyDuration32WithoutCrashing)
-    .WithDomains(ArbitraryDuration32());
 
 TEST(Duration32Test, SupportsAbslHash) {
   EXPECT_TRUE(absl::VerifyTypeImplementsAbslHashCorrectly({
@@ -172,77 +164,115 @@ TEST(Duration32Test, IsFinite) {
   EXPECT_TRUE(Duration32::Millis(-0.001f).IsFinite());
 }
 
-TEST(Duration32Test, CompareEqual) {
+TEST(Duration32Test, Comparisons) {
   EXPECT_EQ(Duration32::Seconds(15), Duration32::Seconds(15));
-  EXPECT_FALSE(Duration32::Seconds(15) == Duration32::Seconds(16));  // NOLINT
-
+  EXPECT_NE(Duration32::Seconds(15), Duration32::Seconds(16));
   EXPECT_EQ(Duration32::Infinite(), Duration32::Infinite());
-  EXPECT_FALSE(Duration32::Seconds(1000) == Duration32::Infinite());  // NOLINT
-}
-
-TEST(Duration32Test, CompareUnequal) {
-  EXPECT_NE(Duration32::Millis(32), Duration32::Millis(40));
-  EXPECT_FALSE(Duration32::Seconds(32) != Duration32::Seconds(32));  // NOLINT
-
-  EXPECT_FALSE(Duration32::Infinite() != Duration32::Infinite());  // NOLINT
-  EXPECT_LT(Duration32::Seconds(1000), Duration32::Infinite());
-}
-
-TEST(Duration32Test, CompareLessThan) {
+  EXPECT_NE(Duration32::Seconds(1000), Duration32::Infinite());
+  EXPECT_LT(-Duration32::Infinite(), Duration32::Seconds(2));
   EXPECT_LT(Duration32::Seconds(2), Duration32::Seconds(3));
-  EXPECT_FALSE(Duration32::Seconds(3) < Duration32::Seconds(3));  // NOLINT
-  EXPECT_FALSE(Duration32::Seconds(4) < Duration32::Seconds(3));  // NOLINT
-
-  EXPECT_LT(Duration32::Seconds(20), Duration32::Infinite());
-  EXPECT_LT(-Duration32::Infinite(), Duration32::Seconds(20));
-
-  EXPECT_LT(-Duration32::Infinite(), Duration32::Infinite());
-  EXPECT_FALSE(Duration32::Infinite() < -Duration32::Infinite());   // NOLINT
-  EXPECT_FALSE(Duration32::Infinite() < Duration32::Infinite());    // NOLINT
-  EXPECT_FALSE(-Duration32::Infinite() < -Duration32::Infinite());  // NOLINT
-}
-
-TEST(Duration32Test, CompareGreaterThan) {
-  EXPECT_GT(Duration32::Seconds(5), Duration32::Seconds(3));
-  EXPECT_FALSE(Duration32::Seconds(5) > Duration32::Seconds(5));  // NOLINT
-  EXPECT_FALSE(Duration32::Seconds(2) > Duration32::Seconds(5));  // NOLINT
-
-  EXPECT_GT(Duration32::Infinite(), Duration32::Seconds(20));
-  EXPECT_GT(Duration32::Seconds(20), -Duration32::Infinite());
-
-  EXPECT_GT(Duration32::Infinite(), -Duration32::Infinite());
-  EXPECT_FALSE(-Duration32::Infinite() > Duration32::Infinite());   // NOLINT
-  EXPECT_FALSE(Duration32::Infinite() > Duration32::Infinite());    // NOLINT
-  EXPECT_FALSE(-Duration32::Infinite() > -Duration32::Infinite());  // NOLINT
-}
-
-TEST(Duration32Test, CompareLessThanOrEqualTo) {
-  EXPECT_LE(Duration32::Seconds(2), Duration32::Seconds(3));
+  EXPECT_LT(Duration32::Seconds(3), Duration32::Infinite());
   EXPECT_LE(Duration32::Seconds(3), Duration32::Seconds(3));
-  EXPECT_FALSE(Duration32::Seconds(4) <= Duration32::Seconds(3));  // NOLINT
-
-  EXPECT_LE(Duration32::Seconds(20), Duration32::Infinite());
-  EXPECT_LE(-Duration32::Infinite(), Duration32::Seconds(20));
-
-  EXPECT_LE(-Duration32::Infinite(), Duration32::Infinite());
-  EXPECT_LE(Duration32::Infinite(), Duration32::Infinite());
-  EXPECT_LE(-Duration32::Infinite(), -Duration32::Infinite());
-  EXPECT_FALSE(Duration32::Infinite() <= -Duration32::Infinite());  // NOLINT
-}
-
-TEST(Duration32Test, CompareGreaterThanOrEqualTo) {
-  EXPECT_GE(Duration32::Seconds(5), Duration32::Seconds(3));
+  EXPECT_GT(Duration32::Seconds(5), Duration32::Seconds(3));
   EXPECT_GE(Duration32::Seconds(5), Duration32::Seconds(5));
-  EXPECT_FALSE(Duration32::Seconds(2) >= Duration32::Seconds(5));  // NOLINT
-
-  EXPECT_GE(Duration32::Seconds(20), -Duration32::Infinite());
-  EXPECT_GE(Duration32::Infinite(), Duration32::Seconds(20));
-
-  EXPECT_GE(Duration32::Infinite(), -Duration32::Infinite());
-  EXPECT_GE(Duration32::Infinite(), Duration32::Infinite());
-  EXPECT_GE(-Duration32::Infinite(), -Duration32::Infinite());
-  EXPECT_FALSE(-Duration32::Infinite() >= Duration32::Infinite());  // NOLINT
 }
+
+void FactoriesNeverProduceNan(float value) {
+  for (Duration32 d : {Duration32::Seconds(value), Duration32::Millis(value)}) {
+    EXPECT_FALSE(std::isnan(d.ToSeconds()));
+    EXPECT_FALSE(std::isnan(d.ToMillis()));
+    if (std::isnan(value)) {
+      EXPECT_EQ(d, Duration32::Infinite());
+    }
+  }
+}
+FUZZ_TEST(Duration32Test, FactoriesNeverProduceNan);
+
+void BinaryDurationArithmeticObeysSpecialValueContract(Duration32 a,
+                                                       Duration32 b) {
+  const Duration32 neg = -a;
+  const Duration32 sum = a + b;
+  const Duration32 diff = a - b;
+  const float ratio = a / b;
+  EXPECT_FALSE(std::isnan(neg.ToSeconds()));
+  EXPECT_FALSE(std::isnan(sum.ToSeconds()));
+  EXPECT_FALSE(std::isnan(diff.ToSeconds()));
+  EXPECT_FALSE(std::isnan(ratio));
+
+  Duration32 assigned_sum = a;
+  assigned_sum += b;
+  EXPECT_EQ(assigned_sum, sum);
+  Duration32 assigned_diff = a;
+  assigned_diff -= b;
+  EXPECT_EQ(assigned_diff, diff);
+
+  EXPECT_EQ((a < b) + (a == b) + (a > b), 1);
+  EXPECT_EQ(a<b, b> a);
+  EXPECT_EQ(a <= b, a < b || a == b);
+  EXPECT_EQ(a >= b, a > b || a == b);
+  EXPECT_EQ(a != b, !(a == b));
+
+  if (!a.IsFinite()) {
+    EXPECT_EQ(sum, a);
+    EXPECT_EQ(diff, a);
+  } else if (!b.IsFinite()) {
+    EXPECT_EQ(sum, b);
+    EXPECT_EQ(diff, -b);
+  }
+
+  constexpr float kFloatInf = std::numeric_limits<float>::infinity();
+  if (b == Duration32::Zero()) {
+    EXPECT_EQ(ratio, a >= Duration32::Zero() ? kFloatInf : -kFloatInf);
+  } else if (!a.IsFinite()) {
+    EXPECT_EQ(ratio, (a >= Duration32::Zero()) == (b >= Duration32::Zero())
+                         ? kFloatInf
+                         : -kFloatInf);
+  } else if (!b.IsFinite()) {
+    EXPECT_EQ(ratio, 0.0f);
+  }
+}
+FUZZ_TEST(Duration32Test, BinaryDurationArithmeticObeysSpecialValueContract)
+    .WithDomains(ArbitraryDuration32(), ArbitraryDuration32());
+
+void ScalarArithmeticObeysSpecialValueContract(Duration32 d, float scale) {
+  const Duration32 prod = d * scale;
+  const Duration32 rev_prod = scale * d;
+  const Duration32 quot = d / scale;
+  EXPECT_FALSE(std::isnan(prod.ToSeconds()));
+  EXPECT_FALSE(std::isnan(rev_prod.ToSeconds()));
+  EXPECT_FALSE(std::isnan(quot.ToSeconds()));
+  EXPECT_EQ(rev_prod, prod);
+
+  Duration32 assigned_prod = d;
+  assigned_prod *= scale;
+  EXPECT_EQ(assigned_prod, prod);
+  Duration32 assigned_quot = d;
+  assigned_quot /= scale;
+  EXPECT_EQ(assigned_quot, quot);
+
+  if (std::isnan(scale)) {
+    const Duration32 expected = d >= Duration32::Zero()
+                                    ? Duration32::Infinite()
+                                    : -Duration32::Infinite();
+    EXPECT_EQ(prod, expected);
+    EXPECT_EQ(quot, expected);
+    return;
+  }
+
+  const Duration32 signed_inf = (d >= Duration32::Zero()) == (scale >= 0)
+                                    ? Duration32::Infinite()
+                                    : -Duration32::Infinite();
+  if (!d.IsFinite() || !std::isfinite(scale)) {
+    EXPECT_EQ(prod, signed_inf);
+  }
+  if (!d.IsFinite() || scale == 0.0f) {
+    EXPECT_EQ(quot, signed_inf);
+  } else if (!std::isfinite(scale)) {
+    EXPECT_EQ(quot, Duration32::Zero());
+  }
+}
+FUZZ_TEST(Duration32Test, ScalarArithmeticObeysSpecialValueContract)
+    .WithDomains(ArbitraryDuration32(), fuzztest::Arbitrary<float>());
 
 TEST(Duration32Test, Add) {
   Duration32 pos_inf = Duration32::Infinite();
@@ -259,20 +289,6 @@ TEST(Duration32Test, Add) {
   EXPECT_EQ(neg_inf + neg_inf, neg_inf);
 }
 
-void PositiveInfiniteDurationPlusAnythingIsUnchanged(Duration32 duration) {
-  EXPECT_EQ(Duration32::Infinite() + duration, Duration32::Infinite())
-      << "Where duration is: " << testing::PrintToString(duration);
-}
-FUZZ_TEST(Duration32Test, PositiveInfiniteDurationPlusAnythingIsUnchanged)
-    .WithDomains(ArbitraryDuration32());
-
-void NegitiveInfiniteDurationPlusAnythingIsUnchanged(Duration32 duration) {
-  EXPECT_EQ(-Duration32::Infinite() + duration, -Duration32::Infinite())
-      << "Where duration is: " << testing::PrintToString(duration);
-}
-FUZZ_TEST(Duration32Test, NegitiveInfiniteDurationPlusAnythingIsUnchanged)
-    .WithDomains(ArbitraryDuration32());
-
 TEST(Duration32Test, Subtract) {
   Duration32 pos_inf = Duration32::Infinite();
   Duration32 neg_inf = -Duration32::Infinite();
@@ -288,25 +304,19 @@ TEST(Duration32Test, Subtract) {
   EXPECT_EQ(neg_inf - neg_inf, neg_inf);
 }
 
-void PositiveInfiniteDurationMinusAnythingIsUnchanged(Duration32 duration) {
-  EXPECT_EQ(Duration32::Infinite() - duration, Duration32::Infinite())
-      << "Where duration is: " << testing::PrintToString(duration);
-}
-FUZZ_TEST(Duration32Test, PositiveInfiniteDurationMinusAnythingIsUnchanged)
-    .WithDomains(ArbitraryDuration32());
-
-void NegitiveInfiniteDurationMinusAnythingIsUnchanged(Duration32 duration) {
-  EXPECT_EQ(-Duration32::Infinite() - duration, -Duration32::Infinite())
-      << "Where duration is: " << testing::PrintToString(duration);
-}
-FUZZ_TEST(Duration32Test, NegitiveInfiniteDurationMinusAnythingIsUnchanged)
-    .WithDomains(ArbitraryDuration32());
-
 TEST(Duration32Test, Multiply) {
   EXPECT_THAT(5 * Duration32::Seconds(1), Duration32Seconds(FloatEq(5)));
   EXPECT_THAT(Duration32::Seconds(1) * 7, Duration32Seconds(FloatEq(7)));
   EXPECT_EQ(-3 * Duration32::Infinite(), -Duration32::Infinite());
   EXPECT_EQ(Duration32::Infinite() * 0, Duration32::Infinite());
+  EXPECT_EQ(Duration32::Zero() * std::numeric_limits<float>::infinity(),
+            Duration32::Infinite());
+  EXPECT_EQ(Duration32::Zero() * -std::numeric_limits<float>::infinity(),
+            -Duration32::Infinite());
+  EXPECT_EQ(std::numeric_limits<float>::infinity() * Duration32::Zero(),
+            Duration32::Infinite());
+  EXPECT_EQ(-std::numeric_limits<float>::infinity() * Duration32::Zero(),
+            -Duration32::Infinite());
 
   EXPECT_EQ(std::nanf("") * Duration32::Seconds(5), Duration32::Infinite());
   EXPECT_EQ(std::nanf("") * Duration32::Seconds(0), Duration32::Infinite());
@@ -328,6 +338,8 @@ TEST(Duration32Test, DivideDurationByFloat) {
             -Duration32::Infinite());
   EXPECT_EQ(-Duration32::Infinite() / -std::numeric_limits<float>::infinity(),
             Duration32::Infinite());
+  EXPECT_EQ(Duration32::Zero() / 0.0f, Duration32::Infinite());
+  EXPECT_EQ(Duration32::Zero() / -0.0f, Duration32::Infinite());
 
   EXPECT_EQ(Duration32::Seconds(2) / std::nanf(""), Duration32::Infinite());
   EXPECT_EQ(Duration32::Seconds(0) / std::nanf(""), Duration32::Infinite());

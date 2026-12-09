@@ -78,6 +78,11 @@ namespace ink {
 //        inf / -finf     ==  -inf
 //       -inf / -finf     ==   inf
 //        Zero() / Zero() ==   finf
+//        Zero() *  finf  ==   inf
+//        Zero() * -finf  ==  -inf
+//         finf  * Zero() ==   inf
+//        -finf  * Zero() ==  -inf
+//        Zero() /  0.0f  ==   inf
 //        d * nanf()      ==   d >= 0 ? inf : -inf
 //        nanf() * d      ==   d >= 0 ? inf : -inf
 //        d / nanf()      ==   d >= 0 ? inf : -inf
