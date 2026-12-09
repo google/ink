@@ -66,6 +66,31 @@ using ClientTextureIdProvider =
 using EncodedTextureIdProvider =
     std::function<std::string(absl::string_view client_texture_id)>;
 
+namespace storage_internal {
+
+inline std::optional<std::string> DefaultTextureBitmapProvider(
+    absl::string_view id) {
+  return std::nullopt;
+}
+
+inline std::string DefaultEncodedTextureIdProvider(
+    absl::string_view client_texture_id) {
+  return std::string(client_texture_id);
+}
+
+inline absl::StatusOr<std::string>
+DefaultClientTextureIdProviderAndBitmapReceiver(absl::string_view encoded_id,
+                                                absl::string_view bitmap) {
+  return std::string(encoded_id);
+}
+
+inline absl::StatusOr<std::string> DefaultClientTextureIdProvider(
+    absl::string_view encoded_id) {
+  return std::string(encoded_id);
+}
+
+}  // namespace storage_internal
+
 // Populates the given proto by encoding the given brush object.
 //
 // The proto need not be empty before calling these; they will effectively clear
@@ -83,48 +108,46 @@ using EncodedTextureIdProvider =
 // texture IDs and bitmaps as originally serialized (before any renaming on
 // decode), instead of re-encoding the family; neither callback is used in that
 // case.
-void EncodeBrush(
-    const Brush& brush, proto::Brush& brush_proto_out,
-    TextureBitmapProvider get_bitmap =
-        [](absl::string_view id) { return std::nullopt; },
-    EncodedTextureIdProvider get_encoded_texture_id =
-        [](absl::string_view id) { return std::string(id); });
-void EncodeBrushFamily(
-    const BrushFamily& family, proto::BrushFamily& family_proto_out,
-    TextureBitmapProvider get_bitmap =
-        [](absl::string_view id) { return std::nullopt; },
-    EncodedTextureIdProvider get_encoded_texture_id =
-        [](absl::string_view id) { return std::string(id); });
+void EncodeBrush(const Brush& brush, proto::Brush& brush_proto_out,
+                 TextureBitmapProvider get_bitmap =
+                     storage_internal::DefaultTextureBitmapProvider,
+                 EncodedTextureIdProvider get_encoded_texture_id =
+                     storage_internal::DefaultEncodedTextureIdProvider);
+void EncodeBrushFamily(const BrushFamily& family,
+                       proto::BrushFamily& family_proto_out,
+                       TextureBitmapProvider get_bitmap =
+                           storage_internal::DefaultTextureBitmapProvider,
+                       EncodedTextureIdProvider get_encoded_texture_id =
+                           storage_internal::DefaultEncodedTextureIdProvider);
 void EncodeMultipleBrushFamilies(
     const std::vector<std::reference_wrapper<const BrushFamily>>& families,
     proto::BrushFamily& family_proto_out,
     TextureBitmapProvider get_bitmap =
-        [](absl::string_view id) { return std::nullopt; },
+        storage_internal::DefaultTextureBitmapProvider,
     EncodedTextureIdProvider get_encoded_texture_id =
-        [](absl::string_view id) { return std::string(id); });
+        storage_internal::DefaultEncodedTextureIdProvider);
 void EncodeMultipleBrushFamilies(
     const std::vector<BrushFamily>& families,
     proto::BrushFamily& family_proto_out,
     TextureBitmapProvider get_bitmap =
-        [](absl::string_view id) { return std::nullopt; },
+        storage_internal::DefaultTextureBitmapProvider,
     EncodedTextureIdProvider get_encoded_texture_id =
-        [](absl::string_view id) { return std::string(id); });
+        storage_internal::DefaultEncodedTextureIdProvider);
 // Given an initializer list passed brush family references, prefer wrapping
 // the references to copying the underlying BrushFamilies.
 void EncodeMultipleBrushFamilies(
     std::initializer_list<std::reference_wrapper<const BrushFamily>> families,
     proto::BrushFamily& family_proto_out,
     TextureBitmapProvider get_bitmap =
-        [](absl::string_view id) { return std::nullopt; },
+        storage_internal::DefaultTextureBitmapProvider,
     EncodedTextureIdProvider get_encoded_texture_id =
-        [](absl::string_view id) { return std::string(id); });
+        storage_internal::DefaultEncodedTextureIdProvider);
 void EncodeBrushFamilyTextureMap(
     const BrushFamily& family,
     google::protobuf::Map<std::string, std::string>& texture_id_to_bitmap_out,
     TextureBitmapProvider get_bitmap,
-    EncodedTextureIdProvider get_encoded_texture_id = [](absl::string_view id) {
-      return std::string(id);
-    });
+    EncodedTextureIdProvider get_encoded_texture_id =
+        storage_internal::DefaultEncodedTextureIdProvider);
 void EncodeBrushCoat(const BrushCoat& coat, proto::BrushCoat& coat_proto_out);
 void EncodeBrushPaint(const BrushPaint& paint,
                       proto::BrushPaint& paint_proto_out);
@@ -138,45 +161,33 @@ void EncodeBrushBehaviorNode(const BrushBehavior::Node& node,
 // invalid.
 absl::StatusOr<Brush> DecodeBrush(
     const proto::Brush& brush_proto,
-    // LINT.IfChange(decode_brush_get_client_texture_id)
     ClientTextureIdProviderAndBitmapReceiver get_client_texture_id =
-        [](absl::string_view encoded_id, absl::string_view bitmap) {
-          return std::string(encoded_id);
-        },
-    // LINT.ThenChange(brush.cc:decode_brush_get_client_texture_id)
+        storage_internal::DefaultClientTextureIdProviderAndBitmapReceiver,
     Version max_version = Version::kMaxSupported());
 absl::StatusOr<Brush> DecodeBrush(const proto::Brush& brush_proto,
                                   Version max_version);
 absl::StatusOr<std::vector<BrushFamily>> DecodeMultipleBrushFamilies(
     const proto::BrushFamily& family_proto,
-    // LINT.IfChange(decode_multiple_brush_families_get_client_texture_id)
     ClientTextureIdProviderAndBitmapReceiver get_client_texture_id =
-        [](absl::string_view encoded_id, absl::string_view bitmap) {
-          return std::string(encoded_id);
-        },
-    // LINT.ThenChange(brush.cc:decode_multiple_brush_families_get_client_texture_id)
+        storage_internal::DefaultClientTextureIdProviderAndBitmapReceiver,
     Version max_version = Version::kMaxSupported());
 absl::StatusOr<std::vector<BrushFamily>> DecodeMultipleBrushFamilies(
     const proto::BrushFamily& family_proto, Version max_version);
 absl::StatusOr<BrushFamily> DecodeBrushFamily(
     const proto::BrushFamily& family_proto,
-    // LINT.IfChange(decode_brush_family_get_client_texture_id)
     ClientTextureIdProviderAndBitmapReceiver get_client_texture_id =
-        [](absl::string_view encoded_id, absl::string_view bitmap) {
-          return std::string(encoded_id);
-        },
-    // LINT.ThenChange(brush.cc:decode_brush_family_get_client_texture_id)
+        storage_internal::DefaultClientTextureIdProviderAndBitmapReceiver,
     Version max_version = Version::kMaxSupported());
 absl::StatusOr<BrushFamily> DecodeBrushFamily(
     const proto::BrushFamily& family_proto, Version max_version);
 absl::StatusOr<BrushCoat> DecodeBrushCoat(
     const proto::BrushCoat& coat_proto,
     ClientTextureIdProvider get_client_texture_id =
-        [](absl::string_view encoded_id) { return std::string(encoded_id); });
+        storage_internal::DefaultClientTextureIdProvider);
 absl::StatusOr<BrushPaint> DecodeBrushPaint(
     const proto::BrushPaint& paint_proto,
     ClientTextureIdProvider get_client_texture_id =
-        [](absl::string_view encoded_id) { return std::string(encoded_id); });
+        storage_internal::DefaultClientTextureIdProvider);
 absl::StatusOr<BrushTip> DecodeBrushTip(const proto::BrushTip& tip_proto);
 absl::StatusOr<BrushBehavior::Node> DecodeBrushBehaviorNode(
     const proto::BrushBehavior::Node& node_proto);

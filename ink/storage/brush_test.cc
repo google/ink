@@ -260,6 +260,15 @@ TEST(BrushTest, EmptyBrushTipProtoDecodesToDefaultBrushTip) {
   EXPECT_THAT(DecodeBrushTip(tip_proto), IsOkAndHolds(BrushTipEq(BrushTip())));
 }
 
+TEST(BrushTest, DecodeInvalidBrushTip) {
+  // The proto is fine, but the struct fails validation.
+  proto::BrushTip tip_proto;
+  tip_proto.set_particle_gap_duration_seconds(-1.f);
+  EXPECT_THAT(DecodeBrushTip(tip_proto),
+              StatusIs(absl::StatusCode::kInvalidArgument,
+                       HasSubstr("particle_gap_duration")));
+}
+
 TEST(BrushTest, DecodeBrushBehaviorWithInvalidSourceValueRange) {
   proto::BrushBehavior behavior_proto;
   proto::BrushBehavior::SourceNode* source_node_proto =
@@ -1028,6 +1037,26 @@ TEST(BrushTest, DecodeBrushPaintReturnsErrorStatusFromCallback) {
   ASSERT_THAT(paint, StatusIs(absl::StatusCode::kInternal, "test error"));
 }
 
+TEST(BrushTest, EncodeBrushPaintIntoNonEmptyProto) {
+  proto::BrushPaint paint_proto;
+  paint_proto.add_texture_layers()->set_client_texture_id("stale-texture");
+  paint_proto.add_color_functions()->set_opacity_multiplier(0.5f);
+  paint_proto.set_self_overlap(proto::BrushPaint::SELF_OVERLAP_DISCARD);
+
+  BrushPaint paint = {
+      .color_functions = {
+          ColorFunction{ColorFunction::OpacityMultiplier{0.25f}}},
+      .self_overlap = BrushPaint::SelfOverlap::kAccumulate,
+  };
+  EncodeBrushPaint(paint, paint_proto);
+
+  EXPECT_THAT(paint_proto.texture_layers(), IsEmpty());
+  ASSERT_THAT(paint_proto.color_functions(), SizeIs(1));
+  EXPECT_EQ(paint_proto.color_functions(0).opacity_multiplier(), 0.25f);
+  EXPECT_EQ(paint_proto.self_overlap(),
+            proto::BrushPaint::SELF_OVERLAP_ACCUMULATE);
+}
+
 TEST(BrushTest, EncodeBrushPaintWithInvalidTextureOrigin) {
   BrushPaint paint;
   paint.texture_layers.push_back(BrushPaint::TilingTexture{
@@ -1126,6 +1155,21 @@ TEST(BrushTest, EncodeBrushBehaviorDampingNodeWithInvalidProgressDomain) {
   EXPECT_EQ(node_proto.damping_node().damp_over(),
             proto::BrushBehavior::PROGRESS_DOMAIN_UNSPECIFIED);
   EXPECT_EQ(node_proto.damping_node().strength(), 1.0f);
+}
+
+TEST(BrushTest, EncodeBrushBehaviorIntoNonEmptyProto) {
+  proto::BrushBehavior behavior_proto;
+  behavior_proto.add_nodes()->mutable_constant_node()->set_value(1.0f);
+  behavior_proto.set_developer_comment("stale comment");
+
+  BrushBehavior behavior = {
+      .nodes = {BrushBehavior::ConstantNode{.value = 2.0f}},
+  };
+  EncodeBrushBehavior(behavior, behavior_proto);
+
+  ASSERT_THAT(behavior_proto.nodes(), SizeIs(1));
+  EXPECT_EQ(behavior_proto.nodes(0).constant_node().value(), 2.0f);
+  EXPECT_FALSE(behavior_proto.has_developer_comment());
 }
 
 TEST(BrushTest, EncodeBrushBehaviorWithEmptyDeveloperComment) {

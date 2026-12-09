@@ -682,7 +682,7 @@ void EncodeEasingFunctionCubicBezier(
 }
 
 EasingFunction::CubicBezier DecodeEasingFunctionCubicBezier(
-    proto::CubicBezierEasingFunction cubic_bezier_proto) {
+    const proto::CubicBezierEasingFunction& cubic_bezier_proto) {
   return EasingFunction::CubicBezier{
       .x1 = cubic_bezier_proto.x1(),
       .y1 = cubic_bezier_proto.y1(),
@@ -704,7 +704,7 @@ void EncodeEasingFunctionLinear(const EasingFunction::Linear& linear,
 }
 
 absl::StatusOr<EasingFunction::Linear> DecodeEasingFunctionLinear(
-    proto::LinearEasingFunction linear_proto) {
+    const proto::LinearEasingFunction& linear_proto) {
   if (linear_proto.x_size() != linear_proto.y_size()) {
     return absl::InvalidArgumentError(
         "x and y fields of LinearEasingFunction must have the same length");
@@ -757,7 +757,7 @@ absl::StatusOr<EasingFunction::StepPosition> DecodeStepPosition(
 }
 
 absl::StatusOr<EasingFunction::Steps> DecodeEasingFunctionSteps(
-    proto::StepsEasingFunction steps_proto) {
+    const proto::StepsEasingFunction& steps_proto) {
   ABSL_ASSIGN_OR_RETURN(auto step_position,
                         DecodeStepPosition(steps_proto.step_position()));
   return EasingFunction::Steps{
@@ -981,7 +981,7 @@ absl::StatusOr<BrushBehavior::Node> DecodeBrushBehaviorDampingNode(
 }
 
 absl::StatusOr<BrushBehavior::Node> DecodeBrushBehaviorBinaryOpNode(
-    proto::BrushBehavior::BinaryOpNode node_proto) {
+    const proto::BrushBehavior::BinaryOpNode& node_proto) {
   ABSL_ASSIGN_OR_RETURN(BrushBehavior::BinaryOp binary_op,
                         DecodeBrushBehaviorBinaryOp(node_proto.operation()));
   return BrushBehavior::BinaryOpNode{.operation = binary_op};
@@ -1218,14 +1218,6 @@ DecodeBrushPaintAnimationRepeatMode(
           "invalid ink.proto.BrushPaint.AnimationRepeatMode value: ",
           animation_repeat_mode_proto));
   }
-}
-
-// An `EncodedTextureIdProvider` implementation that writes client texture IDs
-// unchanged (used by `EncodeBrushPaint` and `EncodeBrushCoat`). Defined as a
-// free function rather than an `EncodedTextureIdProvider` (`std::function`)
-// variable because `std::function` is not trivially destructible.
-std::string EncodedTextureIdUnchanged(absl::string_view client_texture_id) {
-  return std::string(client_texture_id);
 }
 
 void EncodeBrushPaintTexture(Version version,
@@ -1564,6 +1556,9 @@ void EncodeBrushPaintAtVersion(
         version, layer, get_encoded_texture_id,
         *paint_proto_out.add_texture_layers());
   }
+  paint_proto_out.mutable_color_functions()->Clear();
+  paint_proto_out.mutable_color_functions()->Reserve(
+      paint.color_functions.size());
   for (const ColorFunction& color_function : paint.color_functions) {
     EncodeColorFunction(color_function, *paint_proto_out.add_color_functions());
   }
@@ -1583,17 +1578,6 @@ void EncodeBrushCoatAtVersion(
     EncodeBrushPaintAtVersion(version, paint, get_encoded_texture_id,
                               *coat_proto_out.add_paint_preferences());
   }
-}
-
-}  // namespace
-
-void EncodeBrushBehaviorNode(const BrushBehavior::Node& node,
-                             proto::BrushBehavior::Node& node_proto_out) {
-  std::visit(
-      [&node_proto_out](const auto& node) {
-        EncodeBrushBehaviorNode(node, node_proto_out);
-      },
-      node);
 }
 
 absl::StatusOr<BrushBehavior::Node> DecodeBrushBehaviorNodeUnvalidated(
@@ -1630,6 +1614,17 @@ absl::StatusOr<BrushBehavior::Node> DecodeBrushBehaviorNodeUnvalidated(
       "ink.proto.BrushBehavior.Node must specify a node");
 }
 
+}  // namespace
+
+void EncodeBrushBehaviorNode(const BrushBehavior::Node& node,
+                             proto::BrushBehavior::Node& node_proto_out) {
+  std::visit(
+      [&node_proto_out](const auto& node) {
+        EncodeBrushBehaviorNode(node, node_proto_out);
+      },
+      node);
+}
+
 absl::StatusOr<BrushBehavior::Node> DecodeBrushBehaviorNode(
     const proto::BrushBehavior::Node& node_proto) {
   ABSL_ASSIGN_OR_RETURN(BrushBehavior::Node node,
@@ -1641,7 +1636,8 @@ absl::StatusOr<BrushBehavior::Node> DecodeBrushBehaviorNode(
 void EncodeBrushPaint(const BrushPaint& paint,
                       proto::BrushPaint& paint_proto_out) {
   Version version = brush_internal::CalculateMinimumRequiredVersion(paint);
-  EncodeBrushPaintAtVersion(version, paint, EncodedTextureIdUnchanged,
+  EncodeBrushPaintAtVersion(version, paint,
+                            storage_internal::DefaultEncodedTextureIdProvider,
                             paint_proto_out);
 }
 
@@ -1736,14 +1732,13 @@ absl::StatusOr<BrushTip> DecodeBrushTip(const proto::BrushTip& tip_proto) {
 
 void EncodeBrushBehavior(const BrushBehavior& behavior,
                          proto::BrushBehavior& behavior_proto_out) {
-  behavior_proto_out.clear_nodes();
+  behavior_proto_out.Clear();
+  behavior_proto_out.mutable_nodes()->Reserve(behavior.nodes.size());
   for (const BrushBehavior::Node& node : behavior.nodes) {
     EncodeBrushBehaviorNode(node, *behavior_proto_out.add_nodes());
   }
 
-  if (behavior.developer_comment.empty()) {
-    behavior_proto_out.clear_developer_comment();
-  } else {
+  if (!behavior.developer_comment.empty()) {
     behavior_proto_out.set_developer_comment(behavior.developer_comment);
   }
 }
@@ -1767,7 +1762,8 @@ absl::StatusOr<BrushBehavior> DecodeBrushBehavior(
 
 void EncodeBrushCoat(const BrushCoat& coat, proto::BrushCoat& coat_proto_out) {
   Version version = brush_internal::CalculateMinimumRequiredVersion(coat);
-  EncodeBrushCoatAtVersion(version, coat, EncodedTextureIdUnchanged,
+  EncodeBrushCoatAtVersion(version, coat,
+                           storage_internal::DefaultEncodedTextureIdProvider,
                            coat_proto_out);
 }
 
@@ -1824,6 +1820,8 @@ void EncodeBrushFamilyTextureMap(
   }
 }
 
+namespace {
+
 // Explicitly does not inspect `opaque_decoded_proto_bytes_with_fallbacks`.
 // Nor does it populate `newer_brush_families`. This is the responsibility of
 // the caller, either `EncodeBrushFamily` or `EncodeMultipleBrushFamilies`.
@@ -1854,20 +1852,14 @@ void EncodeSingleBrushFamily(const BrushFamily& family,
                               *family_proto_out.mutable_input_model());
 
   const BrushFamily::Metadata& metadata = family.GetMetadata();
-  if (metadata.client_brush_family_id.empty()) {
-    family_proto_out.clear_client_brush_family_id();
-  } else {
+  if (!metadata.client_brush_family_id.empty()) {
     family_proto_out.set_client_brush_family_id(
         metadata.client_brush_family_id);
   }
-  if (metadata.developer_comment.empty()) {
-    family_proto_out.clear_developer_comment();
-  } else {
+  if (!metadata.developer_comment.empty()) {
     family_proto_out.set_developer_comment(metadata.developer_comment);
   }
 }
-
-namespace {
 
 template <typename T>
 void EncodeMultipleBrushFamiliesInternal(
@@ -1957,6 +1949,8 @@ void EncodeBrushFamily(const BrushFamily& family,
                           get_encoded_texture_id);
 }
 
+namespace {
+
 absl::StatusOr<std::vector<BrushCoat>> DecodeBrushFamilyCoats(
     const proto::BrushFamily& family_proto,
     ClientTextureIdProvider get_client_texture_id) {
@@ -2031,15 +2025,13 @@ absl::StatusOr<BrushFamily> DecodeSingleBrushFamily(
   return BrushFamily::Create(absl::MakeConstSpan(coats), input_model, metadata);
 }
 
+}  // namespace
+
 absl::StatusOr<BrushFamily> DecodeBrushFamily(
     const proto::BrushFamily& family_proto, Version max_version) {
   return DecodeBrushFamily(
       family_proto,
-      // LINT.IfChange(decode_brush_family_get_client_texture_id)
-      [](absl::string_view encoded_id, absl::string_view bitmap) {
-        return std::string(encoded_id);
-      },
-      // LINT.ThenChange(brush.h:decode_brush_family_get_client_texture_id)
+      storage_internal::DefaultClientTextureIdProviderAndBitmapReceiver,
       max_version);
 }
 
@@ -2072,11 +2064,7 @@ absl::StatusOr<std::vector<BrushFamily>> DecodeMultipleBrushFamilies(
     const proto::BrushFamily& family_proto, Version max_version) {
   return DecodeMultipleBrushFamilies(
       family_proto,
-      // LINT.IfChange(decode_multiple_brush_families_get_client_texture_id)
-      [](absl::string_view encoded_id, absl::string_view bitmap) {
-        return std::string(encoded_id);
-      },
-      // LINT.ThenChange(brush.h:decode_multiple_brush_families_get_client_texture_id)
+      storage_internal::DefaultClientTextureIdProviderAndBitmapReceiver,
       max_version);
 }
 
@@ -2120,11 +2108,7 @@ absl::StatusOr<Brush> DecodeBrush(const proto::Brush& brush_proto,
                                   Version max_version) {
   return DecodeBrush(
       brush_proto,
-      // LINT.IfChange(decode_brush_get_client_texture_id)
-      [](absl::string_view encoded_id, absl::string_view bitmap) {
-        return std::string(encoded_id);
-      },
-      // LINT.ThenChange(brush.h:decode_brush_get_client_texture_id)
+      storage_internal::DefaultClientTextureIdProviderAndBitmapReceiver,
       max_version);
 }
 
