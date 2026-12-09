@@ -14,7 +14,10 @@
 
 #include "ink/storage/stroke_input_batch.h"
 
+#include <cmath>
+#include <limits>
 #include <utility>
+#include <vector>
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
@@ -24,6 +27,7 @@
 #include "absl/status/statusor.h"
 #include "absl/types/span.h"
 #include "ink/geometry/angle.h"
+#include "ink/geometry/point.h"
 #include "ink/storage/numeric_run.h"
 #include "ink/storage/proto/stroke_input_batch.pb.h"
 #include "ink/strokes/input/fuzz_domains.h"
@@ -316,6 +320,81 @@ TEST_F(StrokeInputBatchTest, ClearPressureTiltOrientationTwist) {
   EXPECT_FALSE(input_batch.has_tilt());
   EXPECT_FALSE(input_batch.has_orientation());
   EXPECT_FALSE(input_batch.has_barrel_twist());
+}
+
+TEST_F(StrokeInputBatchTest, EncodeTinyPositionSpanRoundTripsWithoutOverflow) {
+  constexpr float kMinNormal = std::numeric_limits<float>::min();
+  constexpr float kDenormMin = std::numeric_limits<float>::denorm_min();
+  for (const auto& [p0, p1] : std::vector<std::pair<Point, Point>>{
+           {{0.f, 0.f}, {1e-37f, 1e-37f}},
+           {{1e-37f, -2e-37f}, {2e-37f, -1e-37f}},
+           {{0.f, 0.f}, {kDenormMin, kDenormMin}},
+       }) {
+    absl::StatusOr<StrokeInputBatch> batch = StrokeInputBatch::Create({
+        {.position = p0, .elapsed_time = Duration32::Zero()},
+        {.position = p1, .elapsed_time = Duration32::Seconds(1.f)},
+    });
+    ASSERT_THAT(batch, IsOk());
+
+    CodedStrokeInputBatch proto;
+    EncodeStrokeInputBatch(*batch, proto);
+    EXPECT_TRUE(std::isfinite(proto.x_stroke_space().scale()));
+    EXPECT_GE(proto.x_stroke_space().scale(), kMinNormal);
+    EXPECT_TRUE(std::isfinite(proto.y_stroke_space().scale()));
+    EXPECT_GE(proto.y_stroke_space().scale(), kMinNormal);
+
+    absl::StatusOr<StrokeInputBatch> first = DecodeStrokeInputBatch(proto);
+    ASSERT_THAT(first, IsOk());
+    EncodeStrokeInputBatch(*first, proto);
+    absl::StatusOr<StrokeInputBatch> second = DecodeStrokeInputBatch(proto);
+    ASSERT_THAT(second, IsOk());
+    EXPECT_THAT(*first, StrokeInputBatchEq(*second));
+  }
+}
+
+TEST_F(StrokeInputBatchTest,
+       EncodePositionsNearFloatMaxRoundTripsWithoutDecodeOverflow) {
+  constexpr float kMax = std::numeric_limits<float>::max();
+  absl::StatusOr<StrokeInputBatch> batch = StrokeInputBatch::Create({
+      {.position = {9.864649e37f, 9.864649e37f},
+       .elapsed_time = Duration32::Zero()},
+      {.position = {kMax, kMax}, .elapsed_time = Duration32::Seconds(1.f)},
+  });
+  ASSERT_THAT(batch, IsOk());
+
+  CodedStrokeInputBatch proto;
+  EncodeStrokeInputBatch(*batch, proto);
+  absl::StatusOr<StrokeInputBatch> first = DecodeStrokeInputBatch(proto);
+  ASSERT_THAT(first, IsOk());
+
+  EncodeStrokeInputBatch(*first, proto);
+  absl::StatusOr<StrokeInputBatch> second = DecodeStrokeInputBatch(proto);
+  ASSERT_THAT(second, IsOk());
+  EXPECT_THAT(*first, StrokeInputBatchEq(*second));
+}
+
+TEST_F(StrokeInputBatchTest, EncodeLargeOffsetSmallSpanPreservesPrecision) {
+  absl::StatusOr<StrokeInputBatch> batch = StrokeInputBatch::Create({
+      {.position = {1e6f, 1e6f}, .elapsed_time = Duration32::Zero()},
+      {.position = {1e6f + 0.0625f, 1e6f + 0.0625f},
+       .elapsed_time = Duration32::Seconds(0.1f)},
+      {.position = {1e6f + 0.125f, 1e6f + 0.125f},
+       .elapsed_time = Duration32::Seconds(0.2f)},
+      {.position = {1e6f + 0.1875f, 1e6f + 0.1875f},
+       .elapsed_time = Duration32::Seconds(0.3f)},
+  });
+  ASSERT_THAT(batch, IsOk());
+
+  CodedStrokeInputBatch proto;
+  EncodeStrokeInputBatch(*batch, proto);
+  EXPECT_THAT(DecodeFloatNumericRun(proto.x_stroke_space()),
+              IsOkAndHolds(ElementsAre(FloatEq(1e6f), FloatEq(1e6f + 0.0625f),
+                                       FloatEq(1e6f + 0.125f),
+                                       FloatEq(1e6f + 0.1875f))));
+  EXPECT_THAT(DecodeFloatNumericRun(proto.y_stroke_space()),
+              IsOkAndHolds(ElementsAre(FloatEq(1e6f), FloatEq(1e6f + 0.0625f),
+                                       FloatEq(1e6f + 0.125f),
+                                       FloatEq(1e6f + 0.1875f))));
 }
 
 void DecodeStrokeInputBatchDoesNotCrashOnArbitraryInput(

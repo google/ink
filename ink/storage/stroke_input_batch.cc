@@ -14,6 +14,7 @@
 
 #include "ink/storage/stroke_input_batch.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <limits>
@@ -64,9 +65,42 @@ CodedStrokeInputBatch::ToolType ToProtoToolType(StrokeInput::ToolType type) {
   }
 }
 
-int ToQuantizedInt(float value, float inverse_scale, float scaled_origin = 0) {
-  return static_cast<int>(std::round(value * inverse_scale - scaled_origin));
+// Computes a finite, normal, positive float scale for delta-encoding positions
+// in `[min_value, max_value]` with approximately `inverse_envelope_scale`
+// steps, while ensuring the decoded maximum stays finite in `float`.
+float ComputePositionScale(float min_value, float max_value,
+                           float inverse_envelope_scale) {
+  const double range =
+      static_cast<double>(max_value) - static_cast<double>(min_value);
+  if (range == 0.0) {
+    return 1.f;
+  }
+  float scale = std::max(
+      static_cast<float>(range / static_cast<double>(inverse_envelope_scale)),
+      std::numeric_limits<float>::min());
+  // Near `FLT_MAX`, upward float rounding of `scale` can make the decoded
+  // maximum `min_value + scale * inverse_envelope_scale` overflow to `+inf`.
+  // Stepping down by 1 ULP guarantees the decoded maximum stays finite while
+  // `round(range / scale)` still equals `inverse_envelope_scale`.
+  if (!std::isfinite(static_cast<float>(
+          static_cast<double>(min_value) +
+          static_cast<double>(scale) *
+              static_cast<double>(inverse_envelope_scale)))) {
+    scale = std::nextafter(scale, 0.f);
+  }
+  return scale;
 }
+
+int ToQuantizedInt(float value, float inverse_scale) {
+  return static_cast<int>(std::round(value * inverse_scale));
+}
+
+int ToQuantizedOffsetInt(float value, float offset, float scale) {
+  return static_cast<int>(
+      std::round((static_cast<double>(value) - static_cast<double>(offset)) /
+                 static_cast<double>(scale)));
+}
+
 }  // namespace
 
 void EncodeStrokeInputBatch(const StrokeInputBatch& input_batch,
@@ -87,40 +121,24 @@ void EncodeStrokeInputBatch(const StrokeInputBatch& input_batch,
         std::fmax(elapsed_time_seconds_max, input.elapsed_time.ToSeconds());
   }
 
-  // The encoded x-positions are offset and scaled relative to the envelope
+  // The encoded positions are offset and scaled relative to the envelope
   // calculated above, since the envelope's absolute size and position can vary
   // wildly depending on the client's definition of stroke space.
-  //
-  // We take some care here to avoid float overflow while calculating
-  // inverse_x_scale (this is enforced by fuzz testing).
+  const float x_offset = stroke_space_bounds.XMin();
+  const float x_scale = ComputePositionScale(
+      x_offset, stroke_space_bounds.XMax(), kInverseEnvelopeXScale);
   CodedNumericRun* x_stroke_space = input_proto.mutable_x_stroke_space();
-  const float bounds_semi_width = stroke_space_bounds.SemiWidth();
-  const float inverse_x_scale =
-      bounds_semi_width > 0.f
-          ? (0.5f * kInverseEnvelopeXScale) / bounds_semi_width
-          : 1.f;
-  // Recompute 1.0/inverse_x_scale to avoid floating point precision loss.
-  x_stroke_space->set_scale(bounds_semi_width > 0.f ? 2.0 * bounds_semi_width /
-                                                          kInverseEnvelopeXScale
-                                                    : 1.f);
-  x_stroke_space->set_offset(stroke_space_bounds.XMin());
+  x_stroke_space->set_scale(x_scale);
+  x_stroke_space->set_offset(x_offset);
   x_stroke_space->mutable_deltas()->Clear();
   x_stroke_space->mutable_deltas()->Reserve(input_batch.Size());
 
-  // Likewise, the encoded Y-positions are also offset and scaled to the
-  // envelope calculated above.
+  const float y_offset = stroke_space_bounds.YMin();
+  const float y_scale = ComputePositionScale(
+      y_offset, stroke_space_bounds.YMax(), kInverseEnvelopeYScale);
   CodedNumericRun* y_stroke_space = input_proto.mutable_y_stroke_space();
-  const float bounds_semi_height = stroke_space_bounds.SemiHeight();
-  const float inverse_y_scale =
-      bounds_semi_height > 0.f
-          ? (0.5f * kInverseEnvelopeYScale) / bounds_semi_height
-          : 1.f;
-  // Recompute 1.0/inverse_y_scale to avoid floating point precision loss.
-  y_stroke_space->set_scale(bounds_semi_height > 0.f
-                                ? 2.0 * bounds_semi_height /
-                                      kInverseEnvelopeYScale
-                                : 1.f);
-  y_stroke_space->set_offset(stroke_space_bounds.YMin());
+  y_stroke_space->set_scale(y_scale);
+  y_stroke_space->set_offset(y_offset);
   y_stroke_space->mutable_deltas()->Clear();
   y_stroke_space->mutable_deltas()->Reserve(input_batch.Size());
 
@@ -216,8 +234,6 @@ void EncodeStrokeInputBatch(const StrokeInputBatch& input_batch,
   // Make another pass over the input data, delta-encoding the positions and
   // times for the input points and, where applicable, pressure, tilt,
   // orientation, and barrel twist.
-  const float scaled_x_origin = stroke_space_bounds.XMin() * inverse_x_scale;
-  const float scaled_y_origin = stroke_space_bounds.YMin() * inverse_y_scale;
   int last_int_x = 0;
   int last_int_y = 0;
   int32_t last_int_time = 0;
@@ -226,10 +242,8 @@ void EncodeStrokeInputBatch(const StrokeInputBatch& input_batch,
   int last_int_orientation = 0;
   int last_int_barrel_twist = 0;
   for (auto input : input_batch) {
-    int int_x =
-        ToQuantizedInt(input.position.x, inverse_x_scale, scaled_x_origin);
-    int int_y =
-        ToQuantizedInt(input.position.y, inverse_y_scale, scaled_y_origin);
+    int int_x = ToQuantizedOffsetInt(input.position.x, x_offset, x_scale);
+    int int_y = ToQuantizedOffsetInt(input.position.y, y_offset, y_scale);
     x_stroke_space->add_deltas(int_x - last_int_x);
     y_stroke_space->add_deltas(int_y - last_int_y);
     last_int_x = int_x;
