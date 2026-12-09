@@ -242,47 +242,51 @@ const BLEND_MODE_DST_ATOP: u32 = 10u;
 const BLEND_MODE_XOR: u32 = 11u;
 
 fn blend(src: vec4<f32>, dst: vec4<f32>, mode: u32) -> vec4<f32> {
+  // Assign and return after the switch so Tint's MSL SwitchReturn workaround
+  // does not guard every arm with a volatile zero check.
+  var result: vec4<f32>;
   switch (mode) {
     case BLEND_MODE_MODULATE: {
-      return src * dst;
+      result = src * dst;
     }
     case BLEND_MODE_DST_IN: {
-      return dst * src.a;
+      result = dst * src.a;
     }
     case BLEND_MODE_DST_OUT: {
-      return dst * (1.0 - src.a);
+      result = dst * (1.0 - src.a);
     }
     case BLEND_MODE_SRC_ATOP: {
-      return src * dst.a + dst * (1.0 - src.a);
+      result = src * dst.a + dst * (1.0 - src.a);
     }
     case BLEND_MODE_SRC_IN: {
-      return src * dst.a;
+      result = src * dst.a;
     }
     case BLEND_MODE_SRC_OVER: {
-      return src + dst * (1.0 - src.a);
+      result = src + dst * (1.0 - src.a);
     }
     case BLEND_MODE_DST_OVER: {
-      return dst + src * (1.0 - dst.a);
+      result = dst + src * (1.0 - dst.a);
     }
     case BLEND_MODE_SRC: {
-      return src;
+      result = src;
     }
     case BLEND_MODE_DST: {
-      return dst;
+      result = dst;
     }
     case BLEND_MODE_SRC_OUT: {
-      return src * (1.0 - dst.a);
+      result = src * (1.0 - dst.a);
     }
     case BLEND_MODE_DST_ATOP: {
-      return dst * src.a + src * (1.0 - dst.a);
+      result = dst * src.a + src * (1.0 - dst.a);
     }
     case BLEND_MODE_XOR: {
-      return src * (1.0 - dst.a) + dst * (1.0 - src.a);
+      result = src * (1.0 - dst.a) + dst * (1.0 - src.a);
     }
     default: {
-      return src;
+      result = src;
     }
   }
+  return result;
 }
 // LINT.ThenChange(//depot/google3/inputmethod/ink/ios/brush/INKTextureLayer.h:blend_modes)
 
@@ -394,14 +398,14 @@ fn unpackHCLColorShift(packedValue0To255: vec4<f32>) -> vec3<f32> {
 
 // LINT.IfChange(oklab_transform)
 fn convertOklabToLinearSrgb(oklabUnpremul: vec4<f32>) -> vec4<f32> {
-  var lab = oklabUnpremul.xyz;
+  let lab = oklabUnpremul.xyz;
 
-  var lms_cbrt = vec3<f32>(
+  let lms_cbrt = vec3<f32>(
     dot(lab, vec3<f32>(1.0,  0.3963377774,  0.2158037573)),
     dot(lab, vec3<f32>(1.0, -0.1055613458, -0.0638541728)),
     dot(lab, vec3<f32>(1.0, -0.0894841775, -1.2914855480))
   );
-  var lms = lms_cbrt * lms_cbrt * lms_cbrt;
+  let lms = lms_cbrt * lms_cbrt * lms_cbrt;
 
   return vec4<f32>(
     dot(lms, vec3<f32>( 4.0767416621, -3.3077115913,  0.2309699292)),
@@ -422,11 +426,11 @@ fn applyHCLAndOpacityShift(hclShift: vec3<f32>,
   var L = oklabUnpremul.x;
   var ab = oklabUnpremul.yz;
 
-  var hueOffsetRadians = hclShift.x * radians(360.0);
-  var hueOffsetSin = sin(hueOffsetRadians);
-  var hueOffsetCos = cos(hueOffsetRadians);
-  var chromaMultiplier = hclShift.y + 1.0;
-  var lightnessOffset = hclShift.z;
+  let hueOffsetRadians = hclShift.x * radians(360.0);
+  let hueOffsetSin = sin(hueOffsetRadians);
+  let hueOffsetCos = cos(hueOffsetRadians);
+  let chromaMultiplier = hclShift.y + 1.0;
+  let lightnessOffset = hclShift.z;
 
   ab = mat2x2f(hueOffsetCos, hueOffsetSin, -hueOffsetSin, hueOffsetCos) * ab;
   ab *= chromaMultiplier;
