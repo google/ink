@@ -499,13 +499,16 @@ inline constexpr absl::string_view kSkSLVertexShaderHelpers =
     })"
     // A [0, 1) paint animation offset can be packed into one byte, where 0.0
     // maps to 0 and 1.0 (or rather, values just below 1.0) maps to 255. This
-    // [0, 255] byte is exposed to the shader as a [0, 1] half float. So to
-    // unpack, we simply cast the [0, 1] half float to a full float to get a [0,
-    // 1] paint animation offset. (A paint animation offset of exactly 1 will be
-    // harmlessly wrapped back to 0.)
+    // [0, 255] byte is exposed to the shader as a [0, 1] half float. Round back
+    // to the exact integer byte in [0, 255] before dividing by 255.0 in full
+    // float precision, matching the other packed byte helpers above and
+    // avoiding 16-bit float rounding across animation frame boundaries. (A
+    // paint animation offset of exactly 1 will be harmlessly wrapped back to
+    // 0.)
     R"(
     float unpackPaintAnimationOffset(const half packedValue0To1) {
-      return float(packedValue0To1);
+      float packedValue0To255 = floor(255.0 * float(packedValue0To1) + 0.5);
+      return packedValue0To255 / 255.0;
     })"
     // LINT.ThenChange(
     //     ../../../strokes/internal/stroke_vertex.cc:anim_packing)
