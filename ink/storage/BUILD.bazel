@@ -324,12 +324,12 @@ cc_library(
         "//ink/brush:brush_family_internal_accessor",
         "//ink/brush:brush_paint",
         "//ink/brush:brush_tip",
-        "//ink/brush:color_function",
         "//ink/brush:easing_function",
         "//ink/brush:version",
         "//ink/geometry:angle",
         "//ink/geometry:point",
         "//ink/geometry:vec",
+        "//ink/storage/internal:brush_paint",
         "//ink/storage/proto:brush_cc_proto",
         "//ink/storage/proto:brush_family_cc_proto",
         "//ink/storage/proto:options_cc_proto",
@@ -343,8 +343,27 @@ cc_library(
         "@abseil-cpp//absl/status:status_macros",
         "@abseil-cpp//absl/status:statusor",
         "@abseil-cpp//absl/strings",
-        "@abseil-cpp//absl/time",
         "@abseil-cpp//absl/types:span",
+    ],
+)
+
+cc_test(
+    name = "brush_paint_test",
+    srcs = ["brush_paint_test.cc"],
+    deps = [
+        ":brush",
+        ":proto_matchers",
+        "//ink/brush:brush_paint",
+        "//ink/brush:color_function",
+        "//ink/brush:fuzz_domains",
+        "//ink/brush:type_matchers",
+        "//ink/storage/proto:brush_family_cc_proto",
+        "@abseil-cpp//absl/status",
+        "@abseil-cpp//absl/status:status_matchers",
+        "@abseil-cpp//absl/status:statusor",
+        "@abseil-cpp//absl/strings:string_view",
+        "@fuzztest//fuzztest",
+        "@fuzztest//fuzztest:fuzztest_gtest_main",
     ],
 )
 

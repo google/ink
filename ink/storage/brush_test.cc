@@ -357,98 +357,6 @@ TEST(BrushTest, DecodeBrushBehaviorSourceNodeWithUnspecifiedOutOfRange) {
                HasSubstr("invalid ink.proto.BrushBehavior.OutOfRange value")));
 }
 
-// This test ensures that we set correct proto field defaults when adding new
-// BrushPaint struct fields, to avoid a repeat of b/337238252.
-TEST(BrushTest, EmptyBrushPaintProtoDecodesToDefaultBrushPaint) {
-  proto::BrushPaint paint_proto;
-  EXPECT_THAT(DecodeBrushPaint(paint_proto),
-              IsOkAndHolds(BrushPaintEq(BrushPaint())));
-}
-
-// This test ensures that we set correct proto field defaults when adding new
-// `BrushPaint::TextureLayer` struct fields, to avoid a repeat of b/337238252.
-TEST(BrushTest, MostlyEmptyTextureLayerProtoDecodesWithDefaultValues) {
-  proto::BrushPaint paint_proto;
-  // The proto should decode successfully, and all the omitted proto fields
-  // should be set to their default values in the `BrushPaint::TextureLayer`
-  // struct.
-  paint_proto.add_texture_layers();
-  absl::StatusOr<BrushPaint> brush_paint = DecodeBrushPaint(paint_proto);
-  ASSERT_THAT(brush_paint, IsOk());
-  EXPECT_THAT(
-      brush_paint->texture_layers,
-      ElementsAre(BrushPaintTextureLayerEq(BrushPaint::TextureLayer{})));
-}
-
-TEST(BrushTest, DecodeBrushPaintWithInconsistentStampingAnimationFrames) {
-  proto::BrushPaint paint_proto;
-  proto::BrushPaint::StampingTexture* stamping1 =
-      paint_proto.add_texture_layers()->mutable_stamping_texture();
-  stamping1->set_animation_frames(1);
-  stamping1->set_animation_rows(2);
-  proto::BrushPaint::StampingTexture* stamping2 =
-      paint_proto.add_texture_layers()->mutable_stamping_texture();
-  stamping2->set_animation_frames(2);
-  stamping2->set_animation_rows(2);
-  EXPECT_THAT(DecodeBrushPaint(paint_proto),
-              StatusIs(absl::StatusCode::kInvalidArgument,
-                       HasSubstr("animation_frames` must be the same")));
-}
-
-TEST(BrushTest, DecodeBrushPaintWithInconsistentStampingAnimationRows) {
-  proto::BrushPaint paint_proto;
-  proto::BrushPaint::StampingTexture* stamping1 =
-      paint_proto.add_texture_layers()->mutable_stamping_texture();
-  stamping1->set_animation_rows(1);
-  proto::BrushPaint::StampingTexture* stamping2 =
-      paint_proto.add_texture_layers()->mutable_stamping_texture();
-  stamping2->set_animation_rows(2);
-  EXPECT_THAT(DecodeBrushPaint(paint_proto),
-              StatusIs(absl::StatusCode::kInvalidArgument,
-                       HasSubstr("animation_rows` must be the same")));
-}
-
-TEST(BrushTest, DecodeBrushPaintWithInconsistentStampingAnimationColumns) {
-  proto::BrushPaint paint_proto;
-  proto::BrushPaint::StampingTexture* stamping1 =
-      paint_proto.add_texture_layers()->mutable_stamping_texture();
-  stamping1->set_animation_columns(1);
-  proto::BrushPaint::StampingTexture* stamping2 =
-      paint_proto.add_texture_layers()->mutable_stamping_texture();
-  stamping2->set_animation_columns(2);
-  EXPECT_THAT(DecodeBrushPaint(paint_proto),
-              StatusIs(absl::StatusCode::kInvalidArgument,
-                       HasSubstr("animation_columns` must be the same")));
-}
-
-TEST(BrushTest, DecodeBrushPaintWithInconsistentStampingAnimationDuration) {
-  proto::BrushPaint paint_proto;
-  proto::BrushPaint::StampingTexture* stamping1 =
-      paint_proto.add_texture_layers()->mutable_stamping_texture();
-  stamping1->set_animation_duration_ms(1);
-  proto::BrushPaint::StampingTexture* stamping2 =
-      paint_proto.add_texture_layers()->mutable_stamping_texture();
-  stamping2->set_animation_duration_ms(2);
-  EXPECT_THAT(DecodeBrushPaint(paint_proto),
-              StatusIs(absl::StatusCode::kInvalidArgument,
-                       HasSubstr("animation_duration` must be the same")));
-}
-
-TEST(BrushTest, DecodeBrushPaintWithInconsistentStampingAnimationRepeatMode) {
-  proto::BrushPaint paint_proto;
-  proto::BrushPaint::StampingTexture* stamping1 =
-      paint_proto.add_texture_layers()->mutable_stamping_texture();
-  stamping1->set_animation_repeat_mode(
-      proto::BrushPaint::TextureLayer::ANIMATION_REPEAT_RESTART);
-  proto::BrushPaint::StampingTexture* stamping2 =
-      paint_proto.add_texture_layers()->mutable_stamping_texture();
-  stamping2->set_animation_repeat_mode(
-      proto::BrushPaint::TextureLayer::ANIMATION_REPEAT_REVERSE);
-  EXPECT_THAT(DecodeBrushPaint(paint_proto),
-              StatusIs(absl::StatusCode::kInvalidArgument,
-                       HasSubstr("animation_repeat_mode` must be the same")));
-}
-
 TEST(BrushTest, EncodeDecodeAnimatedStampingTextureRequiresDevelopmentVersion) {
   absl::StatusOr<BrushFamily> family = BrushFamily::Create(
       BrushTip{.particle_gap_distance_scale = 1},
@@ -1024,57 +932,6 @@ TEST(BrushTest, DecodeBrushFamilyReturnsErrorStatusFromCallback) {
   ASSERT_THAT(family, StatusIs(absl::StatusCode::kInternal, "test error"));
 }
 
-TEST(BrushTest, DecodeBrushPaintReturnsErrorStatusFromCallback) {
-  absl::Status error_status = absl::InternalError("test error");
-  ClientTextureIdProvider callback =
-      [&error_status](
-          absl::string_view encoded_id) -> absl::StatusOr<std::string> {
-    return error_status;
-  };
-  proto::BrushPaint paint_proto;
-  paint_proto.add_texture_layers()->set_client_texture_id(kTestTextureId1);
-  absl::StatusOr<BrushPaint> paint = DecodeBrushPaint(paint_proto, callback);
-  ASSERT_THAT(paint, StatusIs(absl::StatusCode::kInternal, "test error"));
-}
-
-TEST(BrushTest, EncodeBrushPaintIntoNonEmptyProto) {
-  proto::BrushPaint paint_proto;
-  paint_proto.add_texture_layers()->set_client_texture_id("stale-texture");
-  paint_proto.add_color_functions()->set_opacity_multiplier(0.5f);
-  paint_proto.set_self_overlap(proto::BrushPaint::SELF_OVERLAP_DISCARD);
-
-  BrushPaint paint = {
-      .color_functions = {
-          ColorFunction{ColorFunction::OpacityMultiplier{0.25f}}},
-      .self_overlap = BrushPaint::SelfOverlap::kAccumulate,
-  };
-  EncodeBrushPaint(paint, paint_proto);
-
-  EXPECT_THAT(paint_proto.texture_layers(), IsEmpty());
-  ASSERT_THAT(paint_proto.color_functions(), SizeIs(1));
-  EXPECT_EQ(paint_proto.color_functions(0).opacity_multiplier(), 0.25f);
-  EXPECT_EQ(paint_proto.self_overlap(),
-            proto::BrushPaint::SELF_OVERLAP_ACCUMULATE);
-}
-
-TEST(BrushTest, EncodeBrushPaintWithInvalidTextureOrigin) {
-  BrushPaint paint;
-  paint.texture_layers.push_back(BrushPaint::TilingTexture{
-      .client_texture_id = std::string(kTestTextureId1),
-      .origin = static_cast<BrushPaint::TextureOrigin>(99),
-      .size = {10, 15}});
-  proto::BrushPaint paint_proto;
-  EncodeBrushPaint(paint, paint_proto);
-  ASSERT_THAT(paint_proto.texture_layers(), SizeIs(1));
-  EXPECT_TRUE(paint_proto.texture_layers(0).has_tiling_texture());
-  proto::BrushPaint::TilingTexture texture_proto =
-      paint_proto.texture_layers(0).tiling_texture();
-  EXPECT_EQ(texture_proto.size_x(), 10);
-  EXPECT_EQ(texture_proto.size_y(), 15);
-  EXPECT_EQ(texture_proto.origin(),
-            proto::BrushPaint::TextureLayer::ORIGIN_UNSPECIFIED);
-}
-
 TEST(BrushTest, EncodeBrushTipWithInvalidEnumValues) {
   BrushTip tip;
   tip.behaviors.push_back(BrushBehavior{{
@@ -1316,23 +1173,6 @@ void EncodeDecodeValidBrushCoatRoundTrip(const BrushCoat& coat_in) {
 }
 FUZZ_TEST(BrushTest, EncodeDecodeValidBrushCoatRoundTrip)
     .WithDomains(SerializableBrushCoat());
-
-// Unlike the Brush and BrushFamily classes, BrushPaint is an open struct that
-// does not enforce validity. Proto encode/decode round-tripping is only
-// guaranteed for valid BrushPaint structs.
-void EncodeDecodeValidBrushPaintRoundTrip(const BrushPaint& paint_in) {
-  proto::BrushPaint paint_proto_in;
-  EncodeBrushPaint(paint_in, paint_proto_in);
-
-  absl::StatusOr<BrushPaint> paint_out = DecodeBrushPaint(paint_proto_in);
-  ASSERT_THAT(paint_out, IsOkAndHolds(BrushPaintEq(paint_in)));
-
-  proto::BrushPaint paint_proto_out;
-  EncodeBrushPaint(*paint_out, paint_proto_out);
-  EXPECT_THAT(paint_proto_out, EqualsProto(paint_proto_in));
-}
-FUZZ_TEST(BrushTest, EncodeDecodeValidBrushPaintRoundTrip)
-    .WithDomains(SerializableBrushPaint());
 
 // Unlike the Brush and BrushFamily classes, BrushTip is an open struct that
 // does not enforce validity. Proto encode/decode round-tripping is only
