@@ -837,16 +837,18 @@ absl::Status WebGpuRenderer::Draw(const Stroke& stroke,
 
       if (paint.self_overlap == BrushPaint::SelfOverlap::kDiscard) {
         ClearStencilBuffer(render_pass);
-        for (const Mesh& mesh : meshes) {
-          if (mesh.TriangleCount() == 0 || mesh.VertexCount() == 0) continue;
-          const CachedMeshBuffers& buffers =
-              GetOrCreateMeshBuffers(device_, mesh);
-          uniforms.position_unpacking_transform =
-              GetMeshUnpackingTransform(mesh, attribute_indices.position);
-          ABSL_RETURN_IF_ERROR(EncodeMeshDraw(
-              uniforms, paint, buffers.vertex_buffer, buffers.index_buffer,
-              mesh.IndexStride(),
-              static_cast<uint32_t>(mesh.TriangleCount()) * 3, render_pass));
+        if (request_shader_aa) {
+          for (const Mesh& mesh : meshes) {
+            if (mesh.TriangleCount() == 0 || mesh.VertexCount() == 0) continue;
+            const CachedMeshBuffers& buffers =
+                GetOrCreateMeshBuffers(device_, mesh);
+            uniforms.position_unpacking_transform =
+                GetMeshUnpackingTransform(mesh, attribute_indices.position);
+            ABSL_RETURN_IF_ERROR(EncodeMeshDraw(
+                uniforms, paint, buffers.vertex_buffer, buffers.index_buffer,
+                mesh.IndexStride(),
+                static_cast<uint32_t>(mesh.TriangleCount()) * 3, render_pass));
+          }
         }
       }
 
