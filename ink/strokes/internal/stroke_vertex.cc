@@ -21,11 +21,13 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <optional>
 #include <type_traits>
 #include <utility>
 
 #include "absl/algorithm/container.h"
+#include "absl/base/attributes.h"
 #include "absl/log/absl_check.h"
 #include "absl/types/span.h"
 #include "ink/geometry/internal/lerp.h"
@@ -339,42 +341,45 @@ constexpr size_t kPaintAnimationOffsetOffset =
     kNonPositionOffset +
     offsetof(StrokeVertex::NonPositionAttributes, paint_animation_offset);
 
-size_t CheckedVertexFieldOffset(const MutableMesh& mesh, uint32_t index,
-                                size_t field_offset, size_t field_size) {
-  ABSL_DCHECK(MeshFormat::IsUnpackedEquivalent(mesh.Format(),
-                                               StrokeVertex::FullMeshFormat()));
-  ABSL_CHECK_EQ(mesh.VertexStride(), sizeof(StrokeVertex));
-  ABSL_CHECK_LT(index, mesh.VertexCount());
-  ABSL_CHECK_LE(field_size, sizeof(StrokeVertex));
-  ABSL_CHECK_LE(field_offset, sizeof(StrokeVertex) - field_size);
-  const size_t byte_offset =
-      size_t{index} * sizeof(StrokeVertex) + field_offset;
-  const size_t raw_data_size = mesh.RawVertexData().size();
-  ABSL_CHECK_LE(field_size, raw_data_size);
-  ABSL_CHECK_LE(byte_offset, raw_data_size - field_size);
-  return byte_offset;
-}
-
-template <typename T>
-T GetVertexField(const MutableMesh& mesh, uint32_t index, size_t field_offset) {
+template <typename T, size_t kFieldOffset>
+ABSL_ATTRIBUTE_ALWAYS_INLINE size_t CheckedVertexFieldOffset(
+    const MutableMesh& mesh, uint32_t index, size_t raw_data_size) {
   static_assert(std::is_trivially_copyable_v<T>);
   static_assert(std::is_standard_layout_v<T>);
+  constexpr size_t kStride = sizeof(StrokeVertex);
+  static_assert(sizeof(T) <= kStride);
+  static_assert(kFieldOffset <= kStride - sizeof(T));
+  ABSL_DCHECK(MeshFormat::IsUnpackedEquivalent(mesh.Format(),
+                                               StrokeVertex::FullMeshFormat()));
+  // Hot per-vertex mesh accessor path: fold compile-time field bounds into
+  // static_asserts and inline a single overflow-safe stride/index check instead
+  // of calling out-of-line across multiple ABSL_CHECK sites, while preserving
+  // release-mode bounds enforcement on both 32-bit and 64-bit targets.
+  constexpr size_t kMaxVertices = std::numeric_limits<size_t>::max() / kStride;
+  const size_t wide_index = index;
+  const size_t vertex_offset = wide_index * kStride;
+  ABSL_CHECK(mesh.VertexStride() == kStride && index < mesh.VertexCount() &&
+             wide_index < kMaxVertices &&
+             vertex_offset + kStride <= raw_data_size);
+  return vertex_offset + kFieldOffset;
+}
+
+template <typename T, size_t kFieldOffset>
+T GetVertexField(const MutableMesh& mesh, uint32_t index) {
+  const absl::Span<const std::byte> raw_data = mesh.RawVertexData();
   const size_t byte_offset =
-      CheckedVertexFieldOffset(mesh, index, field_offset, sizeof(T));
+      CheckedVertexFieldOffset<T, kFieldOffset>(mesh, index, raw_data.size());
   T value;
-  std::memcpy(&value, mesh.RawVertexData().data() + byte_offset, sizeof(T));
+  std::memcpy(&value, raw_data.data() + byte_offset, sizeof(T));
   return value;
 }
 
-template <typename T>
-void SetVertexField(MutableMesh& mesh, uint32_t index, size_t field_offset,
-                    const T& value) {
-  static_assert(std::is_trivially_copyable_v<T>);
-  static_assert(std::is_standard_layout_v<T>);
+template <size_t kFieldOffset, typename T>
+void SetVertexField(MutableMesh& mesh, uint32_t index, const T& value) {
+  const absl::Span<std::byte> raw_data = mesh.MutableRawVertexData();
   const size_t byte_offset =
-      CheckedVertexFieldOffset(mesh, index, field_offset, sizeof(T));
-  std::memcpy(mesh.MutableRawVertexData().data() + byte_offset, &value,
-              sizeof(T));
+      CheckedVertexFieldOffset<T, kFieldOffset>(mesh, index, raw_data.size());
+  std::memcpy(raw_data.data() + byte_offset, &value, sizeof(T));
 }
 
 // Writes `vertex` into `mesh` at `index`, clamping `opacity_shift` and
@@ -388,44 +393,44 @@ void WriteClampedVertex(MutableMesh& mesh, uint32_t index,
   for (float& component : clamped.non_position_attributes.hcl_shift) {
     component = std::clamp(component, -1.f, 1.f);
   }
-  SetVertexField(mesh, index, /*field_offset=*/0, clamped);
+  SetVertexField</*kFieldOffset=*/0>(mesh, index, clamped);
 }
 
 }  // namespace
 
 StrokeVertex StrokeVertex::GetFromMesh(const MutableMesh& mesh,
                                        uint32_t index) {
-  return GetVertexField<StrokeVertex>(mesh, index, /*field_offset=*/0);
+  return GetVertexField<StrokeVertex, /*kFieldOffset=*/0>(mesh, index);
 }
 
 Vec StrokeVertex::GetSideDerivativeFromMesh(const MutableMesh& mesh,
                                             uint32_t index) {
-  return GetVertexField<Vec>(mesh, index, kSideDerivativeOffset);
+  return GetVertexField<Vec, kSideDerivativeOffset>(mesh, index);
 }
 
 Vec StrokeVertex::GetForwardDerivativeFromMesh(const MutableMesh& mesh,
                                                uint32_t index) {
-  return GetVertexField<Vec>(mesh, index, kForwardDerivativeOffset);
+  return GetVertexField<Vec, kForwardDerivativeOffset>(mesh, index);
 }
 
 StrokeVertex::Label StrokeVertex::GetSideLabelFromMesh(const MutableMesh& mesh,
                                                        uint32_t index) {
-  return GetVertexField<Label>(mesh, index, kSideLabelOffset);
+  return GetVertexField<Label, kSideLabelOffset>(mesh, index);
 }
 
 StrokeVertex::Label StrokeVertex::GetForwardLabelFromMesh(
     const MutableMesh& mesh, uint32_t index) {
-  return GetVertexField<Label>(mesh, index, kForwardLabelOffset);
+  return GetVertexField<Label, kForwardLabelOffset>(mesh, index);
 }
 
 Point StrokeVertex::GetSurfaceUvFromMesh(const MutableMesh& mesh,
                                          uint32_t index) {
-  return GetVertexField<Point>(mesh, index, kSurfaceUvOffset);
+  return GetVertexField<Point, kSurfaceUvOffset>(mesh, index);
 }
 
 float StrokeVertex::GetPaintAnimationOffsetFromMesh(const MutableMesh& mesh,
                                                     uint32_t index) {
-  return GetVertexField<float>(mesh, index, kPaintAnimationOffsetOffset);
+  return GetVertexField<float, kPaintAnimationOffsetOffset>(mesh, index);
 }
 
 void StrokeVertex::AppendToMesh(MutableMesh& mesh, const StrokeVertex& vertex) {
@@ -444,22 +449,22 @@ void StrokeVertex::SetInMesh(MutableMesh& mesh, uint32_t index,
 
 void StrokeVertex::SetSideDerivativeInMesh(MutableMesh& mesh, uint32_t index,
                                            Vec derivative) {
-  SetVertexField(mesh, index, kSideDerivativeOffset, derivative);
+  SetVertexField<kSideDerivativeOffset>(mesh, index, derivative);
 }
 
 void StrokeVertex::SetForwardDerivativeInMesh(MutableMesh& mesh, uint32_t index,
                                               Vec derivative) {
-  SetVertexField(mesh, index, kForwardDerivativeOffset, derivative);
+  SetVertexField<kForwardDerivativeOffset>(mesh, index, derivative);
 }
 
 void StrokeVertex::SetSideLabelInMesh(MutableMesh& mesh, uint32_t index,
                                       Label label) {
-  SetVertexField(mesh, index, kSideLabelOffset, label);
+  SetVertexField<kSideLabelOffset>(mesh, index, label);
 }
 
 void StrokeVertex::SetForwardLabelInMesh(MutableMesh& mesh, uint32_t index,
                                          Label label) {
-  SetVertexField(mesh, index, kForwardLabelOffset, label);
+  SetVertexField<kForwardLabelOffset>(mesh, index, label);
 }
 
 namespace {
