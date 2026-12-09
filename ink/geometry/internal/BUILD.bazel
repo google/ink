@@ -322,12 +322,25 @@ cc_library(
 
 cc_library(
     name = "convex_hull_helper",
+    srcs = ["convex_hull_helper.cc"],
     hdrs = ["convex_hull_helper.h"],
     deps = [
-        "//ink/geometry:point",
-        "//ink/geometry:triangle",
-        "//ink/geometry:vec",
+        "@abseil-cpp//absl/algorithm:container",
+        "@abseil-cpp//absl/base:nullability",
         "@abseil-cpp//absl/types:span",
+    ],
+)
+
+cc_test(
+    name = "convex_hull_helper_test",
+    srcs = ["convex_hull_helper_test.cc"],
+    deps = [
+        ":convex_hull_helper",
+        ":point_tessellation_helper",
+        "//ink/geometry:fuzz_domains",
+        "//ink/geometry:point",
+        "@fuzztest//fuzztest",
+        "@fuzztest//fuzztest:fuzztest_gtest_main",
     ],
 )
 

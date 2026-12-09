@@ -705,6 +705,7 @@ cc_test(
 
 cc_library(
     name = "convex_hull",
+    srcs = ["convex_hull.cc"],
     hdrs = ["convex_hull.h"],
     deps = [
         ":point",
@@ -719,8 +720,11 @@ cc_test(
     srcs = ["convex_hull_test.cc"],
     deps = [
         ":convex_hull",
+        ":fuzz_domains",
         ":point",
-        "@googletest//:gtest_main",
+        "//ink/geometry/internal:convex_hull_helper",
+        "@fuzztest//fuzztest",
+        "@fuzztest//fuzztest:fuzztest_gtest_main",
     ],
 )
 

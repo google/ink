@@ -18,16 +18,11 @@
 #include <vector>
 
 #include "absl/types/span.h"
-#include "ink/geometry/internal/convex_hull_helper.h"
-#include "ink/geometry/internal/point_tessellation_helper.h"
 #include "ink/geometry/point.h"
 
 namespace ink {
 
-inline std::vector<Point> ConvexHull(absl::Span<const Point> points) {
-  return ink::geometry_internal::ConvexHull<
-      geometry_internal::PointTessellationHelper>(points);
-}
+std::vector<Point> ConvexHull(absl::Span<const Point> points);
 
 }  // namespace ink
 
