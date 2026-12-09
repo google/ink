@@ -201,8 +201,9 @@ class MetalRenderer {
   //
   // `color_pixel_format`: `MTLPixelFormat` cast to uint64_t.
   // `stencil_pixel_format`: `MTLPixelFormat` cast to uint64_t.
-  // `sample_count`: The number of samples used for multisampling. Set to
-  //   1 to enable shader-based anti-aliasing instead.
+  // `sample_count`: The number of samples used for multisampling, or
+  //   `std::nullopt` to enable shader-based anti-aliasing instead. Set to `1`
+  //   to disable both MSAA and shader-based anti-aliasing.
   // `texture_bitmap_store`: Optional opaque pointer to
   // `id<INKTextureImageSource>`.
   static absl::StatusOr<MetalRenderer> Create(

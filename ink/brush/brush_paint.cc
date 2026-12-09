@@ -36,6 +36,7 @@
 
 namespace ink {
 
+// LINT.IfChange(max_texture_layers)
 uint32_t BrushPaint::MaxTextureLayers() {
   // This value was chosen somewhat arbitrarily. Some of our renderer
   // implementions need to declare the number of textures they will be sampling
@@ -45,6 +46,7 @@ uint32_t BrushPaint::MaxTextureLayers() {
   // conservative.
   return 4;
 }
+// LINT.ThenChange(../rendering/webgpu/StrokeShader.wgsl:max_texture_layers)
 
 namespace brush_internal {
 namespace {
