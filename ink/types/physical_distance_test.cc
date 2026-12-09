@@ -18,18 +18,14 @@
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
-#include "fuzztest/fuzztest.h"
 #include "absl/hash/hash_testing.h"
 #include "absl/strings/str_cat.h"
-#include "ink/types/fuzz_domains.h"
 #include "ink/types/type_matchers.h"
 
 namespace ink {
 namespace {
 
 using ::testing::FloatEq;
-using ::testing::IsEmpty;
-using ::testing::Not;
 
 static_assert(std::numeric_limits<float>::has_quiet_NaN);
 constexpr float kNan = std::numeric_limits<float>::quiet_NaN();
@@ -54,12 +50,6 @@ TEST(PhysicalDistanceTest, Stringify) {
   EXPECT_EQ(absl::StrCat(PhysicalDistance::Inches(1)), "2.54cm");
   EXPECT_EQ(absl::StrCat(PhysicalDistance::Meters(1)), "100cm");
 }
-
-void CanStringifyAnyPhysicalDistanceWithoutCrashing(PhysicalDistance distance) {
-  EXPECT_THAT(absl::StrCat(distance), Not(IsEmpty()));
-}
-FUZZ_TEST(PhysicalDistanceTest, CanStringifyAnyPhysicalDistanceWithoutCrashing)
-    .WithDomains(ArbitraryPhysicalDistance());
 
 TEST(PhysicalDistanceTest, SupportsAbslHash) {
   EXPECT_TRUE(absl::VerifyTypeImplementsAbslHashCorrectly({

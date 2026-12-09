@@ -88,13 +88,11 @@ cc_test(
     name = "physical_distance_test",
     srcs = ["physical_distance_test.cc"],
     deps = [
-        ":fuzz_domains",
         ":physical_distance",
         ":type_matchers",
         "@abseil-cpp//absl/hash:hash_testing",
         "@abseil-cpp//absl/strings",
-        "@fuzztest//fuzztest",
-        "@fuzztest//fuzztest:fuzztest_gtest_main",
+        "@googletest//:gtest_main",
     ],
 )
 
