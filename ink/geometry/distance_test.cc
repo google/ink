@@ -15,6 +15,7 @@
 #include "ink/geometry/distance.h"
 
 #include <cmath>
+#include <limits>
 
 #include "gtest/gtest.h"
 #include "ink/geometry/angle.h"
@@ -134,6 +135,14 @@ TEST(DistanceTest, PointToSegmentDegenerateSegment) {
   EXPECT_FLOAT_EQ(Distance(Point{-1, 0}, Segment{{0, 0}, {0, 1e-23}}), 1.0f);
   EXPECT_FLOAT_EQ(Distance(Point{0, 0}, Segment{{0, 0}, {0, 1e-23}}), 0.0f);
   EXPECT_FLOAT_EQ(Distance(Point{0, 1e-23}, Segment{{0, 0}, {0, 1e-23}}), 0.0f);
+}
+
+TEST(DistanceTest, PointToSegmentExtremeScale) {
+  constexpr float kMax = std::numeric_limits<float>::max();
+  EXPECT_FLOAT_EQ(Distance(Point{1e25f, 0}, Segment{{0, 0}, {1e25f, 0}}), 0.0f);
+  EXPECT_FLOAT_EQ(Distance(Point{0.5e25f, 10.0f}, Segment{{0, 0}, {1e25f, 0}}),
+                  10.0f);
+  EXPECT_FLOAT_EQ(Distance(Point{0, 0}, Segment{{-kMax, 0}, {kMax, 0}}), 0.0f);
 }
 
 TEST(DistanceTest, SegmentToSegmentEndpointClosestToEndpoint) {

@@ -14,6 +14,8 @@
 
 #include "ink/geometry/segment.h"
 
+#include <cmath>
+#include <limits>
 #include <optional>
 #include <string>
 
@@ -30,11 +32,32 @@ std::optional<float> Segment::Project(Point point) const {
   // Sometimes start is not exactly equal to the end, but close enough that the
   // magnitude-squared still is not positive due to floating-point
   // loss-of-precision.
-  float magnitude_squared = Vector().MagnitudeSquared();
+  Vec segment_vector = Vector();
+  float magnitude_squared = segment_vector.MagnitudeSquared();
   if (magnitude_squared <= 0) {
     return std::nullopt;
   }
-  return Vec::DotProduct(point - start, Vector()) / magnitude_squared;
+  if (std::isfinite(magnitude_squared)) {
+    float dot = Vec::DotProduct(point - start, segment_vector);
+    if (std::isfinite(dot)) {
+      return dot / magnitude_squared;
+    }
+  }
+  // Recompute in double when intermediate float arithmetic overflows so
+  // finite inputs do not yield NaN (from inf / inf or inf - inf) or spurious
+  // zero or infinity results.
+  double dx = static_cast<double>(end.x) - static_cast<double>(start.x);
+  double dy = static_cast<double>(end.y) - static_cast<double>(start.y);
+  double px = static_cast<double>(point.x) - static_cast<double>(start.x);
+  double py = static_cast<double>(point.y) - static_cast<double>(start.y);
+  double projection = (px * dx + py * dy) / (dx * dx + dy * dy);
+  if (projection > std::numeric_limits<float>::max()) {
+    return std::numeric_limits<float>::infinity();
+  }
+  if (projection < std::numeric_limits<float>::lowest()) {
+    return -std::numeric_limits<float>::infinity();
+  }
+  return static_cast<float>(projection);
 }
 
 namespace segment_internal {
