@@ -17,6 +17,8 @@
 
 #include <stdbool.h>
 
+#include "ink/geometry/internal/jni/geometry_types_native.h"
+
 // C-compatible library header for Kotlin-native bindings.
 
 #ifdef __cplusplus
@@ -24,30 +26,18 @@ extern "C" {
 #endif
 
 typedef struct {
-  float x;
-  float y;
-} ParallelogramNative_Vec;
-
-typedef struct {
-  ParallelogramNative_Vec first;
-  ParallelogramNative_Vec second;
+  GeometryNative_Vec first;
+  GeometryNative_Vec second;
 } ParallelogramNative_SemiAxes;
 
 typedef struct {
-  float xmin;
-  float ymin;
-  float xmax;
-  float ymax;
-} ParallelogramNative_Box;
-
-typedef struct {
-  ParallelogramNative_Vec corner1;
-  ParallelogramNative_Vec corner2;
-  ParallelogramNative_Vec corner3;
-  ParallelogramNative_Vec corner4;
+  GeometryNative_Vec corner1;
+  GeometryNative_Vec corner2;
+  GeometryNative_Vec corner3;
+  GeometryNative_Vec corner4;
 } ParallelogramNative_Corners;
 
-ParallelogramNative_Box ParallelogramNative_computeBoundingBox(
+GeometryNative_Box ParallelogramNative_computeBoundingBox(
     float center_x, float center_y, float width, float height,
     float rotation_degrees, float skew);
 

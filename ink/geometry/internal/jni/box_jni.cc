@@ -15,6 +15,7 @@
 #include <jni.h>
 
 #include "ink/geometry/internal/jni/box_native.h"
+#include "ink/geometry/internal/jni/geometry_types_native.h"
 #include "ink/geometry/internal/jni/vec_jni_helper.h"
 #include "ink/jni/internal/jni_defines.h"
 
@@ -34,7 +35,7 @@ JNI_METHOD(geometry, BoxNative, jobject, createCenter)
 JNI_METHOD(geometry, BoxNative, void, populateCenter)
 (JNIEnv* env, jobject object, float rect_x_min, jfloat rect_y_min,
  jfloat rect_x_max, jfloat rect_y_max, jobject mutable_vec) {
-  BoxNative_Vec center =
+  GeometryNative_Vec center =
       BoxNative_createCenter(rect_x_min, rect_y_min, rect_x_max, rect_y_max);
   FillJMutableVecOrThrow(env, center, mutable_vec);
 }

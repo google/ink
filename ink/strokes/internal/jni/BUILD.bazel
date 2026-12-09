@@ -37,6 +37,16 @@ filegroup(
     srcs = glob(["*_native.h"]),
 )
 
+filegroup(
+    name = "strokes_types_native_header",
+    srcs = ["strokes_types_native.h"],
+)
+
+cc_library(
+    name = "strokes_types_native",
+    hdrs = ["strokes_types_native.h"],
+)
+
 cc_library(
     name = "cinterop",
     deps = [
@@ -45,6 +55,7 @@ cc_library(
         ":stroke_input_batch_native",
         ":stroke_native",
         ":stroke_paint_animation_clock_native",
+        ":strokes_types_native",
     ],
 )
 
@@ -72,7 +83,6 @@ cc_library(
     srcs = ["stroke_jni.cc"],
     tags = ["keep_dep"],
     deps = [
-        ":stroke_input_jni_helper",
         ":stroke_native",
         "//ink/jni/internal:jni_defines",
         "//ink/jni/internal:status_jni_helper",
@@ -91,10 +101,12 @@ cc_library(
     hdrs = ["in_progress_stroke_native.h"],
     deps = [
         ":in_progress_stroke_native_helper",
+        ":strokes_types_native",
         "//ink/brush",
         "//ink/geometry:mesh_format",
         "//ink/geometry:point",
         "//ink/geometry:rect",
+        "//ink/geometry/internal/jni:geometry_types_native",
         "//ink/jni/internal:native_object_helper",
         "//ink/strokes:in_progress_stroke",
         "//ink/strokes:stroke",
@@ -162,8 +174,7 @@ cc_library(
     srcs = ["stroke_input_jni_helper.cc"],
     hdrs = ["stroke_input_jni_helper.h"],
     deps = [
-        ":in_progress_stroke_native",
-        ":stroke_input_batch_native",
+        ":strokes_types_native",
         "//ink/jni/internal:jni_jvm_interface",
         "//ink/strokes/input:stroke_input",
     ] + select({
@@ -179,6 +190,7 @@ cc_library(
     srcs = ["stroke_input_batch_native.cc"],
     hdrs = ["stroke_input_batch_native.h"],
     deps = [
+        ":strokes_types_native",
         "//ink/geometry:angle",
         "//ink/jni/internal:native_object_helper",
         "//ink/strokes/input:stroke_input",

@@ -19,6 +19,7 @@
 
 #include "ink/geometry/angle.h"
 #include "ink/geometry/envelope.h"
+#include "ink/geometry/internal/jni/geometry_types_native.h"
 #include "ink/geometry/point.h"
 #include "ink/geometry/quad.h"
 #include "ink/geometry/rect.h"
@@ -33,7 +34,7 @@ using ::ink::Vec;
 
 extern "C" {
 
-ParallelogramNative_Box ParallelogramNative_computeBoundingBox(
+GeometryNative_Box ParallelogramNative_computeBoundingBox(
     float center_x, float center_y, float width, float height,
     float rotation_degrees, float skew) {
   Quad quad = Quad::FromCenterDimensionsRotationAndSkew(

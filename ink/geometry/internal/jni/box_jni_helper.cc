@@ -17,64 +17,26 @@
 
 #include <jni.h>
 
-#include "ink/geometry/internal/jni/mesh_native.h"
-#include "ink/geometry/internal/jni/parallelogram_native.h"
-#include "ink/geometry/internal/jni/partitioned_mesh_native.h"
+#include "ink/geometry/internal/jni/geometry_types_native.h"
 #include "ink/geometry/internal/jni/vec_jni_helper.h"
-#include "ink/geometry/rect.h"
 #include "ink/jni/internal/jni_jvm_interface.h"
 
 namespace ink::jni {
 
-jobject CreateJImmutableBoxOrThrow(JNIEnv* env, float x_min, float y_min,
-                                   float x_max, float y_max) {
+jobject CreateJImmutableBoxOrThrow(JNIEnv* env, const GeometryNative_Box& box) {
   return env->CallStaticObjectMethod(
       ClassImmutableBox(env), MethodImmutableBoxFromTwoPoints(env),
-      CreateJImmutableVecOrThrow(env, x_min, y_min),
-      CreateJImmutableVecOrThrow(env, x_max, y_max));
+      CreateJImmutableVecOrThrow(env, box.x_min, box.y_min),
+      CreateJImmutableVecOrThrow(env, box.x_max, box.y_max));
 }
 
-jobject CreateJImmutableBoxOrThrow(JNIEnv* env, const Rect& rect) {
-  return CreateJImmutableBoxOrThrow(env, rect.XMin(), rect.YMin(), rect.XMax(),
-                                    rect.YMax());
-}
-
-jobject CreateJImmutableBoxOrThrow(JNIEnv* env,
-                                   const ParallelogramNative_Box& box) {
-  return CreateJImmutableBoxOrThrow(env, box.xmin, box.ymin, box.xmax,
-                                    box.ymax);
-}
-
-jobject CreateJImmutableBoxOrThrow(JNIEnv* env, const MeshNative_Box& box) {
-  return CreateJImmutableBoxOrThrow(env, box.x_min, box.y_min, box.x_max,
-                                    box.y_max);
-}
-
-jobject CreateJImmutableBoxOrThrow(JNIEnv* env,
-                                   const PartitionedMeshNative_Box& box) {
-  return CreateJImmutableBoxOrThrow(env, box.x_min, box.y_min, box.x_max,
-                                    box.y_max);
-}
-
-void FillJMutableBoxOrThrow(JNIEnv* env, float x_min, float y_min, float x_max,
-                            float y_max, jobject mutable_box) {
-  env->CallObjectMethod(mutable_box, MethodMutableBoxSetXBounds(env), x_min,
-                        x_max);
+void FillJMutableBoxOrThrow(JNIEnv* env, const GeometryNative_Box& box,
+                            jobject mutable_box) {
+  env->CallObjectMethod(mutable_box, MethodMutableBoxSetXBounds(env), box.x_min,
+                        box.x_max);
   if (env->ExceptionCheck()) return;
-  env->CallObjectMethod(mutable_box, MethodMutableBoxSetYBounds(env), y_min,
-                        y_max);
-}
-
-void FillJMutableBoxOrThrow(JNIEnv* env, const Rect& rect,
-                            jobject mutable_box) {
-  FillJMutableBoxOrThrow(env, rect.XMin(), rect.YMin(), rect.XMax(),
-                         rect.YMax(), mutable_box);
-}
-
-void FillJMutableBoxOrThrow(JNIEnv* env, const ParallelogramNative_Box& box,
-                            jobject mutable_box) {
-  FillJMutableBoxOrThrow(env, box.xmin, box.ymin, box.xmax, box.ymax,
-                         mutable_box);
+  env->CallObjectMethod(mutable_box, MethodMutableBoxSetYBounds(env), box.y_min,
+                        box.y_max);
 }
 
 }  // namespace ink::jni

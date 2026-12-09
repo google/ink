@@ -21,6 +21,7 @@
 #include "absl/status/status.h"
 #include "absl/types/span.h"
 #include "ink/brush/brush.h"
+#include "ink/geometry/internal/jni/geometry_types_native.h"
 #include "ink/geometry/mesh_format.h"
 #include "ink/geometry/point.h"
 #include "ink/geometry/rect.h"
@@ -29,6 +30,7 @@
 #include "ink/strokes/input/stroke_input.h"
 #include "ink/strokes/input/stroke_input_batch.h"
 #include "ink/strokes/internal/jni/in_progress_stroke_native_helper.h"
+#include "ink/strokes/internal/jni/strokes_types_native.h"
 #include "ink/strokes/stroke.h"
 #include "ink/types/duration.h"
 
@@ -174,7 +176,7 @@ void InProgressStrokeNative_populateInputs(
   batch.SetBasePaintAnimationPhase(inputs.GetBasePaintAnimationPhase());
 }
 
-InProgressStrokeNative_Input InProgressStrokeNative_getInput(
+StrokesNative_StrokeInput InProgressStrokeNative_getInput(
     int64_t native_pointer, int index) {
   const InProgressStroke& in_progress_stroke =
       CastToObject<InProgressStrokeWrapper>(native_pointer).Stroke();
@@ -213,18 +215,18 @@ bool InProgressStrokeNative_hasMeshBounds(int64_t native_pointer,
               .IsEmpty();
 }
 
-InProgressStrokeNative_Box InProgressStrokeNative_getMeshBounds(
-    int64_t native_pointer, int coat_index) {
+GeometryNative_Box InProgressStrokeNative_getMeshBounds(int64_t native_pointer,
+                                                        int coat_index) {
   const std::optional<Rect>& mesh_bounds =
       CastToObject<InProgressStrokeWrapper>(native_pointer)
           .Stroke()
           .GetMeshBounds(coat_index)
           .AsRect();
   ABSL_CHECK(mesh_bounds.has_value());
-  return {.min_x = mesh_bounds->XMin(),
-          .min_y = mesh_bounds->YMin(),
-          .max_x = mesh_bounds->XMax(),
-          .max_y = mesh_bounds->YMax()};
+  return {.x_min = mesh_bounds->XMin(),
+          .y_min = mesh_bounds->YMin(),
+          .x_max = mesh_bounds->XMax(),
+          .y_max = mesh_bounds->YMax()};
 }
 
 bool InProgressStrokeNative_hasUpdatedRegion(int64_t native_pointer) {
@@ -234,7 +236,7 @@ bool InProgressStrokeNative_hasUpdatedRegion(int64_t native_pointer) {
               .IsEmpty();
 }
 
-InProgressStrokeNative_Box InProgressStrokeNative_getUpdatedRegion(
+GeometryNative_Box InProgressStrokeNative_getUpdatedRegion(
     int64_t native_pointer) {
   const std::optional<Rect>& updated_region =
       CastToObject<InProgressStrokeWrapper>(native_pointer)
@@ -242,10 +244,10 @@ InProgressStrokeNative_Box InProgressStrokeNative_getUpdatedRegion(
           .GetUpdatedRegion()
           .AsRect();
   ABSL_CHECK(updated_region.has_value());
-  return {.min_x = updated_region->XMin(),
-          .min_y = updated_region->YMin(),
-          .max_x = updated_region->XMax(),
-          .max_y = updated_region->YMax()};
+  return {.x_min = updated_region->XMin(),
+          .y_min = updated_region->YMin(),
+          .x_max = updated_region->XMax(),
+          .y_max = updated_region->YMax()};
 }
 
 void InProgressStrokeNative_resetUpdatedRegion(int64_t native_pointer) {
@@ -271,7 +273,7 @@ int InProgressStrokeNative_getOutlineVertexCount(int64_t native_pointer,
       .size();
 }
 
-InProgressStrokeNative_Vec InProgressStrokeNative_getOutlinePosition(
+GeometryNative_Vec InProgressStrokeNative_getOutlinePosition(
     int64_t native_pointer, int coat_index, int outline_index,
     int outline_vertex_index) {
   const InProgressStroke& in_progress_stroke =
@@ -283,9 +285,10 @@ InProgressStrokeNative_Vec InProgressStrokeNative_getOutlinePosition(
   return {.x = position.x, .y = position.y};
 }
 
-InProgressStrokeNative_Vec InProgressStrokeNative_getPosition(
-    int64_t native_pointer, int coat_index, int partition_index,
-    int vertex_index) {
+GeometryNative_Vec InProgressStrokeNative_getPosition(int64_t native_pointer,
+                                                      int coat_index,
+                                                      int partition_index,
+                                                      int vertex_index) {
   const InProgressStroke& in_progress_stroke =
       CastToObject<InProgressStrokeWrapper>(native_pointer).Stroke();
   const Point& position =

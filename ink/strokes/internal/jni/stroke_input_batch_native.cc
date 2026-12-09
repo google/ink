@@ -22,6 +22,7 @@
 #include "ink/jni/internal/native_object_helper.h"
 #include "ink/strokes/input/stroke_input.h"
 #include "ink/strokes/input/stroke_input_batch.h"
+#include "ink/strokes/internal/jni/strokes_types_native.h"
 #include "ink/types/duration.h"
 #include "ink/types/physical_distance.h"
 
@@ -49,7 +50,7 @@ int StrokeInputBatchNative_getSize(int64_t native_pointer) {
   return CastToObject<StrokeInputBatch>(native_pointer).Size();
 }
 
-StrokeInputBatchNative_Input StrokeInputBatchNative_getStrokeInput(
+StrokesNative_StrokeInput StrokeInputBatchNative_getStrokeInput(
     int64_t native_pointer, int index) {
   StrokeInput input = CastToObject<StrokeInputBatch>(native_pointer).Get(index);
   return {.tool_type_int = static_cast<int>(input.tool_type),

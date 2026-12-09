@@ -15,6 +15,8 @@
 #ifndef INK_GEOMETRY_INTERNAL_JNI_AFFINE_TRANSFORM_NATIVE_H_
 #define INK_GEOMETRY_INTERNAL_JNI_AFFINE_TRANSFORM_NATIVE_H_
 
+#include "ink/geometry/internal/jni/geometry_types_native.h"
+
 // C-compatible library header for Kotlin-native bindings.
 
 #ifdef __cplusplus
@@ -22,12 +24,7 @@ extern "C" {
 #endif
 
 typedef struct {
-  float x;
-  float y;
-} AffineTransformNative_Vec;
-
-typedef struct {
-  AffineTransformNative_Vec center;
+  GeometryNative_Vec center;
   float width;
   float height;
   float rotation_degrees;

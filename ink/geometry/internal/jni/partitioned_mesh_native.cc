@@ -23,6 +23,7 @@
 #include "absl/types/span.h"
 #include "ink/geometry/affine_transform.h"
 #include "ink/geometry/angle.h"
+#include "ink/geometry/internal/jni/geometry_types_native.h"
 #include "ink/geometry/mesh.h"
 #include "ink/geometry/mesh_format.h"
 #include "ink/geometry/mesh_index_types.h"
@@ -98,7 +99,7 @@ int PartitionedMeshNative_getOutlineVertexCount(int64_t native_ptr,
       .size();
 }
 
-PartitionedMeshNative_Vec PartitionedMeshNative_getOutlineVertexPosition(
+GeometryNative_Vec PartitionedMeshNative_getOutlineVertexPosition(
     int64_t native_ptr, int group_index, int outline_index,
     int outline_vertex_index) {
   const PartitionedMesh& partitioned_mesh =
@@ -115,7 +116,7 @@ bool PartitionedMeshNative_isEmpty(int64_t native_ptr) {
   return CastToObject<PartitionedMesh>(native_ptr).Bounds().IsEmpty();
 }
 
-PartitionedMeshNative_Box PartitionedMeshNative_getBounds(int64_t native_ptr) {
+GeometryNative_Box PartitionedMeshNative_getBounds(int64_t native_ptr) {
   std::optional<Rect> bounds_rect =
       CastToObject<PartitionedMesh>(native_ptr).Bounds().AsRect();
   ABSL_CHECK(bounds_rect.has_value());

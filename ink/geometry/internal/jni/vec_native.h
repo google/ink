@@ -15,18 +15,15 @@
 #ifndef INK_GEOMETRY_INTERNAL_JNI_VEC_NATIVE_H_
 #define INK_GEOMETRY_INTERNAL_JNI_VEC_NATIVE_H_
 
+#include "ink/geometry/internal/jni/geometry_types_native.h"
+
 // C-compatible library header for Kotlin-native bindings.
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-typedef struct {
-  float x;
-  float y;
-} VecNative_Vec;
-
-VecNative_Vec VecNative_unitVec(float x, float y);
+GeometryNative_Vec VecNative_unitVec(float x, float y);
 
 float VecNative_absoluteAngleBetweenInDegrees(float first_vec_x,
                                               float first_vec_y,

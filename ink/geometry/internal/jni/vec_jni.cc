@@ -14,6 +14,7 @@
 
 #include <jni.h>
 
+#include "ink/geometry/internal/jni/geometry_types_native.h"
 #include "ink/geometry/internal/jni/vec_jni_helper.h"
 #include "ink/geometry/internal/jni/vec_native.h"
 #include "ink/jni/internal/jni_defines.h"
@@ -25,7 +26,7 @@ extern "C" {
 
 JNI_METHOD(geometry, VecNative, jobject, unitVec)
 (JNIEnv* env, jobject object, jfloat vec_X, jfloat vec_Y) {
-  VecNative_Vec unit_vec = VecNative_unitVec(vec_X, vec_Y);
+  GeometryNative_Vec unit_vec = VecNative_unitVec(vec_X, vec_Y);
   return CreateJImmutableVecOrThrow(env, unit_vec);
 }
 

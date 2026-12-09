@@ -69,4 +69,8 @@ ink_combine_headers(
         "//ink/strokes/internal/jni:cinterop_headers",
     ],
     out = "ink_cinterop.h",
+    base_srcs = [
+        "//ink/geometry/internal/jni:geometry_types_native_header",
+        "//ink/strokes/internal/jni:strokes_types_native_header",
+    ],
 )

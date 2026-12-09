@@ -17,8 +17,7 @@
 #include <jni.h>
 
 #include "ink/jni/internal/jni_jvm_interface.h"
-#include "ink/strokes/internal/jni/in_progress_stroke_native.h"
-#include "ink/strokes/internal/jni/stroke_input_batch_native.h"
+#include "ink/strokes/internal/jni/strokes_types_native.h"
 
 namespace ink::jni {
 
@@ -39,17 +38,7 @@ void UpdateJStrokeInputOrThrow(JNIEnv* env, jfloat x, jfloat y,
 }  // namespace
 
 void UpdateJStrokeInputOrThrow(JNIEnv* env,
-                               const StrokeInputBatchNative_Input& input_in,
-                               jobject j_input_out) {
-  UpdateJStrokeInputOrThrow(
-      env, input_in.x, input_in.y, input_in.elapsed_time_millis,
-      input_in.tool_type_int, input_in.stroke_unit_length_cm, input_in.pressure,
-      input_in.tilt_radians, input_in.orientation_radians,
-      input_in.barrel_twist_radians, j_input_out);
-}
-
-void UpdateJStrokeInputOrThrow(JNIEnv* env,
-                               const InProgressStrokeNative_Input& input_in,
+                               const StrokesNative_StrokeInput& input_in,
                                jobject j_input_out) {
   UpdateJStrokeInputOrThrow(
       env, input_in.x, input_in.y, input_in.elapsed_time_millis,

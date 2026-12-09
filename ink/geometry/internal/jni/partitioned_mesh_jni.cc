@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "ink/geometry/internal/jni/box_jni_helper.h"
+#include "ink/geometry/internal/jni/geometry_types_native.h"
 #include "ink/geometry/internal/jni/partitioned_mesh_native.h"
 #include "ink/geometry/internal/jni/vec_jni_helper.h"
 #include "ink/jni/internal/jni_defines.h"
@@ -67,9 +68,8 @@ JNI_METHOD(geometry, PartitionedMeshNative, void, populateOutlineVertexPosition)
 (JNIEnv* env, jobject object, jlong native_pointer, jint group_index,
  jint outline_index, jint outline_vertex_index,
  jobject out_position_mutable_vec) {
-  PartitionedMeshNative_Vec position =
-      PartitionedMeshNative_getOutlineVertexPosition(
-          native_pointer, group_index, outline_index, outline_vertex_index);
+  GeometryNative_Vec position = PartitionedMeshNative_getOutlineVertexPosition(
+      native_pointer, group_index, outline_index, outline_vertex_index);
   FillJMutableVecOrThrow(env, position, out_position_mutable_vec);
 }
 

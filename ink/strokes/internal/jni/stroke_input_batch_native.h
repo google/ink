@@ -18,21 +18,11 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "ink/strokes/internal/jni/strokes_types_native.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-typedef struct {
-  int tool_type_int;
-  float x;
-  float y;
-  int64_t elapsed_time_millis;
-  float stroke_unit_length_cm;
-  float pressure;
-  float tilt_radians;
-  float orientation_radians;
-  float barrel_twist_radians;
-} StrokeInputBatchNative_Input;
 
 int64_t StrokeInputBatchNative_create(void);
 
@@ -40,7 +30,7 @@ void StrokeInputBatchNative_free(int64_t native_pointer);
 
 int StrokeInputBatchNative_getSize(int64_t native_pointer);
 
-StrokeInputBatchNative_Input StrokeInputBatchNative_getStrokeInput(
+StrokesNative_StrokeInput StrokeInputBatchNative_getStrokeInput(
     int64_t native_pointer, int index);
 
 int64_t StrokeInputBatchNative_getDurationMillis(int64_t native_pointer);

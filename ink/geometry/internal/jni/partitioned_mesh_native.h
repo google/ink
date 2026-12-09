@@ -19,23 +19,13 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "ink/geometry/internal/jni/geometry_types_native.h"
+
 // C-compatible library header for Kotlin-native bindings.
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-typedef struct {
-  float x;
-  float y;
-} PartitionedMeshNative_Vec;
-
-typedef struct {
-  float x_min;
-  float y_min;
-  float x_max;
-  float y_max;
-} PartitionedMeshNative_Box;
 
 // The native_ptr parameter of these methods contains the raw pointer to a
 // C++ PartitionedMesh object stored in Kotlin on PartitionedMesh.nativePointer.
@@ -65,14 +55,14 @@ int PartitionedMeshNative_getOutlineVertexCount(int64_t native_ptr,
                                                 int group_index,
                                                 int outline_index);
 
-PartitionedMeshNative_Vec PartitionedMeshNative_getOutlineVertexPosition(
+GeometryNative_Vec PartitionedMeshNative_getOutlineVertexPosition(
     int64_t native_ptr, int group_index, int outline_index,
     int outline_vertex_index);
 
 bool PartitionedMeshNative_isEmpty(int64_t native_ptr);
 
 // Can only be called if PartitionedMeshNative_isEmpty returns false.
-PartitionedMeshNative_Box PartitionedMeshNative_getBounds(int64_t native_ptr);
+GeometryNative_Box PartitionedMeshNative_getBounds(int64_t native_ptr);
 
 float PartitionedMeshNative_triangleCoverage(
     int64_t native_ptr, float triangle_p0_x, float triangle_p0_y,

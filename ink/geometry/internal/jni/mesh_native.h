@@ -19,23 +19,13 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "ink/geometry/internal/jni/geometry_types_native.h"
+
 // C-compatible library header for Kotlin-native bindings.
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-typedef struct {
-  float x_min;
-  float y_min;
-  float x_max;
-  float y_max;
-} MeshNative_Box;
-
-typedef struct {
-  float x;
-  float y;
-} MeshNative_Vec;
 
 // The native_ptr parameter of these methods contains the raw pointer to a
 // C++ Mesh object stored in Kotlin on Mesh.nativePointer.
@@ -63,7 +53,7 @@ int MeshNative_getAttributeCount(int64_t native_ptr);
 bool MeshNative_isEmpty(int64_t native_ptr);
 
 // Can only be called if MeshNative_isEmpty returns false.
-MeshNative_Box MeshNative_getBounds(int64_t native_ptr);
+GeometryNative_Box MeshNative_getBounds(int64_t native_ptr);
 
 int MeshNative_fillAttributeUnpackingParams(int64_t native_ptr,
                                             int attribute_index, float* offsets,
@@ -71,8 +61,8 @@ int MeshNative_fillAttributeUnpackingParams(int64_t native_ptr,
 
 int64_t MeshNative_newCopyOfFormat(int64_t native_ptr);
 
-MeshNative_Vec MeshNative_getVertexPosition(int64_t native_ptr,
-                                            int vertex_index);
+GeometryNative_Vec MeshNative_getVertexPosition(int64_t native_ptr,
+                                                int vertex_index);
 
 #ifdef __cplusplus
 }  // extern "C"

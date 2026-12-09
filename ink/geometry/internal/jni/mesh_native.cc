@@ -20,6 +20,7 @@
 
 #include "absl/log/absl_check.h"
 #include "absl/types/span.h"
+#include "ink/geometry/internal/jni/geometry_types_native.h"
 #include "ink/geometry/mesh.h"
 #include "ink/geometry/mesh_format.h"
 #include "ink/geometry/mesh_packing_types.h"
@@ -67,7 +68,7 @@ bool MeshNative_isEmpty(int64_t native_ptr) {
   return CastToObject<Mesh>(native_ptr).Bounds().IsEmpty();
 }
 
-MeshNative_Box MeshNative_getBounds(int64_t native_ptr) {
+GeometryNative_Box MeshNative_getBounds(int64_t native_ptr) {
   std::optional<Rect> bounds_rect =
       CastToObject<Mesh>(native_ptr).Bounds().AsRect();
   ABSL_CHECK(bounds_rect.has_value());
@@ -95,8 +96,8 @@ int64_t MeshNative_newCopyOfFormat(int64_t native_ptr) {
   return NewNativeObject<MeshFormat>(CastToObject<Mesh>(native_ptr).Format());
 }
 
-MeshNative_Vec MeshNative_getVertexPosition(int64_t native_ptr,
-                                            int vertex_index) {
+GeometryNative_Vec MeshNative_getVertexPosition(int64_t native_ptr,
+                                                int vertex_index) {
   Point p = CastToObject<Mesh>(native_ptr).VertexPosition(vertex_index);
   return {p.x, p.y};
 }

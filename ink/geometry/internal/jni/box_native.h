@@ -17,19 +17,16 @@
 
 #include <stdbool.h>
 
+#include "ink/geometry/internal/jni/geometry_types_native.h"
+
 // C-compatible library header for Kotlin-native bindings.
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-typedef struct {
-  float x;
-  float y;
-} BoxNative_Vec;
-
-BoxNative_Vec BoxNative_createCenter(float rect_x_min, float rect_y_min,
-                                     float rect_x_max, float rect_y_max);
+GeometryNative_Vec BoxNative_createCenter(float rect_x_min, float rect_y_min,
+                                          float rect_x_max, float rect_y_max);
 
 bool BoxNative_containsPoint(float rect_x_min, float rect_y_min,
                              float rect_x_max, float rect_y_max, float point_x,

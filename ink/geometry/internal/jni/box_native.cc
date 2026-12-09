@@ -14,6 +14,7 @@
 
 #include "ink/geometry/internal/jni/box_native.h"
 
+#include "ink/geometry/internal/jni/geometry_types_native.h"
 #include "ink/geometry/point.h"
 #include "ink/geometry/rect.h"
 
@@ -22,8 +23,8 @@ using ::ink::Rect;
 
 extern "C" {
 
-BoxNative_Vec BoxNative_createCenter(float rect_x_min, float rect_y_min,
-                                     float rect_x_max, float rect_y_max) {
+GeometryNative_Vec BoxNative_createCenter(float rect_x_min, float rect_y_min,
+                                          float rect_x_max, float rect_y_max) {
   Rect rect =
       Rect::FromTwoPoints({rect_x_min, rect_y_min}, {rect_x_max, rect_y_max});
   Point center = rect.Center();

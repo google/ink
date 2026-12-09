@@ -15,13 +15,14 @@
 #include "ink/geometry/internal/jni/vec_native.h"
 
 #include "ink/geometry/angle.h"
+#include "ink/geometry/internal/jni/geometry_types_native.h"
 #include "ink/geometry/vec.h"
 
 using ::ink::Vec;
 
 extern "C" {
 
-VecNative_Vec VecNative_unitVec(float x, float y) {
+GeometryNative_Vec VecNative_unitVec(float x, float y) {
   Vec unit_vec = Vec{x, y}.AsUnitVec();
   return {unit_vec.x, unit_vec.y};
 }
