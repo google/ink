@@ -318,9 +318,13 @@ absl::StatusOr<Mesh> Mesh::Create(
       PackVertexByteData(format, vertex_attributes, coding_params_array);
   std::vector<std::byte> index_data =
       PackIndexByteData(triangle_indices, kBytesPerIndex);
+  ABSL_ASSIGN_OR_RETURN(std::optional<mesh_internal::AttributeBoundsArray>
+                            post_quantization_bounds,
+                        mesh_internal::ComputeAttributeBoundsFromPackedData(
+                            format, coding_params_array, vertex_data));
 
   return Mesh(format, std::move(coding_params_array),
-              std::move(attribute_bounds), std::move(vertex_data),
+              std::move(post_quantization_bounds), std::move(vertex_data),
               std::move(index_data));
 }
 
