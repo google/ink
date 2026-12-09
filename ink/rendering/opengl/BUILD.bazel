@@ -63,6 +63,11 @@ cc_library(
     deps = [
         ":gl_functions",
         "@abseil-cpp//absl/log:absl_check",
+        "@abseil-cpp//absl/status",
+        "@abseil-cpp//absl/status:status_macros",
+        "@abseil-cpp//absl/status:statusor",
+        "@abseil-cpp//absl/strings",
+        "@abseil-cpp//absl/types:span",
     ],
 )
 
@@ -93,6 +98,28 @@ cc_library(
         "//ink/geometry:mesh_packing_types",
         "@abseil-cpp//absl/base:core_headers",
         "@abseil-cpp//absl/strings:string_view",
+    ],
+)
+
+cc_library(
+    name = "gl_pipeline_resources",
+    srcs = ["gl_pipeline_resources.cc"],
+    hdrs = ["gl_pipeline_resources.h"],
+    deps = [
+        ":embedded_shaders",
+        ":gl_functions",
+        ":scoped_gl_state",
+        ":shader_uniforms",
+        "//ink/geometry:mesh",
+        "//ink/rendering/common:stroke_attribute_helpers",
+        "@abseil-cpp//absl/base:core_headers",
+        "@abseil-cpp//absl/container:flat_hash_map",
+        "@abseil-cpp//absl/status",
+        "@abseil-cpp//absl/status:status_macros",
+        "@abseil-cpp//absl/status:statusor",
+        "@abseil-cpp//absl/strings",
+        "@abseil-cpp//absl/synchronization",
+        "@abseil-cpp//absl/types:span",
     ],
 )
 
@@ -167,6 +194,7 @@ build_test(
     targets = [
         ":embedded_shaders",
         ":gl_functions",
+        ":gl_pipeline_resources",
         ":opengl_renderer",
         ":opengl_texture_store",
         ":scoped_gl_state",

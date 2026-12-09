@@ -16,8 +16,12 @@
 #define INK_RENDERING_OPENGL_SCOPED_GL_STATE_H_
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 
+#include "absl/status/status.h"
+#include "absl/status/statusor.h"
+#include "absl/types/span.h"
 #include "ink/rendering/opengl/gl_functions.h"
 
 namespace ink::rendering::opengl_internal {
@@ -73,6 +77,35 @@ class ScopedGlState {
   // Resets pixel unpack buffer binding and unpack parameters for tightly packed
   // client-memory `glTexImage2D` uploads.
   void ResetPixelUnpackForUpload();
+
+  // Compiles `vertex_source` and `fragment_source` and links them into a new
+  // program object without mutating global GL context bindings.
+  absl::StatusOr<GlUint> CreateShaderProgram(const char* vertex_source,
+                                             const char* fragment_source);
+  void DeleteProgram(GlUint program);
+  absl::Status BindUniformBlock(GlUint program, const char* block_name,
+                                GlUint binding_point);
+  // Binds `program` via `UseProgram` (restored on scope exit) and sets an
+  // integer uniform if `uniform_name` is active in `program`.
+  void SetProgramUniform1i(GlUint program, const char* uniform_name,
+                           GlInt value);
+
+  // Vertex array and buffer lifecycle, upload, and attribute configuration
+  // helpers. `UploadElementArrayBuffer`, `DisableVertexAttribArray`, and
+  // `SetVertexAttribPointer` operate on the renderer-owned VAO currently bound
+  // via `BindVertexArray`.
+  GlUint GenVertexArray();
+  GlUint GenBuffer();
+  void DeleteVertexArrays(absl::Span<const GlUint> vaos);
+  void DeleteBuffers(absl::Span<const GlUint> buffers);
+  void UploadArrayBuffer(GlUint buffer, absl::Span<const std::byte> data,
+                         GlEnum usage);
+  void UploadElementArrayBuffer(GlUint buffer, absl::Span<const std::byte> data,
+                                GlEnum usage);
+  void DisableVertexAttribArray(GlUint location);
+  void SetVertexAttribPointer(GlUint location, GlInt size, GlEnum type,
+                              GlBoolean normalized, GlSizei stride,
+                              uintptr_t byte_offset);
 
  private:
   class Capability {
@@ -233,6 +266,10 @@ class ScopedGlState {
     GlEnum pname_;
     GlInt saved_ = 0;
   };
+
+  // Retained privately without a public accessor so callers inside a scope
+  // cannot bypass tracked state mutations with raw `GlFunctions` calls.
+  const GlFunctions& gl_;
 
   // Member declaration order determines reverse-order destruction:
   // - `element_array_buffer_` is declared before `vao_` so `vao_` is restored

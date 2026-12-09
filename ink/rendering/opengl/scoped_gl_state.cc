@@ -14,12 +14,46 @@
 
 #include "ink/rendering/opengl/scoped_gl_state.h"
 
+#include <cstddef>
 #include <cstdint>
+#include <string>
 
 #include "absl/log/absl_check.h"
+#include "absl/status/status.h"
+#include "absl/status/status_macros.h"
+#include "absl/status/statusor.h"
+#include "absl/strings/str_cat.h"
+#include "absl/types/span.h"
 #include "ink/rendering/opengl/gl_functions.h"
 
 namespace ink::rendering::opengl_internal {
+namespace {
+
+absl::StatusOr<GlUint> CompileShader(const GlFunctions& gl, GlEnum type,
+                                     const char* source) {
+  GlUint shader = gl.create_shader(type);
+  if (shader == 0) {
+    return absl::InternalError("glCreateShader returned 0.");
+  }
+  gl.shader_source(shader, 1, &source, nullptr);
+  gl.compile_shader(shader);
+  GlInt compiled = 0;
+  gl.get_shaderiv(shader, kGlCompileStatus, &compiled);
+  if (compiled == 0) {
+    GlInt log_len = 0;
+    gl.get_shaderiv(shader, kGlInfoLogLength, &log_len);
+    std::string log(log_len > 0 ? static_cast<size_t>(log_len) : 0, '\0');
+    if (log_len > 0) {
+      gl.get_shader_info_log(shader, log_len, nullptr, log.data());
+    }
+    gl.delete_shader(shader);
+    return absl::InternalError(
+        absl::StrCat("Failed to compile GLSL ES 3.00 shader: ", log));
+  }
+  return shader;
+}
+
+}  // namespace
 
 ScopedGlState::Capability::Capability(const GlFunctions& gl, GlEnum cap)
     : gl_(gl), cap_(cap), saved_(gl_.is_enabled(cap_)) {}
@@ -243,7 +277,8 @@ void ScopedGlState::PixelUnpackParam::Set(GlInt value) {
 }
 
 ScopedGlState::ScopedGlState(const GlFunctions& gl)
-    : program_(gl),
+    : gl_(gl),
+      program_(gl),
       element_array_buffer_(gl, kGlElementArrayBuffer,
                             kGlElementArrayBufferBinding),
       vao_(gl),
@@ -354,6 +389,125 @@ void ScopedGlState::ResetPixelUnpackForUpload() {
   unpack_row_length_.Set(0);
   unpack_skip_rows_.Set(0);
   unpack_skip_pixels_.Set(0);
+}
+
+absl::StatusOr<GlUint> ScopedGlState::CreateShaderProgram(
+    const char* vertex_source, const char* fragment_source) {
+  ABSL_ASSIGN_OR_RETURN(GlUint vert,
+                        CompileShader(gl_, kGlVertexShader, vertex_source));
+  absl::StatusOr<GlUint> frag =
+      CompileShader(gl_, kGlFragmentShader, fragment_source);
+  if (!frag.ok()) {
+    gl_.delete_shader(vert);
+    return frag.status();
+  }
+
+  GlUint program = gl_.create_program();
+  if (program == 0) {
+    gl_.delete_shader(vert);
+    gl_.delete_shader(*frag);
+    return absl::InternalError("glCreateProgram returned 0.");
+  }
+  gl_.attach_shader(program, vert);
+  gl_.attach_shader(program, *frag);
+  gl_.link_program(program);
+  gl_.delete_shader(vert);
+  gl_.delete_shader(*frag);
+
+  GlInt linked = 0;
+  gl_.get_programiv(program, kGlLinkStatus, &linked);
+  if (linked == 0) {
+    GlInt log_len = 0;
+    gl_.get_programiv(program, kGlInfoLogLength, &log_len);
+    std::string log(log_len > 0 ? static_cast<size_t>(log_len) : 0, '\0');
+    if (log_len > 0) {
+      gl_.get_program_info_log(program, log_len, nullptr, log.data());
+    }
+    gl_.delete_program(program);
+    return absl::InternalError(
+        absl::StrCat("Failed to link GLSL ES 3.00 program: ", log));
+  }
+  return program;
+}
+
+void ScopedGlState::DeleteProgram(GlUint program) {
+  if (program != 0) {
+    gl_.delete_program(program);
+  }
+}
+
+absl::Status ScopedGlState::BindUniformBlock(GlUint program,
+                                             const char* block_name,
+                                             GlUint binding_point) {
+  GlUint block_index = gl_.get_uniform_block_index(program, block_name);
+  if (block_index == kGlInvalidIndex) {
+    return absl::InternalError(absl::StrCat(
+        "GLSL ES 3.00 program is missing uniform block: ", block_name));
+  }
+  gl_.uniform_block_binding(program, block_index, binding_point);
+  return absl::OkStatus();
+}
+
+void ScopedGlState::SetProgramUniform1i(GlUint program,
+                                        const char* uniform_name, GlInt value) {
+  UseProgram(program);
+  GlInt loc = gl_.get_uniform_location(program, uniform_name);
+  if (loc >= 0) {
+    gl_.uniform1i(loc, value);
+  }
+}
+
+GlUint ScopedGlState::GenVertexArray() {
+  GlUint vao = 0;
+  gl_.gen_vertex_arrays(1, &vao);
+  return vao;
+}
+
+GlUint ScopedGlState::GenBuffer() {
+  GlUint buffer = 0;
+  gl_.gen_buffers(1, &buffer);
+  return buffer;
+}
+
+void ScopedGlState::DeleteVertexArrays(absl::Span<const GlUint> vaos) {
+  if (!vaos.empty()) {
+    gl_.delete_vertex_arrays(static_cast<GlSizei>(vaos.size()), vaos.data());
+  }
+}
+
+void ScopedGlState::DeleteBuffers(absl::Span<const GlUint> buffers) {
+  if (!buffers.empty()) {
+    gl_.delete_buffers(static_cast<GlSizei>(buffers.size()), buffers.data());
+  }
+}
+
+void ScopedGlState::UploadArrayBuffer(GlUint buffer,
+                                      absl::Span<const std::byte> data,
+                                      GlEnum usage) {
+  BindArrayBuffer(buffer);
+  gl_.buffer_data(kGlArrayBuffer, static_cast<GlSizeiptr>(data.size()),
+                  data.data(), usage);
+}
+
+void ScopedGlState::UploadElementArrayBuffer(GlUint buffer,
+                                             absl::Span<const std::byte> data,
+                                             GlEnum usage) {
+  BindElementArrayBuffer(buffer);
+  gl_.buffer_data(kGlElementArrayBuffer, static_cast<GlSizeiptr>(data.size()),
+                  data.data(), usage);
+}
+
+void ScopedGlState::DisableVertexAttribArray(GlUint location) {
+  gl_.disable_vertex_attrib_array(location);
+}
+
+void ScopedGlState::SetVertexAttribPointer(GlUint location, GlInt size,
+                                           GlEnum type, GlBoolean normalized,
+                                           GlSizei stride,
+                                           uintptr_t byte_offset) {
+  gl_.enable_vertex_attrib_array(location);
+  gl_.vertex_attrib_pointer(location, size, type, normalized, stride,
+                            reinterpret_cast<const void*>(byte_offset));
 }
 
 }  // namespace ink::rendering::opengl_internal
