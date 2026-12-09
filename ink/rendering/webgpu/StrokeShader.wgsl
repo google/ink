@@ -218,6 +218,7 @@ const TEXTURE_MAPPING_MODE_TILING: u32 = 0u;
 const TEXTURE_MAPPING_MODE_STAMPING: u32 = 1u;
 // LINT.ThenChange(
 //   ../metal/metal_renderer.cc:texture_mapping_modes,
+//   ../opengl/shader_uniforms.cc:texture_mapping_modes,
 //   webgpu_renderer.cc:texture_mapping_modes
 // )
 

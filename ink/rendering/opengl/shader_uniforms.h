@@ -16,9 +16,17 @@
 #define INK_RENDERING_OPENGL_SHADER_UNIFORMS_H_
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 
+#include "absl/base/attributes.h"
+#include "absl/strings/string_view.h"
+#include "ink/brush/brush.h"
 #include "ink/brush/brush_paint.h"
+#include "ink/color/color.h"
+#include "ink/geometry/affine_transform.h"
+#include "ink/geometry/mesh.h"
+#include "ink/rendering/opengl/gl_functions.h"
 
 namespace ink::rendering::opengl_internal {
 
@@ -91,6 +99,61 @@ struct alignas(16) Uniforms {
 //   ../webgpu/webgpu_renderer.h:uniforms,
 //   ../metal/metal_renderer.h:uniforms
 // )
+
+// Number of `BrushPaint::TextureWrap` modes (`kRepeat`, `kMirror`, `kClamp`).
+// LINT.IfChange(texture_wrap)
+inline constexpr size_t kWrapModeCount = 3;
+// LINT.ThenChange(
+//   ../../brush/brush_paint.h:texture_wrap,
+//   shader_uniforms.cc:texture_wrap
+// )
+
+// CPU-side texture layer lookup metadata paired with its GPU uniform block.
+struct TextureLayerParams {
+  // Non-owning view into the source `BrushPaint::TilingTexture` or
+  // `BrushPaint::StampingTexture`'s `client_texture_id`; must not outlive that
+  // source texture object.
+  absl::string_view client_id;
+  BrushPaint::TextureWrap wrap_x = BrushPaint::TextureWrap::kRepeat;
+  BrushPaint::TextureWrap wrap_y = BrushPaint::TextureWrap::kRepeat;
+  ShaderTextureLayer shader_params{};
+
+  friend bool operator==(const TextureLayerParams&,
+                         const TextureLayerParams&) = default;
+};
+
+// Converts a 2D `AffineTransform` into a column-major 4x4 matrix.
+std::array<float, 16> AffineTransformToMat4(const AffineTransform& t);
+
+// Converts a Y-up NDC projection transform (`y=0 -> +1`, `y=height -> -1`) for
+// the GLSL vertex shader.
+std::array<float, 16> CanvasToNdcForGlsl(const AffineTransform& t);
+
+// Applies `paint.color_functions` to `brush.GetColor()`.
+Color EvaluateCoatColor(const Brush& brush, const BrushPaint& paint);
+
+// Packs `color` into `[ok_L, ok_a, ok_b, alpha]` for `Uniforms::color_oklab`.
+std::array<float, 4> MakeColorOklabUniform(const Color& color);
+
+// Returns `[offset_x, scale_x, offset_y, scale_y]` for a packed 2D mesh
+// attribute, or zeros when `attribute_index < 0` or has fewer than 2
+// components.
+std::array<float, 4> GetMeshUnpackingTransform(const Mesh& mesh,
+                                               int attribute_index);
+
+// Maps `BrushPaint::TextureWrap` to a dense `[0, kWrapModeCount)` index.
+size_t WrapModeIndex(BrushPaint::TextureWrap wrap);
+
+// Maps `BrushPaint::TextureWrap` to the corresponding OpenGL ES 3.0 wrap enum.
+GlInt WrapModeToGl(BrushPaint::TextureWrap wrap);
+
+// Packs a `BrushPaint::TilingTexture` or `BrushPaint::StampingTexture` layer
+// into `TextureLayerParams`. The returned `client_id` borrows from `tiling` or
+// `stamping`.
+TextureLayerParams TextureToLayoutParams(
+    const BrushPaint::TilingTexture& tiling ABSL_ATTRIBUTE_LIFETIME_BOUND);
+TextureLayerParams TextureToLayoutParams(
+    const BrushPaint::StampingTexture& stamping ABSL_ATTRIBUTE_LIFETIME_BOUND);
 
 }  // namespace ink::rendering::opengl_internal
 

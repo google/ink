@@ -80,9 +80,19 @@ cc_library(
 
 cc_library(
     name = "shader_uniforms",
+    srcs = ["shader_uniforms.cc"],
     hdrs = ["shader_uniforms.h"],
     deps = [
+        ":gl_functions",
+        "//ink/brush",
         "//ink/brush:brush_paint",
+        "//ink/brush:color_function",
+        "//ink/color",
+        "//ink/geometry:affine_transform",
+        "//ink/geometry:mesh",
+        "//ink/geometry:mesh_packing_types",
+        "@abseil-cpp//absl/base:core_headers",
+        "@abseil-cpp//absl/strings:string_view",
     ],
 )
 
@@ -122,6 +132,32 @@ cc_test(
     deps = [
         ":opengl_texture_store",
         "@abseil-cpp//absl/strings:string_view",
+        "@googletest//:gtest_main",
+    ],
+)
+
+cc_test(
+    name = "shader_uniforms_test",
+    srcs = ["shader_uniforms_test.cc"],
+    deps = [
+        ":gl_functions",
+        ":shader_uniforms",
+        "//ink/brush",
+        "//ink/brush:brush_paint",
+        "//ink/brush:color_function",
+        "//ink/brush:stock_brushes",
+        "//ink/color",
+        "//ink/geometry:affine_transform",
+        "//ink/geometry:angle",
+        "//ink/geometry:mesh",
+        "//ink/geometry:mesh_packing_types",
+        "//ink/geometry:vec",
+        "//ink/strokes:stroke",
+        "//ink/strokes/input:stroke_input",
+        "//ink/strokes/input:stroke_input_batch",
+        "//ink/types:duration",
+        "@abseil-cpp//absl/status:status_matchers",
+        "@abseil-cpp//absl/status:statusor",
         "@googletest//:gtest_main",
     ],
 )
