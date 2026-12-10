@@ -559,12 +559,26 @@ fn ubyte4AsF32To4xF32In0To255(ubyte4AsF32: f32) -> vec4<f32> {
 }
 
 // LINT.IfChange(srgb_transfer_function)
-fn linearChannelToSrgb(c: f32) -> f32 {
-  let clamped = clamp(c, 0.0, 1.0);
-  if (clamped <= 0.0031308) {
-    return clamped * 12.92;
-  }
-  return 1.055 * pow(clamped, 1.0 / 2.4) - 0.055;
+// Encodes linear RGB channel values in [0, 1] using the IEC 61966-2-1 sRGB OETF
+// (inverse of the EOTF defined by `kSrgbA`..`kSrgbG` in
+// `../../color/color_space.cc`):
+//   OETF(c) = 12.92 * c                     if c <= 0.0031308
+//             1.055 * c^(1 / 2.4) - 0.055   if c >  0.0031308
+// The linear toe avoids an infinite derivative at 0. `SRGB_LINEAR_THRESHOLD`
+// (`kSrgbC * kSrgbD` ~= 0.04045 / 12.92) is the crossover between the linear
+// segment (slope 12.92 = 1 / kSrgbC) and the power segment (scale 1.055 =
+// 1 / kSrgbA, offset 0.055 = kSrgbB / kSrgbA, inverse gamma 1 / 2.4 =
+// 1 / kSrgbG).
+fn linearRgbToSrgb(rgb: vec3<f32>) -> vec3<f32> {
+  const SRGB_LINEAR_THRESHOLD: f32 = 0.0031308;
+  let clamped = clamp(rgb, vec3<f32>(0.0), vec3<f32>(1.0));
+  let threshold = vec3<f32>(SRGB_LINEAR_THRESHOLD);
+  // Clamp the pow() base away from zero so GLSL ES 3.00 drivers that lower
+  // pow(x, y) via exp2(y * log2(x)) cannot produce NaN in the discarded lane.
+  let safeBase = max(clamped, threshold);
+  let low = clamped * 12.92;
+  let high = 1.055 * pow(safeBase, vec3<f32>(1.0 / 2.4)) - 0.055;
+  return select(high, low, clamped <= threshold);
 }
 // LINT.ThenChange(../../color/color_space.cc:srgb_gamma_encode)
 
@@ -573,12 +587,7 @@ fn encodePremulLinearToSrgb(premulLinear: vec4<f32>) -> vec4<f32> {
     return vec4<f32>(0.0, 0.0, 0.0, 0.0);
   }
   let straight = premulLinear.rgb / premulLinear.a;
-  let srgb = vec3<f32>(
-    linearChannelToSrgb(straight.r),
-    linearChannelToSrgb(straight.g),
-    linearChannelToSrgb(straight.b)
-  );
-  return vec4<f32>(srgb * premulLinear.a, premulLinear.a);
+  return vec4<f32>(linearRgbToSrgb(straight) * premulLinear.a, premulLinear.a);
 }
 
 fn finalizeVertexOut(
@@ -834,20 +843,32 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4<f32> {
       uniforms.sideDerivativeAndLabelOffset >= 0 &&
       uniforms.forwardDerivativeAndLabelOffset >= 0;
 
-  var color = convertOklabToLinearSrgb(in.color);
-  color = vec4<f32>(color.rgb * color.a, color.a);
+  let straightColor = convertOklabToLinearSrgb(in.color);
+  var alpha = straightColor.a;
   if (aaEnabled) {
-    color *= simulatedPixelCoverage(in.aaPixelsPerDimension,
+    alpha *= simulatedPixelCoverage(in.aaPixelsPerDimension,
                                     in.aaNormalizedToEdgeLRFB,
                                     in.aaOutsetPixelsLRFB);
   }
 
   if (uniforms.textureLayerCount == 0u) {
     if (uniforms.encodeOutputAsSrgb != 0u) {
-      return encodePremulLinearToSrgb(color);
+      let encoded = vec4<f32>(linearRgbToSrgb(straightColor.rgb) * alpha, alpha);
+      // WGSL requires `textureSample()` (called in the textured loop below) to
+      // execute in uniform control flow so implicit screen-space derivatives
+      // stay valid across 2x2 pixel quads. Because `alpha` varies per fragment,
+      // writing `if (alpha <= 0.0) { return ...; }` causes WGSL static
+      // uniformity analysis to reject the `textureSample()` calls below, even
+      // though this `textureLayerCount == 0u` block returns on all paths. The
+      // other early `return` immediately below is accepted because it is only
+      // gated on the uniform `textureLayerCount` and `encodeOutputAsSrgb`
+      // fields (and `encodePremulLinearToSrgb()` runs after all sampling).
+      // `select()` avoids branching on `alpha` for control flow.
+      return select(vec4<f32>(0.0, 0.0, 0.0, 0.0), encoded, alpha > 0.0);
     }
-    return color;
+    return vec4<f32>(straightColor.rgb * alpha, alpha);
   }
+  let color = vec4<f32>(straightColor.rgb * alpha, alpha);
 
   var blendedTexColor: vec4<f32>;
   for (var layerIndex = 0u; layerIndex < uniforms.textureLayerCount; layerIndex++) {
