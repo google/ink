@@ -19,8 +19,15 @@
 
 namespace ink::rendering::metal_objc {
 
-inline constexpr uint8_t kCompiledMetalShaderBytes[] = {
-#include "ink/rendering/metal/ink_metal_shaders.bytes"
+// Vertex and fragment shaders are compiled into separate Metal libraries so
+// non-static helper functions emitted independently per entry point by Tint do
+// not collide at metallib link time.
+inline constexpr uint8_t kCompiledMetalVertexShaderBytes[] = {
+#include "ink/rendering/metal/ink_metal_vertex_shader.bytes"
+};
+
+inline constexpr uint8_t kCompiledMetalFragmentShaderBytes[] = {
+#include "ink/rendering/metal/ink_metal_fragment_shader.bytes"
 };
 
 }  // namespace ink::rendering::metal_objc

@@ -515,19 +515,13 @@ fn calculateAntialiasingAndPositionOutset(
 fn targetAntialiasingPixelOutset(widthInPixels: f32) -> f32 {
   return mix(0.5, 0.707107, saturate(2.0 * (widthInPixels - 0.5)));
 }
-
-// Duplicate of the above function, but with a different name, so that we can
-// use it in the fragment shader without causing a redefinition error.
-fn targetAntialiasingPixelOutsetFrag(widthInPixels: f32) -> f32 {
-  return mix(0.5, 0.707107, saturate(2.0 * (widthInPixels - 0.5)));
-}
-// LINT.ThenChange(../skia/common_internal/sksl_common_shader_helper_functions.h:target_antialiasing_pixel_outset_frag)
+// LINT.ThenChange(../skia/common_internal/sksl_common_shader_helper_functions.h:target_antialiasing_pixel_outset)
 
 // LINT.IfChange(simulated_pixel_coverage)
 fn simulatedPixelCoverage(pixelsPerDimension: vec2<f32>,
                           normalizedToEdgeLRFB: vec4<f32>,
                           outsetPixelsLRFB: vec4<f32>) -> f32 {
-  let targetOutset = targetAntialiasingPixelOutsetFrag(pixelsPerDimension.x);
+  let targetOutset = targetAntialiasingPixelOutset(pixelsPerDimension.x);
   let fromEdge = vec4<f32>(1.0) - normalizedToEdgeLRFB;
   let outset = min(outsetPixelsLRFB / max(fromEdge, vec4<f32>(0.000001)), vec4<f32>(targetOutset));
   let adjustedPixels = pixelsPerDimension + outset.xz + outset.yw;

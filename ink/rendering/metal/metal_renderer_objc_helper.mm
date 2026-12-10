@@ -21,11 +21,14 @@
 #import <MetalKit/MetalKit.h>
 #import <UIKit/UIKit.h>
 
+#include <cstdint>
 #import <functional>
 
 #include "absl/status/status.h"
+#include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/str_cat.h"
+#include "absl/types/span.h"
 #include "ink/brush/brush_paint.h"
 #include "ink/geometry/mesh.h"
 #import "ink/rendering/metal/INKTextureImageSource.h"
@@ -178,6 +181,27 @@ MTLSamplerAddressMode TextureWrapToMTLSamplerAddressMode(BrushPaint::TextureWrap
   }
 }
 
+absl::StatusOr<id<MTLFunction>> LoadShaderFunction(id<MTLDevice> device,
+                                                   absl::Span<const uint8_t> shader_bytes,
+                                                   NSString* function_name) {
+  dispatch_data_t shader_data = dispatch_data_create(shader_bytes.data(), shader_bytes.size(),
+                                                     /*queue=*/nullptr,
+                                                     /*destructor=*/nullptr);
+  NSError* error = nil;
+  id<MTLLibrary> library = [device newLibraryWithData:shader_data error:&error];
+  if (library == nil) {
+    return absl::InternalError(absl::StrCat(
+        "Failed to create Metal shader library for ", function_name.UTF8String,
+        error != nil ? ": " : "", error != nil ? error.localizedDescription.UTF8String : ""));
+  }
+  id<MTLFunction> function = [library newFunctionWithName:function_name];
+  if (function == nil) {
+    return absl::InternalError(
+        absl::StrCat("Failed to load Metal shader function ", function_name.UTF8String));
+  }
+  return function;
+}
+
 absl::StatusOr<std::unique_ptr<void, std::function<void(void*)>>> CreateINKMetalRendererState(
     id<MTLDevice> device, MTLPixelFormat color_pixel_format, MTLPixelFormat stencil_pixel_format,
     std::optional<int> sample_count, id<INKTextureImageSource> texture_bitmap_store) {
@@ -185,24 +209,12 @@ absl::StatusOr<std::unique_ptr<void, std::function<void(void*)>>> CreateINKMetal
     return absl::InvalidArgumentError("Device cannot be nil");
   }
 
-  dispatch_data_t shader_data =
-      dispatch_data_create(kCompiledMetalShaderBytes, std::size(kCompiledMetalShaderBytes),
-                           /*queue=*/nullptr,
-                           /*destructor=*/nullptr);
-  NSError* error = nil;
-  id<MTLLibrary> shader_library = [device newLibraryWithData:shader_data error:&error];
-  if (!shader_library) {
-    return absl::InternalError(absl::StrCat("Failed to create Metal shader library",
-                                            error ? ": " : "",
-                                            error ? error.localizedDescription.UTF8String : ""));
-  }
-  id<MTLFunction> vertex_function =
-      [shader_library newFunctionWithName:@"vertexMainWebGpuAndMetal"];
-  id<MTLFunction> fragment_function = [shader_library newFunctionWithName:@"fragmentMain"];
-  if (!vertex_function || !fragment_function) {
-    return absl::InternalError(
-        "Failed to load vertexMainWebGpuAndMetal or fragmentMain shader functions");
-  }
+  ABSL_ASSIGN_OR_RETURN(
+      id<MTLFunction> vertex_function,
+      LoadShaderFunction(device, kCompiledMetalVertexShaderBytes, @"vertexMainWebGpuAndMetal"));
+  ABSL_ASSIGN_OR_RETURN(
+      id<MTLFunction> fragment_function,
+      LoadShaderFunction(device, kCompiledMetalFragmentShaderBytes, @"fragmentMain"));
 
   MTLRenderPipelineDescriptor* pipeline_descriptor = [[MTLRenderPipelineDescriptor alloc] init];
   pipeline_descriptor.vertexFunction = vertex_function;
@@ -223,6 +235,7 @@ absl::StatusOr<std::unique_ptr<void, std::function<void(void*)>>> CreateINKMetal
     pipeline_descriptor.rasterSampleCount = sample_count.value();
   }
 
+  NSError* error = nil;
   id<MTLRenderPipelineState> pipeline_state =
       [device newRenderPipelineStateWithDescriptor:pipeline_descriptor error:&error];
   if (!pipeline_state) {
