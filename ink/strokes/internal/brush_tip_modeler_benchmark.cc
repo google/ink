@@ -79,10 +79,11 @@ void BM_BrushTipModeler(benchmark::State& state) {
   for (auto s : state) {
     std::vector<BrushTipModeler> modelers(brush.CoatCount());
     for (size_t i = 0; i < brush.CoatCount(); ++i) {
-      modelers[i].StartStroke(&brush.GetCoats().at(0).tip, brush_size);
+      modelers[i].StartStroke(&brush.GetCoats().at(i).tip, brush_size);
       modelers[i].UpdateStroke(input_modeler.GetState(),
                                input_modeler.GetModeledInputs());
     }
+    benchmark::DoNotOptimize(modelers);
   }
 }
 BENCHMARK(BM_BrushTipModeler)->Apply(TestCases);
