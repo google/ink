@@ -19,6 +19,23 @@ package(
 )
 
 cc_library(
+    name = "brush_behavior",
+    srcs = ["brush_behavior.cc"],
+    hdrs = ["brush_behavior.h"],
+    deps = [
+        ":easing_function",
+        "//ink/brush:brush_behavior",
+        "//ink/brush:easing_function",
+        "//ink/storage/proto:brush_family_cc_proto",
+        "//ink/storage/proto:stroke_input_batch_cc_proto",
+        "@abseil-cpp//absl/status",
+        "@abseil-cpp//absl/status:status_macros",
+        "@abseil-cpp//absl/status:statusor",
+        "@abseil-cpp//absl/strings",
+    ],
+)
+
+cc_library(
     name = "brush_paint",
     srcs = ["brush_paint.cc"],
     hdrs = ["brush_paint.h"],
@@ -51,5 +68,20 @@ cc_library(
         "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:status_macros",
         "@abseil-cpp//absl/status:statusor",
+    ],
+)
+
+cc_library(
+    name = "easing_function",
+    srcs = ["easing_function.cc"],
+    hdrs = ["easing_function.h"],
+    deps = [
+        "//ink/brush:easing_function",
+        "//ink/geometry:point",
+        "//ink/storage/proto:brush_family_cc_proto",
+        "@abseil-cpp//absl/status",
+        "@abseil-cpp//absl/status:status_macros",
+        "@abseil-cpp//absl/status:statusor",
+        "@abseil-cpp//absl/strings",
     ],
 )
