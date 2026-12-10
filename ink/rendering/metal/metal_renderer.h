@@ -105,8 +105,10 @@ class MetalRenderer {
     // =========================================================================
     // 16 byte multiples each
     // =========================================================================
-    simd_float4x4 object_to_canvas_transform;  // 64 bytes
-    simd_float4x4 projection_transform;        // 64 bytes
+    simd_float4x4 object_to_ndc_transform;  // 64 bytes
+    // Column-major upper-left 2x2 of the affine object-to-canvas transform:
+    // (m00, m01, m10, m11).
+    simd_float4 object_to_canvas_linear;  // 16 bytes
 
     // =========================================================================
     // 16 bytes each

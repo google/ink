@@ -75,6 +75,10 @@ std::array<float, 16> AffineTransformToMat4(const AffineTransform& t) {
   };
 }
 
+std::array<float, 4> AffineTransformLinearToVec4(const AffineTransform& t) {
+  return {t.M00(), t.M01(), t.M10(), t.M11()};
+}
+
 Color EvaluateCoatColor(const Brush& brush, const BrushPaint& paint) {
   return ColorFunction::ApplyAll(paint.color_functions, brush.GetColor());
 }
@@ -705,8 +709,10 @@ absl::Status WebGpuRenderer::Draw(const InProgressStroke& in_progress_stroke,
               animator_clock_state, brush->GetFamily(), paint,
               inputs.GetBasePaintAnimationPhase());
       Uniforms uniforms{
-          .object_to_canvas_transform = AffineTransformToMat4(object_to_canvas),
-          .projection_transform = AffineTransformToMat4(canvas_to_ndc),
+          .object_to_ndc_transform =
+              AffineTransformToMat4(canvas_to_ndc * object_to_canvas),
+          .object_to_canvas_linear =
+              AffineTransformLinearToVec4(object_to_canvas),
           .color_oklab = MakeColorOklabUniform(coat_color),
           .position_unpacking_transform = {0.0f, 0.0f, 0.0f, 0.0f},
           .side_derivative_unpacking_transform = {0.0f, 0.0f, 0.0f, 0.0f},
@@ -819,8 +825,10 @@ absl::Status WebGpuRenderer::Draw(const Stroke& stroke,
               inputs.GetBasePaintAnimationPhase());
 
       Uniforms uniforms{
-          .object_to_canvas_transform = AffineTransformToMat4(object_to_canvas),
-          .projection_transform = AffineTransformToMat4(canvas_to_ndc),
+          .object_to_ndc_transform =
+              AffineTransformToMat4(canvas_to_ndc * object_to_canvas),
+          .object_to_canvas_linear =
+              AffineTransformLinearToVec4(object_to_canvas),
           .color_oklab = color_oklab,
           .vertex_stride = vertex_stride,
           .position_and_opacity_shift_offset = position_offset,

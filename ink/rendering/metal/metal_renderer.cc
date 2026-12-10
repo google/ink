@@ -15,7 +15,10 @@
 #include "ink/rendering/metal/metal_renderer.h"
 
 #include <simd/matrix.h>
+#include <simd/types.h>
 #include <simd/vector.h>
+#include <simd/vector_make.h>
+#include <simd/vector_types.h>
 
 #include <array>
 #include <cstddef>
@@ -94,6 +97,11 @@ InProgressStroke MakeClearStencilStroke() {
   stroke.FinishInputs();
   ABSL_CHECK_OK(stroke.UpdateShape(Duration32::Infinite()));
   return stroke;
+}
+
+simd_float4 MatrixUpperLeft2x2ToVec4(simd_float4x4 m) {
+  return simd_make_float4(m.columns[0].x, m.columns[0].y, m.columns[1].x,
+                          m.columns[1].y);
 }
 
 simd_float4 GetMeshUnpackingTransform(const Mesh& mesh, int attribute_index) {
@@ -261,8 +269,10 @@ void MetalRenderer::DrawWithStencilAlreadySet(
   }
 
   Uniforms uniforms{
-      .object_to_canvas_transform = object_to_canvas_transform,
-      .projection_transform = projection_transform,
+      .object_to_ndc_transform =
+          simd_mul(projection_transform, object_to_canvas_transform),
+      .object_to_canvas_linear =
+          MatrixUpperLeft2x2ToVec4(object_to_canvas_transform),
       .color_oklab = color_oklab_uniform,
       // Nothing to unpack for in-progress strokes.
       .position_unpacking_transform = simd_make_float4(0, 0, 0, 0),
@@ -429,8 +439,10 @@ void MetalRenderer::DrawWithStencilAlreadySet(
             : simd_make_float4(0, 0, 0, 0);
 
     Uniforms uniforms{
-        .object_to_canvas_transform = object_to_canvas_transform,
-        .projection_transform = projection_transform,
+        .object_to_ndc_transform =
+            simd_mul(projection_transform, object_to_canvas_transform),
+        .object_to_canvas_linear =
+            MatrixUpperLeft2x2ToVec4(object_to_canvas_transform),
         .color_oklab = color_oklab_uniform,
         .position_unpacking_transform = position_unpacking_transform,
         .side_derivative_unpacking_transform =

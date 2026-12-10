@@ -128,8 +128,10 @@ struct Uniforms {
   // ===========================================================================
   // 16 byte multiples each
   // ===========================================================================
-  objectToCanvasTransform: mat4x4<f32>,
-  projectionTransform: mat4x4<f32>,
+  objectToNdcTransform: mat4x4<f32>,
+  // Column-major upper-left 2x2 of the affine object-to-canvas transform:
+  // (m00, m01, m10, m11).
+  objectToCanvasLinear: vec4<f32>,
 
   // ===========================================================================
   // 16 bytes each
@@ -607,8 +609,8 @@ fn finalizeVertexOut(
 
   if (aaEnabled) {
     let objectToCanvasLinearComponent = mat2x2<f32>(
-      uniforms.objectToCanvasTransform[0].xy,
-      uniforms.objectToCanvasTransform[1].xy
+      uniforms.objectToCanvasLinear.xy,
+      uniforms.objectToCanvasLinear.zw
     );
 
     pos += calculateAntialiasingAndPositionOutset(
@@ -629,8 +631,7 @@ fn finalizeVertexOut(
 
   out.positionInStrokeCoords = pos;
   out.surfaceUV = surfaceUV;
-  out.position = uniforms.projectionTransform *
-    uniforms.objectToCanvasTransform * vec4<f32>(pos, 0.0, 1.0);
+  out.position = uniforms.objectToNdcTransform * vec4<f32>(pos, 0.0, 1.0);
 
   out.color =
       applyHCLAndOpacityShift(hclShift, opacityShift, uniforms.colorOklab);

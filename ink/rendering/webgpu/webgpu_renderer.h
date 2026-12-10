@@ -152,8 +152,8 @@ class WebGpuRenderer {
   // Uniform block matching `struct Uniforms` in `StrokeShader.wgsl`.
   // LINT.IfChange(uniforms)
   struct alignas(16) Uniforms {
-    std::array<float, 16> object_to_canvas_transform = {};
-    std::array<float, 16> projection_transform = {};
+    std::array<float, 16> object_to_ndc_transform = {};
+    std::array<float, 4> object_to_canvas_linear = {};
     std::array<float, 4> color_oklab = {};
     std::array<float, 4> position_unpacking_transform = {};
     std::array<float, 4> side_derivative_unpacking_transform = {};
