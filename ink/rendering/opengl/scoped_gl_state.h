@@ -107,6 +107,26 @@ class ScopedGlState {
                               GlBoolean normalized, GlSizei stride,
                               uintptr_t byte_offset);
 
+  // Uniform buffer, texture, sampler, framebuffer-query, and draw/clear
+  // operations routed through tracked bindings and unpack state.
+  bool IsDesktopGl() const;
+  void AllocateUniformBuffer(GlUint buffer, GlSizeiptr size, GlEnum usage);
+  void UpdateUniformBuffer(GlUint buffer, GlIntptr offset, GlSizeiptr size,
+                           const void* data);
+  GlUint GenTexture();
+  void DeleteTextures(absl::Span<const GlUint> textures);
+  // Binds `texture` on `unit` (< `kSavedTextureUnitCount`), resets pixel unpack
+  // state, uploads tightly packed RGBA8 pixels as `GL_SRGB8_ALPHA8`, and sets
+  // linear min/mag filtering.
+  void UploadLinearSrgbRgba8Texture(uint32_t unit, GlUint texture,
+                                    GlSizei width, GlSizei height,
+                                    const uint8_t* pixels);
+  GlUint CreateLinearSampler(GlInt wrap_s, GlInt wrap_t);
+  void DeleteSamplers(absl::Span<const GlUint> samplers);
+  bool IsDrawFramebufferSrgbEncoded(bool is_desktop_gl) const;
+  void ClearStencilBuffer(GlInt clear_value);
+  void DrawTriangles(GlUint vao, GlSizei index_count, GlEnum index_type);
+
  private:
   class Capability {
    public:

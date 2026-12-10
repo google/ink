@@ -15,15 +15,29 @@
 #ifndef INK_RENDERING_OPENGL_OPENGL_RENDERER_H_
 #define INK_RENDERING_OPENGL_OPENGL_RENDERER_H_
 
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 
 #include "absl/base/nullability.h"
+#include "absl/container/flat_hash_map.h"
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
+#include "absl/strings/string_view.h"
 #include "absl/time/time.h"
+#include "absl/types/span.h"
+#include "ink/brush/brush_paint.h"
 #include "ink/geometry/affine_transform.h"
+#include "ink/geometry/mesh.h"
+#include "ink/rendering/common/stroke_attribute_helpers.h"
+#include "ink/rendering/opengl/gl_functions.h"
+#include "ink/rendering/opengl/gl_pipeline_resources.h"
 #include "ink/rendering/opengl/opengl_texture_store.h"
+#include "ink/rendering/opengl/scoped_gl_state.h"
+#include "ink/rendering/opengl/shader_uniforms.h"
 #include "ink/strokes/in_progress_stroke.h"
 #include "ink/strokes/stroke.h"
 
@@ -94,9 +108,9 @@ class OpenGlRenderer {
 
   OpenGlRenderer(const OpenGlRenderer&) = delete;
   OpenGlRenderer& operator=(const OpenGlRenderer&) = delete;
-  OpenGlRenderer(OpenGlRenderer&&) noexcept;
-  OpenGlRenderer& operator=(OpenGlRenderer&&) noexcept;
-  ~OpenGlRenderer();
+  OpenGlRenderer(OpenGlRenderer&&) noexcept = default;
+  OpenGlRenderer& operator=(OpenGlRenderer&&) noexcept = default;
+  ~OpenGlRenderer() = default;
 
   // Draws an `InProgressStroke` into the currently bound framebuffer.
   //
@@ -136,10 +150,111 @@ class OpenGlRenderer {
   std::optional<int> GetSampleCount() const;
 
  private:
-  struct Impl;
-  explicit OpenGlRenderer(std::unique_ptr<Impl> impl);
+  // Wraps `GlFunctions` so `OpenGlRenderer` and `RendererGlResources` can only
+  // enter a `ScopedGlState` scope and cannot call raw GL entry points directly.
+  class GlScopeFactory {
+   public:
+    GlScopeFactory() = default;
+    explicit GlScopeFactory(const opengl_internal::GlFunctions& gl) : gl_(gl) {}
+    opengl_internal::ScopedGlState Enter() const {
+      return opengl_internal::ScopedGlState(gl_);
+    }
 
-  std::unique_ptr<Impl> impl_;
+   private:
+    opengl_internal::GlFunctions gl_{};
+  };
+
+  // Owns renderer-instance-scoped OpenGL ES 3.0 objects (shader program, UBO,
+  // placeholder texture, samplers, dynamic mesh buffers, uploaded textures, and
+  // deferred mesh cache). All GL operations accept a caller-owned
+  // `ScopedGlState&`.
+  class RendererGlResources {
+   public:
+    static absl::StatusOr<std::unique_ptr<RendererGlResources>> Create(
+        opengl_internal::ScopedGlState& gl_state,
+        absl_nullable std::shared_ptr<const OpenGlTextureStore> texture_store);
+
+    RendererGlResources(const RendererGlResources&) = delete;
+    RendererGlResources& operator=(const RendererGlResources&) = delete;
+    ~RendererGlResources();
+
+    void Destroy(opengl_internal::ScopedGlState& gl_state);
+    void FlushPendingMeshDeletions(opengl_internal::ScopedGlState& gl_state);
+
+    opengl_internal::GlUint UploadDynamicMesh(
+        opengl_internal::ScopedGlState& gl_state,
+        absl::Span<const std::byte> vertex_data,
+        absl::Span<const std::byte> index_data,
+        const StrokeAttributeTypesAndOffsets& offsets,
+        opengl_internal::GlSizei vertex_stride);
+    opengl_internal::GlUint GetOrCreateCachedMeshVao(
+        opengl_internal::ScopedGlState& gl_state, const Mesh& mesh,
+        const StrokeAttributeTypesAndOffsets& offsets,
+        opengl_internal::GlSizei vertex_stride);
+    void BindTexturesAndUploadUniforms(
+        opengl_internal::ScopedGlState& gl_state,
+        const opengl_internal::Uniforms& uniforms, const BrushPaint& paint);
+
+    opengl_internal::GlUint program() const { return program_; }
+    bool is_desktop_gl() const { return is_desktop_gl_; }
+
+   private:
+    struct CachedTexture {
+      opengl_internal::GlUint gl_texture_id = 0;
+      bool owned = false;
+    };
+
+    RendererGlResources(
+        const opengl_internal::ScopedGlState& gl_state,
+        absl_nullable std::shared_ptr<const OpenGlTextureStore> texture_store);
+
+    absl::Status Acquire(opengl_internal::ScopedGlState& gl_state);
+    opengl_internal::GlUint GetOrLoadTexture(
+        opengl_internal::ScopedGlState& gl_state, absl::string_view client_id);
+
+    absl_nullable std::shared_ptr<const OpenGlTextureStore> texture_store_;
+    bool is_desktop_gl_ = false;
+    opengl_internal::GlUint program_ = 0;
+    opengl_internal::GlUint ubo_ = 0;
+    opengl_internal::GlUint placeholder_texture_ = 0;
+    std::array<
+        std::array<opengl_internal::GlUint, opengl_internal::kWrapModeCount>,
+        opengl_internal::kWrapModeCount>
+        samplers_ = {};
+    opengl_internal::GlUint dynamic_vao_ = 0;
+    opengl_internal::GlUint dynamic_vbo_ = 0;
+    opengl_internal::GlUint dynamic_ebo_ = 0;
+    absl::flat_hash_map<std::string, CachedTexture> uploaded_textures_;
+    opengl_internal::GlMeshCache mesh_cache_;
+    bool destroyed_ = false;
+  };
+
+  OpenGlRenderer(GlScopeFactory gl_scope, Options options,
+                 std::unique_ptr<RendererGlResources> resources);
+
+  absl::Status Draw(opengl_internal::ScopedGlState& gl_state,
+                    const InProgressStroke& in_progress_stroke,
+                    const AffineTransform& object_to_canvas,
+                    const AffineTransform& canvas_to_ndc,
+                    absl::Duration animator_clock_state);
+  absl::Status Draw(opengl_internal::ScopedGlState& gl_state,
+                    const Stroke& stroke,
+                    const AffineTransform& object_to_canvas,
+                    const AffineTransform& canvas_to_ndc,
+                    absl::Duration animator_clock_state);
+  uint32_t ResolveEncodeOutputAsSrgb(
+      const opengl_internal::ScopedGlState& gl_state) const;
+  void SetupCommonPipelineState(opengl_internal::ScopedGlState& gl_state) const;
+  void ConfigureStencilForPaint(opengl_internal::ScopedGlState& gl_state,
+                                const BrushPaint& paint) const;
+  absl::Status DrawMesh(opengl_internal::ScopedGlState& gl_state,
+                        const opengl_internal::Uniforms& uniforms,
+                        const BrushPaint& paint, opengl_internal::GlUint vao,
+                        size_t index_stride, uint32_t index_count);
+
+  GlScopeFactory gl_scope_;
+  Options options_;
+  std::unique_ptr<RendererGlResources> resources_;
 };
 
 }  // namespace ink::rendering::opengl

@@ -22,12 +22,19 @@
 #include "absl/status/status.h"
 #include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
+#include "absl/strings/match.h"
 #include "absl/strings/str_cat.h"
 #include "absl/types/span.h"
 #include "ink/rendering/opengl/gl_functions.h"
 
 namespace ink::rendering::opengl_internal {
 namespace {
+
+// Desktop OpenGL 4.3+ constants not in OpenGL ES 3.0.
+constexpr GlEnum kGlFrontLeft = 0x0400;
+constexpr GlEnum kGlBackLeft = 0x0402;
+constexpr GlEnum kGlDoublebuffer = 0x0C32;
+constexpr GlEnum kGlFramebufferSrgb = 0x8DB9;
 
 absl::StatusOr<GlUint> CompileShader(const GlFunctions& gl, GlEnum type,
                                      const char* source) {
@@ -508,6 +515,113 @@ void ScopedGlState::SetVertexAttribPointer(GlUint location, GlInt size,
   gl_.enable_vertex_attrib_array(location);
   gl_.vertex_attrib_pointer(location, size, type, normalized, stride,
                             reinterpret_cast<const void*>(byte_offset));
+}
+
+bool ScopedGlState::IsDesktopGl() const {
+  const char* version_cstr =
+      reinterpret_cast<const char*>(gl_.get_string(kGlVersion));
+  return version_cstr != nullptr &&
+         !absl::StartsWith(version_cstr, "OpenGL ES ");
+}
+
+void ScopedGlState::AllocateUniformBuffer(GlUint buffer, GlSizeiptr size,
+                                          GlEnum usage) {
+  BindUniformBuffer(buffer);
+  gl_.buffer_data(kGlUniformBuffer, size, nullptr, usage);
+}
+
+void ScopedGlState::UpdateUniformBuffer(GlUint buffer, GlIntptr offset,
+                                        GlSizeiptr size, const void* data) {
+  BindUniformBuffer(buffer);
+  gl_.buffer_sub_data(kGlUniformBuffer, offset, size, data);
+}
+
+GlUint ScopedGlState::GenTexture() {
+  GlUint texture = 0;
+  gl_.gen_textures(1, &texture);
+  return texture;
+}
+
+void ScopedGlState::DeleteTextures(absl::Span<const GlUint> textures) {
+  if (!textures.empty()) {
+    gl_.delete_textures(static_cast<GlSizei>(textures.size()), textures.data());
+  }
+}
+
+void ScopedGlState::UploadLinearSrgbRgba8Texture(uint32_t unit, GlUint texture,
+                                                 GlSizei width, GlSizei height,
+                                                 const uint8_t* pixels) {
+  BindTexture(unit, texture);
+  ResetPixelUnpackForUpload();
+  gl_.tex_image_2d(kGlTexture2D, 0, static_cast<GlInt>(kGlSrgb8Alpha8), width,
+                   height, 0, kGlRgba, kGlUnsignedByte, pixels);
+  gl_.tex_parameteri(kGlTexture2D, kGlTextureMinFilter,
+                     static_cast<GlInt>(kGlLinear));
+  gl_.tex_parameteri(kGlTexture2D, kGlTextureMagFilter,
+                     static_cast<GlInt>(kGlLinear));
+}
+
+GlUint ScopedGlState::CreateLinearSampler(GlInt wrap_s, GlInt wrap_t) {
+  GlUint sampler = 0;
+  gl_.gen_samplers(1, &sampler);
+  if (sampler == 0) return 0;
+  gl_.sampler_parameteri(sampler, kGlTextureMinFilter,
+                         static_cast<GlInt>(kGlLinear));
+  gl_.sampler_parameteri(sampler, kGlTextureMagFilter,
+                         static_cast<GlInt>(kGlLinear));
+  gl_.sampler_parameteri(sampler, kGlTextureWrapS, wrap_s);
+  gl_.sampler_parameteri(sampler, kGlTextureWrapT, wrap_t);
+  return sampler;
+}
+
+void ScopedGlState::DeleteSamplers(absl::Span<const GlUint> samplers) {
+  if (!samplers.empty()) {
+    gl_.delete_samplers(static_cast<GlSizei>(samplers.size()), samplers.data());
+  }
+}
+
+bool ScopedGlState::IsDrawFramebufferSrgbEncoded(bool is_desktop_gl) const {
+  // On Desktop OpenGL 4.3+, hardware sRGB write conversion is gated by
+  // `GL_FRAMEBUFFER_SRGB` even when the attachment encoding is `GL_SRGB`.
+  if (is_desktop_gl && gl_.is_enabled(kGlFramebufferSrgb) == kGlFalse) {
+    return false;
+  }
+  GlInt fbo = 0;
+  gl_.get_integerv(kGlDrawFramebufferBinding, &fbo);
+  GlEnum attachment = kGlColorAttachment0;
+  if (fbo == 0) {
+    if (is_desktop_gl) {
+      GlBoolean double_buffered = kGlFalse;
+      gl_.get_booleanv(kGlDoublebuffer, &double_buffered);
+      attachment = (double_buffered != kGlFalse) ? kGlBackLeft : kGlFrontLeft;
+    } else {
+      attachment = kGlBackBuffer;
+    }
+  }
+  GlInt encoding = 0;
+  gl_.get_framebuffer_attachment_parameteriv(
+      kGlDrawFramebuffer, attachment, kGlFramebufferAttachmentColorEncoding,
+      &encoding);
+  // Only query/clear GL error when the driver failed to write `encoding` (both
+  // `kGlSrgb` and `kGlLinear` are non-zero), avoiding swallowing or
+  // misclassifying due to a pre-existing host GL error.
+  if (encoding == 0) {
+    (void)gl_.get_error();
+    return false;
+  }
+  return encoding == static_cast<GlInt>(kGlSrgb);
+}
+
+void ScopedGlState::ClearStencilBuffer(GlInt clear_value) {
+  SetStencilWriteMask(0xFF);
+  SetClearStencil(clear_value);
+  gl_.clear(kGlStencilBufferBit);
+}
+
+void ScopedGlState::DrawTriangles(GlUint vao, GlSizei index_count,
+                                  GlEnum index_type) {
+  BindVertexArray(vao);
+  gl_.draw_elements(kGlTriangles, index_count, index_type, nullptr);
 }
 
 }  // namespace ink::rendering::opengl_internal
