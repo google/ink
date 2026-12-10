@@ -163,7 +163,8 @@ class Color {
 
   // Returns a copy of this color with each color channel scaled by a constant
   // factor such that they are all <= 1, negative values clamped to 0, and alpha
-  // clamped to [0, 1].
+  // clamped to [0, 1]. If any color channel is +inf, +inf channels become 1 and
+  // all other color channels become 0.
   Color ScaledToGamut() const;
 
   ColorSpace GetColorSpace() const { return color_space_; }
