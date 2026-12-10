@@ -146,7 +146,6 @@ cc_library(
         "//ink/geometry:mesh_format",
         "//ink/geometry:mesh_packing_types",
         "//ink/geometry:point",
-        "//ink/geometry/internal:mesh_packing",
         "//ink/storage/proto:coded_numeric_run_cc_proto",
         "//ink/storage/proto:mesh_cc_proto",
         "//ink/types:iterator_range",

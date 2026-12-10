@@ -14,6 +14,8 @@
 
 #include "ink/storage/mesh.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -26,7 +28,6 @@
 #include "absl/status/statusor.h"
 #include "absl/strings/substitute.h"
 #include "absl/types/span.h"
-#include "ink/geometry/internal/mesh_packing.h"
 #include "ink/geometry/mesh.h"
 #include "ink/geometry/mesh_format.h"
 #include "ink/geometry/mesh_packing_types.h"
@@ -48,6 +49,37 @@ using ::ink::proto::CodedNumericRun;
 // attribute. We use the full fidelity of a float mantissa.
 constexpr uint8_t kBitsPerUnpackedComponent =
     std::numeric_limits<float>::digits;
+constexpr uint32_t kMaxUnpackedQuantizedValue =
+    (1u << kBitsPerUnpackedComponent) - 1;
+
+// Computes a finite, normal, positive float scale for delta-encoding unpacked
+// attribute values in `[min_value, max_value]` in `double`, so spans wider than
+// `FLT_MAX` do not overflow.
+float ComputeUnpackedComponentScale(float min_value, float max_value) {
+  const double range =
+      static_cast<double>(max_value) - static_cast<double>(min_value);
+  if (range == 0.0) {
+    return 1.f;
+  }
+  return std::max(static_cast<float>(
+                      range / static_cast<double>(kMaxUnpackedQuantizedValue)),
+                  std::numeric_limits<float>::min());
+}
+
+int32_t QuantizeUnpackedComponent(float value, float offset, float scale) {
+  int32_t quantized = static_cast<int32_t>(
+      std::round((static_cast<double>(value) - static_cast<double>(offset)) /
+                 static_cast<double>(scale)));
+  // If rounding up near `FLT_MAX` would decode past `FLT_MAX` to infinity in
+  // `CodedNumericRunIterator<float>`, step down by 1 so the decoded value stays
+  // finite.
+  if (!std::isfinite(
+          static_cast<float>(static_cast<double>(offset) +
+                             static_cast<double>(scale) * quantized))) {
+    --quantized;
+  }
+  return quantized;
+}
 
 CodedNumericRun* InitCodedAttributeComponent(
     uint8_t component_index, const MeshAttributeCodingParams& coding_params,
@@ -119,22 +151,30 @@ void EncodeUnpackedMeshAttribute(const Mesh& mesh, uint32_t attribute_index,
       mesh.Format().Attributes()[attribute_index];
   uint8_t component_count = MeshFormat::ComponentCount(attribute.type);
 
-  absl::StatusOr<MeshAttributeCodingParams> coding_params =
-      mesh_internal::ComputeCodingParamsForBitSizes(
-          SmallArray<uint8_t, 4>(component_count, kBitsPerUnpackedComponent),
-          *attribute_bounds);
-  ABSL_CHECK_OK(coding_params);  // Mesh type guarantees valid bounds
+  MeshAttributeCodingParams coding_params{
+      .components =
+          SmallArray<MeshAttributeCodingParams::ComponentCodingParams, 4>(
+              component_count)};
+  for (uint8_t c = 0; c < component_count; ++c) {
+    float offset = attribute_bounds->minimum[c];
+    coding_params.components[c] = {
+        .offset = offset,
+        .scale =
+            ComputeUnpackedComponentScale(offset, attribute_bounds->maximum[c]),
+    };
+  }
 
   SmallArray<CodedNumericRun*, 4> coded_components =
-      InitCodedAttributeComponents(attribute.id, *coding_params, vertex_count,
+      InitCodedAttributeComponents(attribute.id, coding_params, vertex_count,
                                    coded_mesh);
-  SmallArray<int, 4> previous_integers(component_count, 0);
+  SmallArray<int32_t, 4> previous_integers(component_count, 0);
   for (uint32_t v = 0; v < vertex_count; ++v) {
     SmallArray<float, 4> next_floats =
         mesh.FloatVertexAttribute(v, attribute_index);
     for (uint8_t c = 0; c < component_count; ++c) {
-      int next_integer = mesh_internal::PackSingleFloat(
-          coding_params->components[c], next_floats[c]);
+      int32_t next_integer = QuantizeUnpackedComponent(
+          next_floats[c], coding_params.components[c].offset,
+          coding_params.components[c].scale);
       coded_components[c]->add_deltas(next_integer - previous_integers[c]);
       previous_integers[c] = next_integer;
     }
