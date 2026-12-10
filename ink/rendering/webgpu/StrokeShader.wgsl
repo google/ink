@@ -590,6 +590,7 @@ fn finalizeVertexOut(
     hclShift: vec3<f32>,
     surfaceUV: vec2<f32>,
     particleAnimationOffset: f32,
+    hclShiftEnabled: bool,
     aaEnabled: bool) -> VertexOut {
   var out: VertexOut;
   var pos = posIn;
@@ -623,8 +624,16 @@ fn finalizeVertexOut(
   out.surfaceUV = surfaceUV;
   out.position = uniforms.objectToNdcTransform * vec4<f32>(pos, 0.0, 1.0);
 
-  out.color =
-      applyHCLAndOpacityShift(hclShift, opacityShift, uniforms.colorOklab);
+  if (hclShiftEnabled) {
+    out.color =
+        applyHCLAndOpacityShift(hclShift, opacityShift, uniforms.colorOklab);
+  } else {
+    // RGB is constant across the draw call when there is no per-vertex HCL
+    // shift, so convert Oklab to linear sRGB here instead of per fragment.
+    let linearRgb = convertOklabToLinearSrgb(uniforms.colorOklab).rgb;
+    out.color = vec4<f32>(
+        linearRgb, applyOpacityShift(opacityShift, uniforms.colorOklab.a));
+  }
 
   return out;
 }
@@ -736,6 +745,7 @@ fn vertexMainWebGpuAndMetal(@builtin(vertex_index) vertexID: u32) -> VertexOut {
     hclShift,
     surfaceUV,
     particleAnimationOffset,
+    hclShiftEnabled,
     aaEnabled
   );
 }
@@ -823,6 +833,7 @@ fn vertexMainGl(in: GlVertexIn) -> VertexOut {
     hclShift,
     surfaceUV,
     particleAnimationOffset,
+    hclShiftEnabled,
     aaEnabled
   );
 }
@@ -834,7 +845,10 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4<f32> {
       uniforms.sideDerivativeAndLabelOffset >= 0 &&
       uniforms.forwardDerivativeAndLabelOffset >= 0;
 
-  let straightColor = convertOklabToLinearSrgb(in.color);
+  var straightColor = in.color;
+  if (uniforms.hclShiftOffset >= 0) {
+    straightColor = convertOklabToLinearSrgb(in.color);
+  }
   var alpha = straightColor.a;
   if (aaEnabled) {
     alpha *= simulatedPixelCoverage(in.aaPixelsPerDimension,
