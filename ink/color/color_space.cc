@@ -169,18 +169,6 @@ std::array<float, 4> ConvertColor(
   return MultMat3ByVec4(conversion_matrix, rgba_linear_nonpremultiplied);
 }
 
-std::array<float, 5> GetGammaDecodingParameters(ColorSpace space) {
-  switch (space) {
-    case ColorSpace::kSrgb:
-    case ColorSpace::kDisplayP3: {
-      // sRGB and Display P3 use the same gamma curve: the sRGB curve.
-      return {kSrgbA, kSrgbB, kSrgbC, kSrgbD, kSrgbG};
-    }
-  }
-  ABSL_LOG(DFATAL) << "Unknown ColorSpace enum value " << space;
-  return {};
-}
-
 std::array<float, 9> GetColorSpaceToXyzD65Matrix(ColorSpace space,
                                                  MatrixLayout layout) {
   std::array<double, 9> high_precision_col_major = GetToXyzD65(space);

@@ -50,14 +50,6 @@ std::array<float, 4> ConvertColor(
     const std::array<float, 4>& rgba_linear_nonpremultiplied, ColorSpace source,
     ColorSpace target);
 
-// For external implementations (e.g., shaders) only. Prefer calling
-// GammaDecode() or GammaEncode().
-//
-// Returns the parameters for this color space's EOTF (gamma decoding
-// function) as an ICC type-3 parametric curve, as defined in ICC.1:2004-10,
-// section 10.15.
-std::array<float, 5> GetGammaDecodingParameters(ColorSpace space);
-
 enum class MatrixLayout { kColumnMajor, kRowMajor };
 
 // For external implementations (e.g., shaders) only. Prefer calling

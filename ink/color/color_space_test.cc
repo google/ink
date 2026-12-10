@@ -217,21 +217,6 @@ TEST(ColorSpaceDeathTest, ConvertColorFromOutOfRangeEnumValueDies) {
 #endif  // GTEST_HAS_DEATH_TEST
 }
 
-TEST(ColorSpaceTest, DecodingParametersAreNontrivial) {
-  EXPECT_THAT(GetGammaDecodingParameters(ColorSpace::kSrgb),
-              AllOf(Each(IsFinite()), Contains(Ne(0.0f))));
-}
-
-TEST(ColorSpaceDeathTest, GettingDecodingParametersForOutOfRangeEnumValueDies) {
-  // TODO: b/173787033 - Simplify once --config=wasm supports death tests.
-#ifdef GTEST_HAS_DEATH_TEST
-  EXPECT_DEBUG_DEATH(GetGammaDecodingParameters(static_cast<ColorSpace>(-1)),
-                     "Unknown ColorSpace");
-#else
-  GTEST_SKIP() << "This build config does not support death tests.";
-#endif  // GTEST_HAS_DEATH_TEST
-}
-
 TEST(ColorSpaceTest, MatrixToXyzIsNontrivial) {
   EXPECT_THAT(GetColorSpaceToXyzD65Matrix(ColorSpace::kSrgb,
                                           MatrixLayout::kColumnMajor),
