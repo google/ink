@@ -51,20 +51,6 @@ std::array<float, 16> AffineTransformToMat4(const AffineTransform& t) {
   };
 }
 
-// Naga's generated GLSL vertex shader ends with an `ADJUST_COORDINATE_SPACE`
-// epilogue that outputs `gl_Position.yz = vec2(-gl_Position.y, gl_Position.z *
-// 2.0 - gl_Position.w)`. Negating row 1 cancels Naga's Y-flip so top-of-canvas
-// maps to `gl_Position.y = +1`, and translating Z to `0.5` maps `z = 0` to
-// `gl_Position.z = 0.0`.
-std::array<float, 16> CanvasToNdcForGlsl(const AffineTransform& t) {
-  return {
-      t.M00(), -t.M01(), 0.0f, 0.0f,  // Column 0
-      t.M10(), -t.M11(), 0.0f, 0.0f,  // Column 1
-      0.0f,    0.0f,     1.0f, 0.0f,  // Column 2
-      t.M20(), -t.M21(), 0.5f, 1.0f,  // Column 3
-  };
-}
-
 Color EvaluateCoatColor(const Brush& brush, const BrushPaint& paint) {
   return ColorFunction::ApplyAll(paint.color_functions, brush.GetColor());
 }

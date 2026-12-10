@@ -50,15 +50,6 @@ TEST(ShaderUniformsTest, AffineTransformToMat4IsColumnMajor) {
                           0.0f, 1.0f, 0.0f, 3.0f, 6.0f, 0.0f, 1.0f));
 }
 
-TEST(ShaderUniformsTest, CanvasToNdcForGlslCancelsNagaYFlipAndRemapsZ) {
-  // Standard top-down 100x200 canvas-to-NDC transform:
-  // x' = 0.02*x - 1, y' = -0.01*y + 1.
-  AffineTransform t(0.02f, 0.0f, -1.0f, 0.0f, -0.01f, 1.0f);
-  EXPECT_THAT(CanvasToNdcForGlsl(t),
-              ElementsAre(0.02f, 0.0f, 0.0f, 0.0f, 0.0f, 0.01f, 0.0f, 0.0f,
-                          0.0f, 0.0f, 1.0f, 0.0f, -1.0f, -1.0f, 0.5f, 1.0f));
-}
-
 TEST(ShaderUniformsTest, EvaluateCoatColorAndMakeColorOklabUniform) {
   Color red = Color::FromUint8(255, 0, 0, 255);
   Color green = Color::FromUint8(0, 255, 0, 128);

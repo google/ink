@@ -125,10 +125,6 @@ struct TextureLayerParams {
 // Converts a 2D `AffineTransform` into a column-major 4x4 matrix.
 std::array<float, 16> AffineTransformToMat4(const AffineTransform& t);
 
-// Converts a Y-up NDC projection transform (`y=0 -> +1`, `y=height -> -1`) for
-// the GLSL vertex shader.
-std::array<float, 16> CanvasToNdcForGlsl(const AffineTransform& t);
-
 // Applies `paint.color_functions` to `brush.GetColor()`.
 Color EvaluateCoatColor(const Brush& brush, const BrushPaint& paint);
 

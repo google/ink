@@ -60,7 +60,7 @@ fn translate_wgsl(wgsl_source: &str, entry_point_name: &str) -> Result<String, S
 
     let options = glsl::Options {
         version: glsl::Version::Embedded { version: 300, is_webgl: false },
-        writer_flags: glsl::WriterFlags::ADJUST_COORDINATE_SPACE,
+        writer_flags: glsl::WriterFlags::empty(),
         binding_map: glsl::BindingMap::default(),
         zero_initialize_workgroup_memory: false,
     };
@@ -156,6 +156,7 @@ fn fragmentMain() -> @location(0) vec4<f32> {
         assert!(!vert_glsl.contains("bitfieldExtract"));
         assert!(!vert_glsl.contains("std430"));
         assert!(!vert_glsl.contains("Uniforms"));
+        assert!(!vert_glsl.contains("gl_Position.yz"));
 
         let frag_glsl =
             translate_wgsl(wgsl, "fragmentMain").expect("fragment shader should translate");
