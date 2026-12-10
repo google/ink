@@ -169,6 +169,28 @@ cc_test(
     ],
 )
 
+cc_test(
+    name = "in_progress_stroke_native_helper_benchmark",
+    srcs = ["in_progress_stroke_native_helper_benchmark.cc"],
+    deps = [
+        ":in_progress_stroke_native_helper",
+        "//ink/brush",
+        "//ink/brush:stock_brushes",
+        "//ink/color",
+        "//ink/strokes:in_progress_stroke",
+        "//ink/strokes/input:recorded_test_inputs",
+        "//ink/strokes/input:stroke_input",
+        "//ink/strokes/input:stroke_input_batch",
+        "//ink/types:duration",
+        "@abseil-cpp//absl/log:absl_check",
+        "@abseil-cpp//absl/status:statusor",
+        "@abseil-cpp//absl/strings:str_format",
+        "@abseil-cpp//absl/strings:string_view",
+        "@google_benchmark//:benchmark",
+        "@googletest//:gtest_main",
+    ],
+)
+
 cc_library(
     name = "stroke_input_jni_helper",
     srcs = ["stroke_input_jni_helper.cc"],
