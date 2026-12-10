@@ -36,6 +36,7 @@
 #include "ink/strokes/internal/easing_implementation.h"
 #include "ink/strokes/internal/modeled_stroke_input.h"
 #include "ink/strokes/internal/noise_generator.h"
+#include "ink/strokes/internal/stroke_vertex.h"
 #include "ink/types/duration.h"
 #include "ink/types/physical_distance.h"
 
@@ -805,10 +806,16 @@ void ApplyModifiersToTipState(const BrushTipStateModifiers& modifiers,
         tip_state.corner_rounding + modifiers.corner_rounding_offset, 0.f, 1.f);
   }
   if (modifiers.paint_animation_progress_offset != 0) {
-    tip_state.paint_animation_progress_offset =
+    float normalized =
         FloatModulo(tip_state.paint_animation_progress_offset +
                         modifiers.paint_animation_progress_offset,
                     1);
+    // Pre-quantize to the 8-bit packed step grid in [0, 1) so in-progress and
+    // finalized strokes select the same animation frame.
+    constexpr float kSteps = StrokeVertex::kPaintAnimationOffsetSteps;
+    float quantized_step = std::round(normalized * kSteps);
+    tip_state.paint_animation_progress_offset =
+        quantized_step >= kSteps ? 0.f : quantized_step / kSteps;
   }
   if (modifiers.hue_offset != Angle()) {
     tip_state.hue_offset_in_full_turns =

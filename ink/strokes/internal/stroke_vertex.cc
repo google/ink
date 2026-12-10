@@ -120,15 +120,12 @@ std::optional<MeshAttributeCodingParams> GetCustomPackingParams(
   // LINT.ThenChange(
   //     ../../rendering/skia/common_internal/sksl_vertex_shader_helper_functions.h:surface_uv_unpacking)
 
-  // Brush paint animation offsets are stored unpacked in the range [0, 1). It's
-  // tempting to use 1/256 as the scale here, since a value of 1 does not need
-  // to be representable, but due to rounding this would make values just less
-  // than 1 also unrepresentable (see b/432526862), so we use 1/255 instead.
-  // LINT.IfChange(anim_packing)
+  // Brush paint animation offsets are stored unpacked in [0, 1) and
+  // pre-quantized to multiples of `1 / kPaintAnimationOffsetSteps` (see
+  // `stroke_vertex.h` and b/432526862).
   constexpr MeshAttributeCodingParams::ComponentCodingParams
-      kAnimationCodingParams8bit = {.scale = 1.f / 255.f};
-  // LINT.ThenChange(
-  //     ../../rendering/skia/common_internal/sksl_vertex_shader_helper_functions.h:anim_unpacking)
+      kAnimationCodingParams8bit = {
+          .scale = 1.f / StrokeVertex::kPaintAnimationOffsetSteps};
 
   switch (attribute.id) {
     case MeshFormat::AttributeId::kOpacityShift:

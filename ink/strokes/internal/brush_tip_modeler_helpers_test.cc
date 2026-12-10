@@ -1758,6 +1758,35 @@ TEST(CreateTipStateTest, WithBehaviorTargetingPaintAnimationProgress) {
   EXPECT_FLOAT_EQ(state.paint_animation_progress_offset, 0.75);
 }
 
+TEST(CreateTipStateTest, QuantizesPaintAnimationProgressOffsetTo240Steps) {
+  BrushTip brush_tip = MakeBaseBrushTip();
+  constexpr float kBrushSize = 2.5f;
+  auto make_offset = [&](absl::Span<const float> modifiers) {
+    std::vector<BrushBehavior::Target> targets(
+        modifiers.size(), BrushBehavior::Target::kPaintAnimationProgressOffset);
+    return CreateTipState({0, 0}, Vec(), brush_tip, kBrushSize, targets,
+                          modifiers)
+        .paint_animation_progress_offset;
+  };
+
+  // Multiples of 1/240 round-trip bit-for-bit.
+  EXPECT_EQ(make_offset({1.f / 8.f}), 30.f / 240.f);
+  EXPECT_EQ(make_offset({3.f / 8.f}), 90.f / 240.f);
+  EXPECT_EQ(make_offset({1.f / 3.f}), 80.f / 240.f);
+  EXPECT_EQ(make_offset({1.f / 60.f}), 4.f / 240.f);
+
+  // Intermediate values round to the nearest multiple of 1/240.
+  EXPECT_EQ(make_offset({1.4f / 240.f}), 1.f / 240.f);
+  EXPECT_EQ(make_offset({1.6f / 240.f}), 2.f / 240.f);
+
+  // Values within half a step below 1 wrap to 0 to stay in [0, 1).
+  EXPECT_EQ(make_offset({239.75f / 240.f}), 0.f);
+  EXPECT_EQ(make_offset({-0.25f / 240.f}), 0.f);
+
+  // Multiple behaviors accumulate before quantization.
+  EXPECT_EQ(make_offset({0.3f / 240.f, 0.3f / 240.f}), 1.f / 240.f);
+}
+
 TEST(CreateTipStateTest, WithBehaviorTargetingHue) {
   BrushTip brush_tip = MakeBaseBrushTip();
   float brush_size = 2.5f;

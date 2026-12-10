@@ -192,6 +192,7 @@ cc_library(
         ":easing_implementation",
         ":modeled_stroke_input",
         ":noise_generator",
+        ":stroke_vertex",
         "//ink/brush:brush_behavior",
         "//ink/brush:brush_tip",
         "//ink/geometry:angle",

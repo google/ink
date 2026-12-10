@@ -258,11 +258,19 @@ TEST(StrokeVertexTest, CanPackValidAnimationOffsets) {
   const MeshAttributeCodingParams::ComponentCodingParams& component_params =
       attribute_params.components[0];
 
-  // Verify that any animation offset in the range [0, 1) is packable.
-  EXPECT_EQ(mesh_internal::PackSingleFloat(component_params, 0.f), 0);
-  EXPECT_LE(mesh_internal::PackSingleFloat(component_params,
+  // Verify that every quantized step in [0, kPaintAnimationOffsetSteps] packs
+  // back to its exact integer value.
+  for (int step = 0; step <= StrokeVertex::kPaintAnimationOffsetSteps; ++step) {
+    float offset =
+        static_cast<float>(step) / StrokeVertex::kPaintAnimationOffsetSteps;
+    EXPECT_EQ(mesh_internal::PackSingleFloat(component_params, offset), step);
+  }
+  // Verify that unquantized values just below 1.0 remain packable in an
+  // unsigned byte.
+  EXPECT_EQ(mesh_internal::PackSingleFloat(component_params,
                                            std::nextafter(1.f, 0.f)),
-            255);
+            StrokeVertex::kPaintAnimationOffsetSteps);
+  EXPECT_LE(StrokeVertex::kPaintAnimationOffsetSteps, 255);
 }
 
 TEST(StrokeVertexTest, MemoryLayoutMatchesUnpackedFullMeshFormat) {

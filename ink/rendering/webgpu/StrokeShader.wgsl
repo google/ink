@@ -315,10 +315,13 @@ fn unpackSurfaceUvAndPaintAnimationOffset(packedValue0To255: vec4<f32>) -> vec3<
       (16.0 * packedValue0To255.x + floor(packedValue0To255.y / 16.0)),
       (4096.0 * fract(packedValue0To255.y / 16.0) + packedValue0To255.z)
     ) / 4095.0,
-    packedValue0To255.w / 255.0
+    packedValue0To255.w / 240.0
   );
 }
-// LINT.ThenChange(../skia/common_internal/sksl_vertex_shader_helper_functions.h:surface_uv_unpacking)
+// LINT.ThenChange(
+//     ../skia/common_internal/sksl_vertex_shader_helper_functions.h:surface_uv_unpacking,
+//     ../skia/common_internal/sksl_vertex_shader_helper_functions.h:anim_unpacking,
+//     ../../strokes/internal/stroke_vertex.h:anim_packing)
 
 // LINT.IfChange(calculate_animation_frame_index)
 fn calculateAnimationRestartModeFrameIndex(progress: f32,

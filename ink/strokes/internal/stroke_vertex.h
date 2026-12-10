@@ -183,6 +183,20 @@ struct StrokeVertex {
   // rendering APIs.
   static constexpr int kMaxAttributeCount = 9;
 
+  // Number of uniform quantization steps in [0, 1) used for both wet
+  // pre-quantization and 8-bit packed storage of `kPaintAnimationOffset`.
+  // The tip modeler wraps values in [239.5 / 240, 1) to 0 so modeled strokes
+  // only emit 0/240 through 239/240, while unquantized [0, 1) values packed
+  // directly into a mesh still fit in an unsigned byte (values just below 1.0
+  // round to 240 <= 255, and 240 / 240 = 1.0 wraps to 0). Choosing 240 also
+  // allows exact round-tripping of common fractions such as 1/2, 1/3, 1/4, 1/5,
+  // 1/6, 1/8, 1/10, 1/12, 1/15, 1/16, 1/20, 1/24, 1/30, 1/40, 1/48, and 1/60.
+  // LINT.IfChange(anim_packing)
+  static constexpr int kPaintAnimationOffsetSteps = 240;
+  // LINT.ThenChange(
+  //     ../../rendering/skia/common_internal/sksl_vertex_shader_helper_functions.h:anim_unpacking,
+  //     ../../rendering/webgpu/StrokeShader.wgsl:surface_uv_unpacking)
+
   using CustomPackingArray =
       SmallArray<std::optional<MeshAttributeCodingParams>, kMaxAttributeCount>;
 

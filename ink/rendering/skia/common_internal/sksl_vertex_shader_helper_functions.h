@@ -497,21 +497,22 @@ inline constexpr absl::string_view kSkSLVertexShaderHelpers =
     float unpackPaintAnimationOffset(const float unpackedValue) {
       return unpackedValue;
     })"
-    // A [0, 1) paint animation offset can be packed into one byte, where 0.0
-    // maps to 0 and 1.0 (or rather, values just below 1.0) maps to 255. This
-    // [0, 255] byte is exposed to the shader as a [0, 1] half float. Round back
-    // to the exact integer byte in [0, 255] before dividing by 255.0 in full
-    // float precision, matching the other packed byte helpers above and
-    // avoiding 16-bit float rounding across animation frame boundaries. (A
-    // paint animation offset of exactly 1 will be harmlessly wrapped back to
-    // 0.)
+    // A [0, 1) paint animation offset can be packed into one byte using step
+    // size 1/240. Modeled strokes are pre-quantized to bytes [0, 239] (wrapping
+    // values near 1.0 to 0), though unquantized [0, 1) values packed directly
+    // into a mesh can round up to byte 240 (producing 1.0, which is harmlessly
+    // wrapped back to 0). This byte is exposed to the shader as a [0, 1] half
+    // float normalized by 255. Round back to the exact integer byte by scaling
+    // by 255.0 before dividing by 240.0 in full float precision, avoiding
+    // 16-bit float rounding across animation frame boundaries.
     R"(
     float unpackPaintAnimationOffset(const half packedValue0To1) {
       float packedValue0To255 = floor(255.0 * float(packedValue0To1) + 0.5);
-      return packedValue0To255 / 255.0;
+      return packedValue0To255 / 240.0;
     })"
     // LINT.ThenChange(
-    //     ../../../strokes/internal/stroke_vertex.cc:anim_packing)
+    //     ../../../strokes/internal/stroke_vertex.h:anim_packing,
+    //     ../../webgpu/StrokeShader.wgsl:surface_uv_unpacking)
     "";
 
 }  // namespace ink::skia_common_internal
