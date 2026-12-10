@@ -204,16 +204,12 @@ struct Uniforms {
 @group(0) @binding(9) var sampler3: sampler;
 // LINT.ThenChange(:max_texture_layers)
 
-// LINT.IfChange(texture_origins)
 const TEXTURE_ORIGIN_STROKE_SPACE_ORIGIN: u32 = 0u;
 const TEXTURE_ORIGIN_FIRST_STROKE_INPUT: u32 = 1u;
 const TEXTURE_ORIGIN_LAST_STROKE_INPUT: u32 = 2u;
-// LINT.ThenChange(//depot/google3/inputmethod/ink/ios/brush/INKTextureLayer.h:texture_origins)
 
-// LINT.IfChange(texture_size_units)
 const TEXTURE_SIZE_UNIT_BRUSH_SIZE: u32 = 0u;
 const TEXTURE_SIZE_UNIT_STROKE_COORDINATES: u32 = 1u;
-// LINT.ThenChange(//depot/google3/inputmethod/ink/ios/brush/INKTextureLayer.h:texture_size_units)
 
 // LINT.IfChange(texture_mapping_modes)
 const TEXTURE_MAPPING_MODE_TILING: u32 = 0u;
@@ -224,12 +220,9 @@ const TEXTURE_MAPPING_MODE_STAMPING: u32 = 1u;
 //   webgpu_renderer.cc:texture_mapping_modes
 // )
 
-// LINT.IfChange(animation_repeat_mode)
 const ANIMATION_REPEAT_MODE_RESTART: u32 = 0u;
 const ANIMATION_REPEAT_MODE_REVERSE: u32 = 1u;
-// LINT.ThenChange(//depot/google3/inputmethod/ink/ios/brush/INKTextureLayer.h:animation_repeat_mode)
 
-// LINT.IfChange(blend_modes)
 const BLEND_MODE_MODULATE: u32 = 0u;
 const BLEND_MODE_DST_IN: u32 = 1u;
 const BLEND_MODE_DST_OUT: u32 = 2u;
@@ -290,7 +283,6 @@ fn blend(src: vec4<f32>, dst: vec4<f32>, mode: u32) -> vec4<f32> {
   }
   return result;
 }
-// LINT.ThenChange(//depot/google3/inputmethod/ink/ios/brush/INKTextureLayer.h:blend_modes)
 
 // LINT.IfChange(apply_opacity_shift)
 fn applyOpacityShift(opacityShift: f32, baseOpacity: f32) -> f32 {
