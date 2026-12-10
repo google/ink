@@ -27,7 +27,7 @@ class Version {
   // apps using different releases of this library.
 
   // Included with
-  // [Jetpack 1.1.0-beta01](https://developer.android.com/jetpack/androidx/releases/ink#1.1.0-beta01).
+  // [Jetpack 1.1.0-alpha14](https://developer.android.com/jetpack/androidx/releases/ink#1.1.0-alpha14).
   static constexpr Version k2() { return Version(2); }
   // Included with
   // [Jetpack 1.1.0-alpha01](https://developer.android.com/jetpack/androidx/releases/ink#1.1.0-alpha01).
