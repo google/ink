@@ -21,6 +21,12 @@ package ink.proto;
 import "ink/storage/proto/color.proto";
 import "ink/storage/proto/options.proto";
 
+// Ink Jetpack does not use these protos from Kotlin code, but the sample app
+// Cahier does.
+option java_package = "com.google.ink.proto";
+option java_outer_classname = "BrushFamilyProto";
+option java_multiple_files = true;
+
 // Specifies a list of `BrushCoat`s that determine the stroke shape and dynamic
 // input response and the shading of the stroke geometry. The `BrushFamily` can
 // optionally be identified by setting a non-empty `client_brush_family_id`.
