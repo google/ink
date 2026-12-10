@@ -300,22 +300,25 @@ inline constexpr absl::string_view kSkSLVertexShaderHelpers =
         const int numTextureAnimationRows,
         const int numTextureAnimationColumns,
         const int animationRepeatMode) {
+      if (numTextureAnimationFrames <= 1 ||
+          numTextureAnimationRows <= 0 ||
+          numTextureAnimationColumns <= 0) {
+        return surfaceUv;
+      }
       float rawProgress = textureAnimationProgress + particleAnimationOffset;
-      float restartModeIndex = calculateAnimationRestartModeFrameIndex(
-          rawProgress, numTextureAnimationFrames);
-      float reverseModeIndex = calculateAnimationReverseModeFrameIndex(
-          rawProgress, numTextureAnimationFrames);
-      // Select between `restartModeIndex` and `reverseModeIndex` depending on
-      // whether `animationRepeatMode` is 0 or 1.  (But maybe a simple branch
-      // would be fine here?)
-      float frameIndex = mix(restartModeIndex, reverseModeIndex,
-                             float(animationRepeatMode));
+      float frameIndex = 0.0;
+      if (animationRepeatMode == 1) {
+        frameIndex = calculateAnimationReverseModeFrameIndex(
+            rawProgress, numTextureAnimationFrames);
+      } else {
+        frameIndex = calculateAnimationRestartModeFrameIndex(
+            rawProgress, numTextureAnimationFrames);
+      }
 
       float numRows = float(numTextureAnimationRows);
       float numColumns = float(numTextureAnimationColumns);
-      float frameRowFractional = frameIndex / numColumns;
-      float frameRow = floor(frameRowFractional);
-      float frameColumn = floor(fract(frameRowFractional) * numColumns);
+      float frameRow = floor(frameIndex / numColumns);
+      float frameColumn = frameIndex - frameRow * numColumns;
       return vec2((surfaceUv.x + frameColumn) / numColumns,
                   (surfaceUv.y + frameRow) / numRows);
     })"

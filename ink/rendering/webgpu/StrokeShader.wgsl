@@ -363,9 +363,13 @@ fn calculateStampingTextureUv(surfaceUv: vec2<f32>,
   }
   let numRows = f32(numTextureAnimationRows);
   let numColumns = f32(numTextureAnimationColumns);
-  let frameRowFractional = frameIndex / numColumns;
-  let frameRow = floor(frameRowFractional);
-  let frameColumn = floor(fract(frameRowFractional) * numColumns);
+  let frameRow = floor(frameIndex / numColumns);
+  // Keep `floor()` (and avoid `u32` division, whose `tint_div_u32` helper
+  // collides when linking separately translated Metal stages) so Metal's
+  // default fast-math does not reassociate
+  // `surfaceUv.x + (frameIndex - frameRow * numColumns)` and drop `surfaceUv.x`
+  // mantissa precision at higher frame indices.
+  let frameColumn = floor(frameIndex - frameRow * numColumns + 0.5);
   return (surfaceUv + vec2<f32>(frameColumn, frameRow)) /
          vec2<f32>(numColumns, numRows);
 }
