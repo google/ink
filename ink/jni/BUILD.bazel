@@ -33,11 +33,11 @@ cc_binary(
             "@platforms//os:ios",
             "@platforms//os:macos",
         ): [
-            "-Wl,-exported_symbols_list,$(location :exported_symbols.txt)",
+            "-Wl,-exported_symbols_list,$(execpath :exported_symbols.txt)",
         ],
         "//conditions:default": [
             # Use a linker script to limit exported symbols to JNI functions.
-            "-Wl,--version-script=$(location :jni.lds)",
+            "-Wl,--version-script=$(execpath :jni.lds)",
         ],
     }),
     linkshared = 1,
