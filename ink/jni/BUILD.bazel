@@ -61,6 +61,7 @@ cc_library(
         "//ink/geometry/internal/jni",
         "//ink/jni/internal:jni",
         "//ink/rendering/android/internal/jni",
+        "//ink/rendering/opengl:jni",
         "//ink/strokes/internal/jni",
     ],
 )

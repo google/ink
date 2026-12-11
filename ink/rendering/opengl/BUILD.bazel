@@ -20,6 +20,27 @@ package(
     default_visibility = ["//ink:__subpackages__"],
 )
 
+filegroup(
+    name = "cinterop_headers",
+    srcs = glob(["*_native.h"]),
+)
+
+cc_library(
+    name = "cinterop",
+    deps = [
+        ":opengl_renderer_native",
+    ],
+)
+
+cc_library(
+    name = "jni",
+    tags = ["keep_dep"],
+    visibility = ["//visibility:public"],
+    deps = [
+        ":opengl_renderer_jni",
+    ],
+)
+
 genrule(
     name = "stroke_shader_glsl_vertex_string",
     srcs = ["//ink/rendering/webgpu:StrokeShader_vertex.glsl"],
@@ -163,6 +184,48 @@ cc_library(
     ],
 )
 
+cc_library(
+    name = "opengl_renderer_native",
+    srcs = ["opengl_renderer_native.cc"],
+    hdrs = ["opengl_renderer_native.h"],
+    deps = [
+        ":opengl_renderer",
+        ":opengl_texture_store",
+        "//ink/geometry:affine_transform",
+        "//ink/jni/internal:native_object_helper",
+        "//ink/strokes:in_progress_stroke",
+        "//ink/strokes:stroke",
+        "//ink/strokes/internal/jni:in_progress_stroke_native_helper",
+        "@abseil-cpp//absl/status",
+        "@abseil-cpp//absl/status:statusor",
+        "@abseil-cpp//absl/strings:string_view",
+        "@abseil-cpp//absl/time",
+    ],
+)
+
+cc_library(
+    name = "opengl_renderer_jni",
+    srcs = ["opengl_renderer_jni.cc"],
+    tags = ["keep_dep"],
+    deps = [
+        ":opengl_renderer",
+        ":opengl_renderer_native",
+        ":opengl_texture_store",
+        "//ink/jni/internal:jni_defines",
+        "//ink/jni/internal:native_object_helper",
+        "//ink/jni/internal:status_jni_helper",
+        "@abseil-cpp//absl/status",
+        "@abseil-cpp//absl/status:statusor",
+        "@abseil-cpp//absl/strings:string_view",
+    ] + select({
+        "@platforms//os:android": [],
+        "//conditions:default": [
+            "@rules_jni//jni",
+        ],
+    }),
+    alwayslink = 1,
+)
+
 cc_test(
     name = "gl_functions_test",
     srcs = ["gl_functions_test.cc"],
@@ -215,10 +278,14 @@ cc_test(
 build_test(
     name = "opengl_build_test",
     targets = [
+        ":cinterop",
         ":embedded_shaders",
         ":gl_functions",
         ":gl_pipeline_resources",
+        ":jni",
         ":opengl_renderer",
+        ":opengl_renderer_jni",
+        ":opengl_renderer_native",
         ":opengl_texture_store",
         ":scoped_gl_state",
         ":shader_uniforms",
