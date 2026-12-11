@@ -65,7 +65,7 @@ crate.spec(
         "wgsl-in",
     ],
     package = "naga",
-    version = "=27.0.3",
+    version = "=31.0.1",
 )
 crate.from_specs()
 use_repo(crate, "crates")
