@@ -722,7 +722,7 @@ cc_test(
         ":convex_hull",
         ":fuzz_domains",
         ":point",
-        "//ink/geometry/internal:convex_hull_helper",
+        "//ink/geometry/internal:predicates",
         "@fuzztest//fuzztest",
         "@fuzztest//fuzztest:fuzztest_gtest_main",
     ],

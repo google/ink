@@ -34,6 +34,7 @@
 #include "absl/types/span.h"
 #include "ink/geometry/envelope.h"
 #include "ink/geometry/internal/intersects_internal.h"
+#include "ink/geometry/internal/predicates.h"
 #include "ink/geometry/point.h"
 #include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
@@ -103,15 +104,6 @@ struct ChainIntersection {
   double t;
 };
 
-// Computes the 2D cross product (determinant) of the vectors ab and ac.
-double Determinant(const Point& a, const Point& b, const Point& c) {
-  double ux = static_cast<double>(b.x) - a.x;
-  double uy = static_cast<double>(b.y) - a.y;
-  double vx = static_cast<double>(c.x) - a.x;
-  double vy = static_cast<double>(c.y) - a.y;
-  return ux * vy - uy * vx;
-}
-
 // Double precision lerp.
 Point Lerp(Point a, Point b, double t) {
   return {static_cast<float>(a.x + t * (double{b.x} - a.x)),
@@ -142,10 +134,10 @@ bool ClockwiseOrdered(const Point& p, const Point& a, const Point& b,
   // whichever lies to the right of ap is first (with respect to the clockwise
   // ordering). Otherwise, (a,b,c) is clockwise ordered iff b-p and c-p are
   // clockwise ordered.
-  int b_side = Sign(Determinant(p, a, b));
-  int c_side = Sign(Determinant(p, a, c));
+  int b_side = ExactOrientation(p, a, b);
+  int c_side = ExactOrientation(p, a, c);
   if (b_side != c_side) return b_side < c_side;
-  return Sign(Determinant(p, b, c)) < 0;
+  return ExactOrientation(p, b, c) < 0;
 }
 
 // Helper function that computes the intersection sign of chains
@@ -157,8 +149,8 @@ int VertexEdgeIntersectionSign(const Point& u1, const Point& u2,
   // If u1 and u3 are on the same side of v1v2, then the intersection is
   // non-transverse and has sign 0. Otherwise, the sign is +1 if u1 is to the
   // left and u3 to the right, and -1 for vice versa.
-  int u1_side = Sign(Determinant(v1, v2, u1));
-  int u3_side = Sign(Determinant(v1, v2, u3));
+  int u1_side = ExactOrientation(v1, v2, u1);
+  int u3_side = ExactOrientation(v1, v2, u3);
   return u1_side == -u3_side ? u1_side : 0;
 }
 
@@ -197,9 +189,15 @@ inline std::optional<SegmentIntersection> ComputeIntersection(
   //  v = b_end - b_start
   //  w = b_start - a_start
 
+  const double ux = static_cast<double>(a_end.x) - a_start.x;
+  const double uy = static_cast<double>(a_end.y) - a_start.y;
+  const double vx = static_cast<double>(b_end.x) - b_start.x;
+  const double vy = static_cast<double>(b_end.y) - b_start.y;
+  const double wx = static_cast<double>(b_start.x) - a_start.x;
+  const double wy = static_cast<double>(b_start.y) - a_start.y;
+
   // The denominator, u x v
-  const double u_x_v =
-      Determinant(a_start, a_end, b_end) - Determinant(a_start, a_end, b_start);
+  const double u_x_v = ux * vy - uy * vx;
 
   // TODO(b/521449017): Handle collinear intersections.
   if (u_x_v == 0.0) return std::nullopt;
@@ -210,8 +208,8 @@ inline std::optional<SegmentIntersection> ComputeIntersection(
   const double abs_u_x_v = std::abs(u_x_v);
 
   // The numerators.
-  const double w_x_v = sign * Determinant(a_start, b_start, b_end);
-  const double w_x_u = sign * Determinant(a_start, b_start, a_end);
+  const double w_x_v = sign * (wx * vy - wy * vx);
+  const double w_x_u = sign * (wx * uy - wy * ux);
 
   // To ensure that we capture intersections at the endpoint, expand the
   // segments by a bit to account for floating point precision. Note that
@@ -1081,7 +1079,7 @@ bool Intersects(const ShapeOutline& shape, const Point& p) {
 
     // We tried so hard, and got so far, but in the end we actually have to do
     // some geometry.
-    int det_sign = Sign(Determinant(pL, p, pR));
+    int det_sign = ExactOrientation(pL, p, pR);
     if (det_sign == 0) return true;
     if (det_sign < 0) crossings += 1;
   }

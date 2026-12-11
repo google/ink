@@ -25,6 +25,7 @@
 #include "absl/log/absl_check.h"
 #include "absl/types/span.h"
 #include "ink/geometry/internal/outline_processing.h"
+#include "ink/geometry/internal/predicates.h"
 #include "ink/geometry/point.h"
 
 namespace ink::geometry_internal {
@@ -107,13 +108,6 @@ struct Region {
   bool HasPendingMerge() const { return !pending_piece.lower.empty(); }
 };
 
-// Computes the 2D cross product (determinant) of the vectors ab and ac, which
-// is positive iff (a, b, c) is counter-clockwise.
-double Determinant(const Point& a, const Point& b, const Point& c) {
-  return (double{b.x} - a.x) * (double{c.y} - a.y) -
-         (double{b.y} - a.y) * (double{c.x} - a.x);
-}
-
 // Returns whether `chain_a` starts below `chain_b`.
 bool IsBelow(const MonotoneChain& chain_a, const MonotoneChain& chain_b) {
   Point p = chain_a.Vertices()[0];
@@ -124,7 +118,7 @@ bool IsBelow(const MonotoneChain& chain_a, const MonotoneChain& chain_b) {
   if (w == b_vertices.begin()) ++w;
   if (w == b_vertices.end()) --w;
   Point test_pt = (p == w[-1]) ? chain_a.Vertices()[1] : p;
-  return Determinant(w[-1], *w, test_pt) <= 0;
+  return ExactOrientation(w[-1], *w, test_pt) <= 0;
 }
 
 // Triangulates a monotone polygon with boundaries `piece.lower` and
@@ -155,9 +149,9 @@ void TriangulateMonotonePolygon(const Piece& piece, uint32_t end_vertex,
 
   // Appends (a, b, c) in counter-clockwise orientation.
   auto add_triangle = [&](uint32_t a, uint32_t b, uint32_t c) {
-    double det = Determinant(points[a], points[b], points[c]);
-    if (det > 0) triangles.push_back({a, b, c});
-    if (det < 0) triangles.push_back({a, c, b});
+    int orient = ExactOrientation(points[a], points[b], points[c]);
+    if (orient > 0) triangles.push_back({a, b, c});
+    if (orient < 0) triangles.push_back({a, c, b});
   };
 
   // The stack of reflex points. Note that by geometry the stack will always
@@ -207,7 +201,8 @@ void TriangulateMonotonePolygon(const Piece& piece, uint32_t end_vertex,
       // Connect diagonals for all ears.
       while (stack.size() >= 2) {
         uint32_t a = stack[stack.size() - 2], b = stack.back();
-        if (side * Determinant(points[a], points[b], points[v]) <= 0) break;
+        if (side * ExactOrientation(points[a], points[b], points[v]) <= 0)
+          break;
         add_triangle(a, b, v);
         stack.pop_back();
       }
@@ -356,8 +351,8 @@ absl::InlinedVector<Event, 8> GetEvents(const ShapeOutline& shape) {
     // end, and reflex at a split or merge.
     uint32_t next_idx = shape.NextIndex(idx);
     Point point = chain.EndPoint();
-    bool convex = Determinant(chain.EndNeighbor(), point,
-                              chains[next_idx].StartNeighbor()) > 0;
+    bool convex = ExactOrientation(chain.EndNeighbor(), point,
+                                   chains[next_idx].StartNeighbor()) > 0;
     if (chain.Orientation() == 1) {
       if (convex) {
         events.push_back({point, idx, next_idx, EventType::kEnd});
