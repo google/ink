@@ -91,8 +91,9 @@ inline constexpr absl::string_view kSkSLFragmentShaderHelpers =
       float4 outset =
           min(outsetPixelsLRFB / max(fromEdge, 0.000001), targetOutset);
       float2 adjustedPixels = pixelsPerDimension + outset.xz + outset.yw;
-      float4 pixelsToEdge = saturate(
-          (adjustedPixels.xxyy * normalizedToEdgeLRFB) / (2.0 * targetOutset));
+      float invEdgeWidth = 0.5 / targetOutset;
+      float4 pixelsToEdge =
+          saturate((adjustedPixels.xxyy * normalizedToEdgeLRFB) * invEdgeWidth);
       float2 isInterior =
           step(1.9999, normalizedToEdgeLRFB.xz + normalizedToEdgeLRFB.yw);
       float2 coverage =

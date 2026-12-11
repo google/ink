@@ -493,7 +493,8 @@ fn simulatedPixelCoverage(pixelsPerDimension: vec2<f32>,
   let fromEdge = vec4<f32>(1.0) - normalizedToEdgeLRFB;
   let outset = min(outsetPixelsLRFB / max(fromEdge, vec4<f32>(0.000001)), vec4<f32>(targetOutset));
   let adjustedPixels = pixelsPerDimension + outset.xz + outset.yw;
-  let pixelsToEdge = saturate((adjustedPixels.xxyy * normalizedToEdgeLRFB) / (2.0 * targetOutset));
+  let invEdgeWidth = 0.5 / targetOutset;
+  let pixelsToEdge = saturate((adjustedPixels.xxyy * normalizedToEdgeLRFB) * invEdgeWidth);
   let isInterior = step(vec2<f32>(1.9999), normalizedToEdgeLRFB.xz + normalizedToEdgeLRFB.yw);
   let coverage = mix(
     max(
