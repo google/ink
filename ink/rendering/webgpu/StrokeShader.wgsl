@@ -26,48 +26,24 @@
 // explanation on the logic in this file, see the comments in the Skia shader
 // files listed above, as those comments are not duplicated here.
 
-// The varyings passed from the vertex shader to the fragment shader.
-//
-// Grouped into 16 byte chunks, as some rendering backends copy varyings data in
-// 16-byte increments.
+// The varyings passed from the vertex shader to the fragment shader, packed
+// into 4-component inter-stage `@location` slots where possible.
 struct VertexOut {
-  // ===========================================================================
-  // 16 bytes each
-  // ===========================================================================
   @builtin(position) position: vec4<f32>,
   @location(0) color: vec4<f32>,
-
-  // ===========================================================================
-  // 16 bytes total
-  // ===========================================================================
-  // Separate from `position`, since that is in clip space, but we need the
-  // position in stroke coordinates for texture mapping.
-  @location(1) positionInStrokeCoords: vec2<f32>,
-  // Note that this is not the same as the `textureCoords` varying in the
-  // Skia shaders. The Skia shaders branch on the texture mapping mode in the
-  // vertex shader because its fragment shader isn't responsible for texture
-  // sampling, so its `textureCoords` varying may contain either the `surfaceUV`
-  // vertex data (in normalized texture coordinates) or the vertex position (in
-  // stroke coordinates). But in WGSL, the fragment shader is responsible for
-  // texture sampling, so we always use normalized texture coordinates here, and
-  // branch on the texture mapping mode in the fragment shader.
-  @location(2) surfaceUV: vec2<f32>,
-
-  // ===========================================================================
-  // ********* Only 12 bytes used, padding added to make 16 bytes total ********
-  // ===========================================================================
-  // If anti-aliasing is enabled according to isAAEnabled() below, the following
-  // values are valid.
-  @location(3) aaPixelsPerDimension: vec2<f32>,
-  @location(4) particleAnimationOffset: f32,
-  // Padding to make the struct 16-byte aligned.
-  @location(5) unusedPadding: f32,
-
-  // ===========================================================================
-  // 16 bytes each
-  // ===========================================================================
-  @location(6) aaNormalizedToEdgeLRFB: vec4<f32>,
-  @location(7) aaOutsetPixelsLRFB: vec4<f32>,
+  // `.xy` is position in stroke coordinates (separate from clip-space
+  // `position`, needed for tiling texture mapping).
+  // `.zw` is normalized `surfaceUV`. Unlike the Skia shaders (which branch on
+  // texture mapping mode in the vertex shader because their fragment shader
+  // doesn't sample textures), WGSL samples textures in `fragmentMain` and
+  // selects between `.xy` and `.zw` there.
+  @location(1) positionInStrokeCoordsAndSurfaceUV: vec4<f32>,
+  // `.xy` is `aaPixelsPerDimension` (valid when AA is enabled); `.z` is
+  // `particleAnimationOffset`.
+  @location(2) aaPixelsPerDimensionAndAnimOffset: vec3<f32>,
+  // Valid when anti-aliasing is enabled according to `aaEnabled`.
+  @location(3) aaNormalizedToEdgeLRFB: vec4<f32>,
+  @location(4) aaOutsetPixelsLRFB: vec4<f32>,
 }
 
 // LINT.IfChange(texture_layer)
@@ -614,14 +590,12 @@ fn finalizeVertexOut(
     );
   }
 
-  out.aaPixelsPerDimension = pixelsPerDimension;
-  out.particleAnimationOffset = particleAnimationOffset;
-  out.unusedPadding = 0.0;
+  out.aaPixelsPerDimensionAndAnimOffset =
+    vec3<f32>(pixelsPerDimension, particleAnimationOffset);
   out.aaNormalizedToEdgeLRFB = normalizedToEdgeLRFB;
   out.aaOutsetPixelsLRFB = outsetPixelsLRFB;
 
-  out.positionInStrokeCoords = pos;
-  out.surfaceUV = surfaceUV;
+  out.positionInStrokeCoordsAndSurfaceUV = vec4<f32>(pos, surfaceUV);
   out.position = uniforms.objectToNdcTransform * vec4<f32>(pos, 0.0, 1.0);
 
   if (hclShiftEnabled) {
@@ -851,7 +825,7 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4<f32> {
   }
   var alpha = straightColor.a;
   if (aaEnabled) {
-    alpha *= simulatedPixelCoverage(in.aaPixelsPerDimension,
+    alpha *= simulatedPixelCoverage(in.aaPixelsPerDimensionAndAnimOffset.xy,
                                     in.aaNormalizedToEdgeLRFB,
                                     in.aaOutsetPixelsLRFB);
   }
@@ -918,7 +892,8 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4<f32> {
         // Column-major mat2x2(c, -s, s, c) applies R(-rotation).
         let rotationMat = mat2x2(c, -s, s, c);
         let scaledCoords =
-          (in.positionInStrokeCoords + texturePositionStrokeCoordsOffset) /
+          (in.positionInStrokeCoordsAndSurfaceUV.xy +
+           texturePositionStrokeCoordsOffset) /
           scale;
         let pivot = vec2<f32>(0.5, 0.5);
         normalizedTextureCoords =
@@ -926,8 +901,8 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4<f32> {
       }
       case TEXTURE_MAPPING_MODE_STAMPING: {
         normalizedTextureCoords = calculateStampingTextureUv(
-          in.surfaceUV,
-          in.particleAnimationOffset,
+          in.positionInStrokeCoordsAndSurfaceUV.zw,
+          in.aaPixelsPerDimensionAndAnimOffset.z,
           uniforms.paintAnimationProgress,
           layer.stampingAnimationFrames,
           layer.stampingAnimationRows,
