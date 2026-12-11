@@ -433,8 +433,13 @@ MeshFormat MakeFormatWithSkippedAttribute(
 TEST(MeshSpecificationDataTest, CreateForStrokeWithoutHclColorShiftIsOk) {
   MeshFormat format_without_hcl = MakeFormatWithSkippedAttribute(
       StrokeVertex::FullMeshFormat(), MeshFormat::AttributeId::kColorShiftHcl);
-  EXPECT_THAT(MeshSpecificationData::CreateForStroke(format_without_hcl),
-              IsOk());
+  absl::StatusOr<MeshSpecificationData> data =
+      MeshSpecificationData::CreateForStroke(format_without_hcl);
+  ASSERT_THAT(data, IsOk());
+  EXPECT_THAT(data->vertex_shader_source,
+              HasSubstr("convertOklabToLinearSrgb(uBrushColorOklab)"));
+  EXPECT_THAT(data->fragment_shader_source,
+              Not(HasSubstr("convertOklabToLinearSrgb(varyings.color)")));
 }
 
 TEST(MeshSpecificationDataTest, CreateForStrokeWithoutSurfaceUvIsOk) {

@@ -393,7 +393,7 @@ fn convertOklabToLinearSrgb(oklabUnpremul: vec4<f32>) -> vec4<f32> {
 }
 // LINT.ThenChange(
 //     ../../color/color.cc:oklab_transform,
-//     ../skia/common_internal/sksl_fragment_shader_helper_functions.h:oklab_transform,
+//     ../skia/common_internal/sksl_common_shader_helper_functions.h:oklab_transform,
 // )
 
 // LINT.IfChange(apply_hcl_and_opacity_shift)

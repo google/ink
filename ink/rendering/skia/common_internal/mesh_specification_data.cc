@@ -60,10 +60,24 @@ constexpr absl::string_view kNumTextureAnimationColumnsName =
     "uNumTextureAnimationColumns";
 constexpr absl::string_view kAnimationRepeatModeName = "uAnimationRepeatMode";
 
-// Shared fragment shader used for both InProgressStroke and Stroke.
+// Fragment shader used when `varyings.color` holds unpremultiplied Oklab color
+// (used whenever the mesh format includes `hclShift`).
 constexpr absl::string_view kFragmentMain = R"(
   float2 main(const Varyings varyings, out float4 color) {
-    float4 rgba = convertOklabToLinearSrgb(varyings.colorOklab);
+    float4 rgba = convertOklabToLinearSrgb(varyings.color);
+    rgba.rgb *= rgba.a;
+    color = rgba * simulatedPixelCoverage(varyings.pixelsPerDimension,
+                                          varyings.normalizedToEdgeLRFB,
+                                          varyings.outsetPixelsLRFB);
+    return varyings.textureCoords;
+  })";
+
+// Fragment shader used when the stroke format omits `hclShift`, so the vertex
+// shader already converted the draw-call-constant RGB from Oklab to
+// unpremultiplied linear sRGB in `varyings.color`.
+constexpr absl::string_view kFragmentMainLinearColor = R"(
+  float2 main(const Varyings varyings, out float4 color) {
+    float4 rgba = varyings.color;
     rgba.rgb *= rgba.a;
     color = rgba * simulatedPixelCoverage(varyings.pixelsPerDimension,
                                           varyings.normalizedToEdgeLRFB,
@@ -147,7 +161,7 @@ MeshSpecificationData MeshSpecificationData::CreateForInProgressStroke() {
             varyings.normalizedToEdgeLRFB,
             varyings.outsetPixelsLRFB);
 
-        varyings.colorOklab = applyHCLAndOpacityShift(
+        varyings.color = applyHCLAndOpacityShift(
             attributes.hclShift, attributes.positionAndOpacityShift.z,
             uBrushColorOklab);
 
@@ -214,7 +228,7 @@ MeshSpecificationData MeshSpecificationData::CreateForInProgressStroke() {
       .attributes = rendering_attributes,
       .vertex_stride = kInProgressStrokeFormat.UnpackedVertexStride(),
       .varyings = {
-          {.type = VaryingType::kFloat4, .name = "colorOklab"},
+          {.type = VaryingType::kFloat4, .name = "color"},
           {.type = VaryingType::kFloat2, .name = "textureCoords"},
           {.type = VaryingType::kFloat2, .name = "pixelsPerDimension"},
           {.type = VaryingType::kFloat4, .name = "normalizedToEdgeLRFB"},
@@ -297,15 +311,18 @@ absl::StatusOr<MeshSpecificationData> MeshSpecificationData::CreateForStroke(
             varyings.normalizedToEdgeLRFB,
             varyings.outsetPixelsLRFB);
   )";
+  // `varyings.color` holds unpremultiplied Oklab when `hclShift` is present
+  // (converted in `kFragmentMain`), and unpremultiplied linear sRGB otherwise
+  // (consumed directly by `kFragmentMainLinearColor`).
   constexpr absl::string_view kVertexMainColorWithHclShift = R"(
-        varyings.colorOklab = applyHCLAndOpacityShift(
+        varyings.color = applyHCLAndOpacityShift(
             unpackHCLColorShift(attributes.hclShift),
             positionAndOpacityShift.z,
             uBrushColorOklab);
   )";
   constexpr absl::string_view kVertexMainColorWithoutHclShift = R"(
-        varyings.colorOklab = float4(
-            uBrushColorOklab.xyz,
+        varyings.color = float4(
+            convertOklabToLinearSrgb(uBrushColorOklab).rgb,
             applyOpacityShift(positionAndOpacityShift.z, uBrushColorOklab.a));
   )";
 
@@ -379,7 +396,9 @@ absl::StatusOr<MeshSpecificationData> MeshSpecificationData::CreateForStroke(
           absl::MakeSpan(mesh_specification_attributes)),
       .vertex_stride = mesh_format.PackedVertexStride(),
       .varyings = {
-          {.type = VaryingType::kFloat4, .name = "colorOklab"},
+          // Holds unpremultiplied Oklab when `hclShift` is present, or
+          // unpremultiplied linear sRGB otherwise.
+          {.type = VaryingType::kFloat4, .name = "color"},
           {.type = VaryingType::kFloat2, .name = "pixelsPerDimension"},
           {.type = VaryingType::kFloat4, .name = "normalizedToEdgeLRFB"},
           {.type = VaryingType::kFloat4, .name = "outsetPixelsLRFB"},
@@ -420,7 +439,9 @@ absl::StatusOr<MeshSpecificationData> MeshSpecificationData::CreateForStroke(
               : kVertexMainTextureUvWithoutSurfaceUv,
           kVertexMainEnd),
       .fragment_shader_source = absl::StrCat(
-          kSkSLCommonShaderHelpers, kSkSLFragmentShaderHelpers, kFragmentMain)};
+          kSkSLCommonShaderHelpers, kSkSLFragmentShaderHelpers,
+          types_and_offsets.hcl_shift.has_value() ? kFragmentMain
+                                                  : kFragmentMainLinearColor)};
 }
 
 }  // namespace ink::skia_common_internal

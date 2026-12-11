@@ -279,7 +279,7 @@ Color Color::FromOklab(Color::OklabFloat oklab, ColorSpace color_space) {
       .InColorSpace(color_space);
 }
 // LINT.ThenChange(
-//   ../rendering/skia/common_internal/sksl_fragment_shader_helper_functions.h:oklab_transform,
+//   ../rendering/skia/common_internal/sksl_common_shader_helper_functions.h:oklab_transform,
 //   ../rendering/webgpu/StrokeShader.wgsl:oklab_transform,
 // )
 
