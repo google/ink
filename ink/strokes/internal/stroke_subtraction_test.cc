@@ -274,6 +274,39 @@ TEST(StrokeSubtractionTest, TriangleMinusTriangle) {
       ElementsAre(FloatEq(0.0f), FloatEq(0.5f), FloatEq(0.5f), FloatEq(1.0f)));
 }
 
+TEST(StrokeSubtractionTest, InterpolatedAttributesStayInRange) {
+  // The vertex where DE crosses AC rounds to slightly outside the thin triangle
+  // ABC. Interpolating its surface V coordinate (1 at B, 0 elsewhere) without
+  // clamping would give a value just below 0, which can't be packed.
+  Point A{1, -1}, B{1, 0}, C{-590.3876953125f, -598.66796875f};
+  Point D{-170.55859375f, -1}, E{0, -7582.41162109375f}, F{-10000, -1};
+
+  absl::StatusOr<MeshFormat> format = MeshFormat::Create(
+      {{AttributeType::kFloat2Unpacked, AttributeId::kPosition},
+       {AttributeType::kFloat2PackedInFourUnsignedBytes_X12_Y20,
+        AttributeId::kSurfaceUv}},
+      IndexFormat::k32BitUnpacked16BitPacked);
+  ASSERT_THAT(format, IsOk());
+  MutableMesh mesh_a(*format);
+  for (const Point& p : {A, B, C}) mesh_a.AppendVertex(p);
+  mesh_a.AppendTriangleIndices({0, 1, 2});
+  mesh_a.SetFloatVertexAttribute(1, 1, {0, 1});
+  absl::StatusOr<PartitionedMesh> mesh_a_pm =
+      PartitionedMesh::FromMutableMesh(mesh_a);
+  ASSERT_THAT(mesh_a_pm, IsOk());
+
+  MutableMesh mesh_b(MeshFormat{});
+  for (const Point& p : {D, E, F}) mesh_b.AppendVertex(p);
+  mesh_b.AppendTriangleIndices({0, 1, 2});
+  std::vector<uint32_t> mesh_b_outline = {0, 1, 2};  // Clockwise.
+  absl::StatusOr<PartitionedMesh> mesh_b_pm =
+      PartitionedMesh::FromMutableMesh(mesh_b, {{mesh_b_outline}});
+  ASSERT_THAT(mesh_b_pm, IsOk());
+
+  EXPECT_THAT(Subtract(*mesh_a_pm, AffineTransform::Identity(), *mesh_b_pm,
+                       AffineTransform::Identity(), 1e-4f),
+              IsOk());
+}
 TEST(StrokeSubtractionTest, VertexWelding) {
   // We should make sure that there are no duplicate vertices or seams in the
   // subtraction result, especially when a subtraction cuts through an edge

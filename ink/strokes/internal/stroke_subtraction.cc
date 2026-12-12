@@ -89,8 +89,11 @@ std::array<double, 3> ComputeBarycentricCoordinates(
   double w_det = p.x * transform[3] + p.y * transform[4] + transform[5];
   double v = v_det / transform[8];
   double w = w_det / transform[8];
-  double u = 1.0 - v - w;
-  return {u, v, w};
+  double u = std::clamp(1.0 - v - w, 0.0, 1.0);
+  v = std::clamp(v, 0.0, 1.0);
+  w = std::clamp(w, 0.0, 1.0);
+  double sum = u + v + w;
+  return {u / sum, v / sum, w / sum};
 }
 
 // A helper function to compute the altitudes of a triangle, given the triangle
