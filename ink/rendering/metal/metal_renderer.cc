@@ -32,6 +32,7 @@
 #include <vector>
 
 #include "absl/base/nullability.h"
+#include "absl/container/inlined_vector.h"
 #include "absl/log/absl_check.h"
 #include "absl/log/absl_log.h"
 #include "absl/status/status.h"
@@ -43,7 +44,6 @@
 #include "ink/brush/brush_coat.h"
 #include "ink/brush/brush_paint.h"
 #include "ink/brush/color_function.h"
-#include "ink/brush/stock_brushes.h"
 #include "ink/color/color.h"
 #include "ink/color/color_space.h"
 #include "ink/geometry/mesh.h"
@@ -59,7 +59,6 @@
 #include "ink/strokes/internal/stroke_vertex.h"
 #include "ink/strokes/stroke.h"
 #include "ink/strokes/stroke_paint_animation_clock.h"
-#include "ink/types/duration.h"
 
 namespace ink::rendering {
 
@@ -78,25 +77,25 @@ struct MeshBuffers {
   std::shared_ptr<void> objc_ptr;
 };
 
-InProgressStroke MakeClearStencilStroke() {
-  // TODO: b/510313825 - Use a square tip to reduce the number of triangles for
-  // this invisible stroke used for clearing the stencil buffer.
-  absl::StatusOr<Brush> brush = Brush::Create(
-      stock_brushes::Marker(), Color::FromFloat(0, 0, 0, 0), 10.0f, 0.001f);
-  ABSL_CHECK_OK(brush);
-  InProgressStroke stroke;
-  stroke.Start(*brush);
-  absl::StatusOr<StrokeInputBatch> inputs = StrokeInputBatch::Create({
-      StrokeInput{
-          .position = Point{0.5f, 0.5f},
-          .elapsed_time = Duration32::Zero(),
-      },
-  });
-  ABSL_CHECK_OK(inputs);
-  ABSL_CHECK_OK(stroke.EnqueueInputs(*inputs, StrokeInputBatch()));
-  stroke.FinishInputs();
-  ABSL_CHECK_OK(stroke.UpdateShape(Duration32::Infinite()));
-  return stroke;
+Mesh MakeClearStencilMesh() {
+  // Single clip-space triangle slightly oversized past [-1, 1] on every edge
+  // so 12-bit packed vertex quantization still covers the entire viewport.
+  MutableMesh mutable_mesh(strokes_internal::StrokeVertex::FullMeshFormat());
+  strokes_internal::StrokeVertex::AppendToMesh(
+      mutable_mesh, {.position = Point{-1.1f, -1.1f}});
+  strokes_internal::StrokeVertex::AppendToMesh(
+      mutable_mesh, {.position = Point{3.2f, -1.1f}});
+  strokes_internal::StrokeVertex::AppendToMesh(
+      mutable_mesh, {.position = Point{-1.1f, 3.2f}});
+  mutable_mesh.AppendTriangleIndices({0, 1, 2});
+  strokes_internal::StrokeVertex::CustomPackingArray packing_array =
+      strokes_internal::StrokeVertex::MakeCustomPackingArray(
+          mutable_mesh.Format());
+  absl::StatusOr<absl::InlinedVector<Mesh, 1>> meshes =
+      mutable_mesh.AsMeshes(packing_array.Values());
+  ABSL_CHECK_OK(meshes);
+  ABSL_CHECK_EQ(meshes->size(), 1u);
+  return std::move((*meshes)[0]);
 }
 
 simd_float4 MatrixUpperLeft2x2ToVec4(simd_float4x4 m) {
@@ -133,7 +132,7 @@ MetalRenderer::MetalRenderer(
     bool request_shader_based_anti_aliasing)
     : objc_renderer_state_(std::move(objc_renderer_state)),
       request_shader_based_anti_aliasing_(request_shader_based_anti_aliasing),
-      clear_stencil_stroke_(MakeClearStencilStroke()) {}
+      clear_stencil_mesh_(MakeClearStencilMesh()) {}
 
 void MetalRenderer::Draw(const InProgressStroke& in_progress_stroke,
                          simd_float4x4 object_to_canvas_transform,
@@ -481,15 +480,38 @@ void MetalRenderer::DrawWithStencilAlreadySet(
 void MetalRenderer::ClearStencilBuffer(void* render_encoder) {
   metal_objc::SetClearStencilBufferStencilState(render_encoder,
                                                 objc_renderer_state_.get());
-  const Brush* brush = clear_stencil_stroke_.GetBrush();
-  ABSL_CHECK_NE(brush, nullptr);
-  absl::Span<const BrushCoat> coats = brush->GetCoats();
-  ABSL_CHECK(!coats.empty() && !coats[0].paint_preferences.empty());
-  const BrushPaint& paint = coats[0].paint_preferences[0];
-  DrawWithStencilAlreadySet(clear_stencil_stroke_, 0, paint, false,
-                            simd_make_float2(0, 0), simd_make_float2(0, 0),
-                            matrix_identity_float4x4, matrix_identity_float4x4,
-                            render_encoder);
+  const MeshFormat& format = clear_stencil_mesh_.Format();
+  strokes_internal::StrokeVertex::FormatAttributeIndices attribute_indices =
+      strokes_internal::StrokeVertex::FindAttributeIndices(format);
+  absl::StatusOr<StrokeAttributeTypesAndOffsets> offsets =
+      rendering::GetValidatedStrokeAttributeTypesAndOffsets(format,
+                                                            attribute_indices);
+  ABSL_CHECK_OK(offsets);
+  ABSL_CHECK_GE(offsets->position_and_opacity_shift.offset, 0);
+  Uniforms uniforms{
+      .object_to_ndc_transform = matrix_identity_float4x4,
+      .object_to_canvas_linear =
+          MatrixUpperLeft2x2ToVec4(matrix_identity_float4x4),
+      .color_oklab = simd_make_float4(0, 0, 0, 0),
+      .position_unpacking_transform = GetMeshUnpackingTransform(
+          clear_stencil_mesh_, attribute_indices.position),
+      .vertex_stride = static_cast<int32_t>(format.PackedVertexStride()),
+      .position_and_opacity_shift_offset =
+          static_cast<uint32_t>(offsets->position_and_opacity_shift.offset),
+  };
+  if (!clear_stencil_mesh_.HasCachedRenderingData<MeshBuffers>()) {
+    absl::Span<const std::byte> vertex_data =
+        clear_stencil_mesh_.RawVertexData();
+    absl::Span<const std::byte> index_data = clear_stencil_mesh_.RawIndexData();
+    clear_stencil_mesh_.SetCachedRenderingData(MeshBuffers{
+        .objc_ptr = metal_objc::CreateINKMeshBuffers(
+            objc_renderer_state_.get(), vertex_data.data(), vertex_data.size(),
+            index_data.data(), index_data.size())});
+  }
+  metal_objc::DrawIndexedTriangles(
+      render_encoder, &uniforms, sizeof(Uniforms),
+      clear_stencil_mesh_.TriangleCount(), clear_stencil_mesh_.IndexStride(),
+      clear_stencil_mesh_.GetCachedRenderingData<MeshBuffers>().objc_ptr.get());
 }
 
 Color MetalRenderer::EvaluateCoatColor(const Brush& brush,

@@ -29,6 +29,7 @@
 #include "ink/brush/brush.h"
 #include "ink/brush/brush_paint.h"
 #include "ink/color/color.h"
+#include "ink/geometry/mesh.h"
 #include "ink/strokes/in_progress_stroke.h"
 #include "ink/strokes/stroke.h"
 
@@ -318,20 +319,11 @@ class MetalRenderer {
   // will not be rendered at all.
   bool request_shader_based_anti_aliasing_ = false;
 
-  // An invisible stroke used for clearing the stencil buffer.
-  //
-  // This is created once during initialization and reused for each render pass.
-  // It is designed to cover the entire viewport when drawn with identity MVP
-  // matrices, by taking advantage of the normalized coordinate space ranging
-  // from (0, 0) to (1, 1). To do this, a single input point is specified at the
-  // center of the viewport, with a brush size large enough to cover the entire
-  // viewport.
-  //
-  // A stroke is drawn rather than a simple quad to be able to use the same
-  // rendering pipeline as the one used for drawing actual strokes. This saves
-  // not only code complexity, but also improves performance as changing the
-  // render pipeline is more expensive than a simple draw call.
-  InProgressStroke clear_stencil_stroke_;
+  // A single invisible packed clip-space triangle used to clear the stencil
+  // buffer using the main stroke render pipeline without switching pipeline
+  // state. Its GPU buffers are uploaded once on first clear and cached on the
+  // `Mesh` for the lifetime of the renderer.
+  Mesh clear_stencil_mesh_;
 };
 
 }  // namespace ink::rendering
