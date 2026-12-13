@@ -321,12 +321,34 @@ cc_library(
 )
 
 cc_library(
+    name = "predicates",
+    srcs = ["predicates.cc"],
+    hdrs = ["predicates.h"],
+    deps = [
+        "//ink/geometry:point",
+        "@abseil-cpp//absl/base:nullability",
+    ],
+)
+
+cc_test(
+    name = "predicates_test",
+    srcs = ["predicates_test.cc"],
+    deps = [
+        ":predicates",
+        "//ink/geometry:fuzz_domains",
+        "//ink/geometry:point",
+        "@fuzztest//fuzztest",
+        "@fuzztest//fuzztest:fuzztest_gtest_main",
+    ],
+)
+
+cc_library(
     name = "convex_hull_helper",
-    srcs = ["convex_hull_helper.cc"],
     hdrs = ["convex_hull_helper.h"],
     deps = [
+        ":predicates",
+        "//ink/geometry:point",
         "@abseil-cpp//absl/algorithm:container",
-        "@abseil-cpp//absl/base:nullability",
         "@abseil-cpp//absl/types:span",
     ],
 )
@@ -337,10 +359,8 @@ cc_test(
     deps = [
         ":convex_hull_helper",
         ":point_tessellation_helper",
-        "//ink/geometry:fuzz_domains",
         "//ink/geometry:point",
-        "@fuzztest//fuzztest",
-        "@fuzztest//fuzztest:fuzztest_gtest_main",
+        "@googletest//:gtest_main",
     ],
 )
 
@@ -433,6 +453,7 @@ cc_library(
     hdrs = ["outline_processing.h"],
     deps = [
         ":intersects_internal",
+        ":predicates",
         "//ink/geometry:envelope",
         "//ink/geometry:point",
         "//ink/geometry:rect",
@@ -453,6 +474,7 @@ cc_library(
     hdrs = ["outline_triangulation.h"],
     deps = [
         ":outline_processing",
+        ":predicates",
         "//ink/geometry:point",
         "@abseil-cpp//absl/algorithm:container",
         "@abseil-cpp//absl/container:inlined_vector",
