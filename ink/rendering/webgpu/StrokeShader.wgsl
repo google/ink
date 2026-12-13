@@ -459,15 +459,14 @@ fn calculateAntialiasingAndPositionOutset(
 
   let pixelOutsetTarget =
     targetAntialiasingPixelOutset((*pixelsPerDimension).x);
-  let outsetTargets =
-    vec2<f32>(pixelOutsetTarget) /
-    max(vec2<f32>(0.000001), *pixelsPerDimension);
-  var outsets = min(outsetTargets, decodeMargins(labels));
-  outsets.x = mix(outsetTargets.x, outsets.x,
-                  saturate(4.0 * (*pixelsPerDimension).x - 1.0));
+  let clampedPixels = max(vec2<f32>(0.000001), *pixelsPerDimension);
+  var outsetPixels = min(vec2<f32>(pixelOutsetTarget),
+                         decodeMargins(labels) * clampedPixels);
+  outsetPixels.x = mix(pixelOutsetTarget, outsetPixels.x,
+                       saturate(4.0 * (*pixelsPerDimension).x - 1.0));
   let fromEdge = vec4<f32>(1.0) - *normalizedToEdgeLRFB;
-  *outsetPixelsLRFB =
-    pixelOutsetTarget * fromEdge * (outsets / outsetTargets).xxyy;
+  *outsetPixelsLRFB = fromEdge * outsetPixels.xxyy;
+  let outsets = outsetPixels / clampedPixels;
 
   let sideOutset = sign(labels.x) * outsets.x * sideDerivative;
   let forwardOutset = sign(labels.y) * outsets.y * forwardDerivative;

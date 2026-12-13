@@ -227,14 +227,14 @@ inline constexpr absl::string_view kSkSLVertexShaderHelpers =
 
       float pixelOutsetTarget =
           targetAntialiasingPixelOutset(pixelsPerDimension.x);
-      float2 outsetTargets =
-          float2(pixelOutsetTarget) / max(float2(0.000001), pixelsPerDimension);
-      float2 outsets = min(outsetTargets, decodeMargins(labels));
-      outsets.x = mix(outsetTargets.x, outsets.x,
-                      saturate(4.0 * pixelsPerDimension.x - 1.0));
+      float2 clampedPixels = max(float2(0.000001), pixelsPerDimension);
+      float2 outsetPixels = min(float2(pixelOutsetTarget),
+                                decodeMargins(labels) * clampedPixels);
+      outsetPixels.x = mix(pixelOutsetTarget, outsetPixels.x,
+                           saturate(4.0 * pixelsPerDimension.x - 1.0));
       float4 fromEdge = float4(1.0) - normalizedToEdgeLRFB;
-      outsetPixelsLRFB =
-          pixelOutsetTarget * fromEdge * (outsets / outsetTargets).xxyy;
+      outsetPixelsLRFB = fromEdge * outsetPixels.xxyy;
+      float2 outsets = outsetPixels / clampedPixels;
 
       float2 sideOutset = sign(labels.x) * outsets.x * sideDerivative;
       float2 forwardOutset = sign(labels.y) * outsets.y * forwardDerivative;
