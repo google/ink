@@ -245,6 +245,14 @@ absl::StatusOr<CodingParamsArray> ComputeCodingParamsArray(
     absl::Span<const std::optional<MeshAttributeCodingParams>>
         custom_coding_params_array = {});
 
+// Computes the component-wise minimum and maximum of each vertex attribute in
+// `vertex_data` after unpacking with `unpacking_params`. Returns `std::nullopt`
+// if `vertex_data` is empty, or an error if any unpacked value is non-finite.
+absl::StatusOr<std::optional<AttributeBoundsArray>>
+ComputeAttributeBoundsFromPackedData(const MeshFormat& format,
+                                     const CodingParamsArray& unpacking_params,
+                                     absl::Span<const std::byte> vertex_data);
+
 // Returns a vector of bytes containing a packed copy of a subset of the
 // vertices and attributes stored in `unpacked_vertex_data`.
 // `unpacked_vertex_data` is expected to contain vertices in unpacked form, in

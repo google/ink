@@ -941,6 +941,49 @@ absl::StatusOr<CodingParamsArray> ComputeCodingParamsArray(
   return coding_params_array;
 }
 
+absl::StatusOr<std::optional<AttributeBoundsArray>>
+ComputeAttributeBoundsFromPackedData(const MeshFormat& format,
+                                     const CodingParamsArray& unpacking_params,
+                                     absl::Span<const std::byte> vertex_data) {
+  if (vertex_data.empty()) return std::nullopt;
+
+  absl::Span<const MeshFormat::Attribute> attributes = format.Attributes();
+  const uint32_t stride = format.PackedVertexStride();
+  ABSL_DCHECK_EQ(vertex_data.size() % stride, 0u);
+  const size_t n_vertices = vertex_data.size() / stride;
+  constexpr float kInf = std::numeric_limits<float>::infinity();
+
+  AttributeBoundsArray bounds(attributes.size());
+  for (size_t attr_idx = 0; attr_idx < attributes.size(); ++attr_idx) {
+    uint8_t n_components =
+        MeshFormat::ComponentCount(attributes[attr_idx].type);
+    bounds[attr_idx].minimum = SmallArray<float, 4>(n_components, kInf);
+    bounds[attr_idx].maximum = SmallArray<float, 4>(n_components, -kInf);
+  }
+
+  for (size_t v = 0; v < n_vertices; ++v) {
+    const std::byte* vertex_start = &vertex_data[v * stride];
+    for (size_t attr_idx = 0; attr_idx < attributes.size(); ++attr_idx) {
+      const MeshFormat::Attribute& attr = attributes[attr_idx];
+      SmallArray<float, 4> value =
+          UnpackAttribute(attr.type, unpacking_params[attr_idx],
+                          absl::MakeConstSpan(vertex_start + attr.packed_offset,
+                                              attr.packed_width));
+      for (uint8_t c = 0; c < value.Size(); ++c) {
+        if (!ink_internal::IsFinite(value[c])) {
+          return absl::InvalidArgumentError(absl::Substitute(
+              "Non-finite unpacked value found in attribute $0", attr_idx));
+        }
+        bounds[attr_idx].minimum[c] =
+            std::min(bounds[attr_idx].minimum[c], value[c]);
+        bounds[attr_idx].maximum[c] =
+            std::max(bounds[attr_idx].maximum[c], value[c]);
+      }
+    }
+  }
+  return bounds;
+}
+
 namespace {
 
 struct KeptAttribute {

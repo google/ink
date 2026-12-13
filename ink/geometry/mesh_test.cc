@@ -446,6 +446,45 @@ TEST(MeshTest, CreateWithSomePackingParams) {
   EXPECT_THAT(m->VertexPosition(2), PointNear({5, 789}, 0.0036, 0.082));
 }
 
+TEST(MeshTest, CreateStoresPostQuantizationBounds) {
+  // Custom packing params: std::round expands bounds beyond raw inputs.
+  absl::StatusOr<Mesh> custom = Mesh::Create(
+      MakeSinglePackedPositionFormat(), {{0.4f, 5.f, 10.6f}, {1.3f, 5.f, 9.7f}},
+      {0, 1, 2},
+      {MeshAttributeCodingParams{
+          {{.offset = 0.f, .scale = 1.f}, {.offset = 0.f, .scale = 1.f}}}});
+  ASSERT_THAT(custom, IsOk());
+  EXPECT_THAT(custom->Bounds(),
+              EnvelopeEq(Rect::FromTwoPoints({0.f, 1.f}, {11.f, 10.f})));
+  for (uint32_t i = 0; i < custom->VertexCount(); ++i) {
+    EXPECT_TRUE(custom->Bounds().AsRect()->Contains(custom->VertexPosition(i)));
+  }
+
+  // Default packing params with float32 rounding overshoot on max_q * scale +
+  // offset.
+  absl::StatusOr<Mesh> overshoot =
+      Mesh::Create(MakeSinglePackedPositionFormat(),
+                   {{-1.f, -0.5f, 0.1f}, {-1.f, -0.7f, -0.4f}}, {0, 1, 2});
+  ASSERT_THAT(overshoot, IsOk());
+  ASSERT_GT(overshoot->VertexPosition(2).x, 0.1f);
+  ASSERT_GT(overshoot->VertexPosition(2).y, -0.4f);
+  for (uint32_t i = 0; i < overshoot->VertexCount(); ++i) {
+    EXPECT_TRUE(
+        overshoot->Bounds().AsRect()->Contains(overshoot->VertexPosition(i)));
+  }
+}
+
+TEST(MeshTest, CreateErrorsWithNonFiniteUnpackedBounds) {
+  // 3.402e38f quantizes to 1, which unpacks to 3.35e38f + 1.0e37f = +inf.
+  EXPECT_THAT(
+      Mesh::Create(
+          MakeSinglePackedPositionFormat(), {{3.35e38f, 3.402e38f}, {0.f, 1.f}},
+          {},
+          {MeshAttributeCodingParams{{{.offset = 3.35e38f, .scale = 1.0e37f},
+                                      {.offset = 0.f, .scale = 1.f}}}}),
+      StatusIs(absl::StatusCode::kInvalidArgument, HasSubstr("Non-finite")));
+}
+
 template <typename T>
 std::vector<std::byte> AsByteVector(absl::Span<const T> t_data) {
   std::vector<std::byte> byte_data(sizeof(T) * t_data.size());

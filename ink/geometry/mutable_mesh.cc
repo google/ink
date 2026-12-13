@@ -770,10 +770,14 @@ absl::StatusOr<absl::InlinedVector<Mesh, 1>> MutableMesh::AsMeshes(
           partition_index_data);
     }
 
-    meshes.push_back(Mesh(new_format, packing_params_array,
-                          std::move(partition_attribute_bounds[partition_idx]),
-                          std::move(partition_vertex_data),
-                          std::move(partition_index_data)));
+    ABSL_ASSIGN_OR_RETURN(
+        std::optional<mesh_internal::AttributeBoundsArray>
+            post_quantization_bounds,
+        mesh_internal::ComputeAttributeBoundsFromPackedData(
+            new_format, packing_params_array, partition_vertex_data));
+    meshes.push_back(Mesh(
+        new_format, packing_params_array, std::move(post_quantization_bounds),
+        std::move(partition_vertex_data), std::move(partition_index_data)));
   }
 
   return meshes;

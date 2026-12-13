@@ -1271,7 +1271,7 @@ TEST(MutableMeshTest, AsMeshes16BitMultiplePartitionsPreservesMinimumBounds) {
   // partition.
   mutable_mesh.AppendVertex({-100, -100});
   mutable_mesh.AppendTriangleIndices({mutable_mesh.VertexCount() - 1, 1, 0});
-  // The `MutableMesh`'s bounds are (-100, -100) -> (99999, 0), and we have
+  // The `MutableMesh`'s bounds are (-100, -100) -> (100001, 0), and we have
   // 12 bits of precision per component.
   MeshAttributeCodingParams expected_unpacking_params{
       .components = {{.offset = -100, .scale = 100101. / 4095},
@@ -1282,14 +1282,21 @@ TEST(MutableMeshTest, AsMeshes16BitMultiplePartitionsPreservesMinimumBounds) {
   const Mesh& mesh1 = (*meshes)[0];
   const Mesh& mesh2 = (*meshes)[1];
 
+  // Partition bounds are snapped post-quantization (up to 0.5 * scale shift).
   EXPECT_THAT(mesh1.Bounds(),
-              EnvelopeEq(Rect::FromTwoPoints({0, -1}, {65535, 0})));
+              EnvelopeNear(Rect::FromTwoPoints({0, -1}, {65535, 0}), 12.5f));
   EXPECT_THAT(mesh1.VertexAttributeUnpackingParams(0),
               MeshAttributeCodingParamsEq(expected_unpacking_params));
-  EXPECT_THAT(mesh2.Bounds(),
-              EnvelopeEq(Rect::FromTwoPoints({-100, -100}, {100001, 0})));
+  EXPECT_THAT(
+      mesh2.Bounds(),
+      EnvelopeNear(Rect::FromTwoPoints({-100, -100}, {100001, 0}), 12.5f));
   EXPECT_THAT(mesh2.VertexAttributeUnpackingParams(0),
               MeshAttributeCodingParamsEq(expected_unpacking_params));
+  for (const Mesh& mesh : *meshes) {
+    for (uint32_t i = 0; i < mesh.VertexCount(); ++i) {
+      EXPECT_TRUE(mesh.Bounds().AsRect()->Contains(mesh.VertexPosition(i)));
+    }
+  }
 }
 
 TEST(MutableMeshTest, AsMeshesWithCustomPackingParams) {
@@ -1989,10 +1996,60 @@ TEST(MutableMeshTest, AsMeshesFuzzFailureb294848324) {
   EXPECT_THAT(*meshes, Each(MeshTrianglesHaveNonNegativeArea()));
 }
 
+TEST(MutableMeshTest, AsMeshesBoundsContainUnpackedVertices) {
+  auto make_triangle_mesh = [](Point p0, Point p1, Point p2) {
+    MutableMesh m(MakeSinglePackedPositionFormat());
+    m.AppendVertex(p0);
+    m.AppendVertex(p1);
+    m.AppendVertex(p2);
+    m.AppendTriangleIndices({0, 1, 2});
+    return m;
+  };
+  const MeshAttributeCodingParams kUnitParams = {
+      {{.offset = 0.f, .scale = 1.f}, {.offset = 0.f, .scale = 1.f}}};
+
+  // Custom packing params where std::round expands beyond raw bounds.
+  absl::StatusOr<absl::InlinedVector<Mesh, 1>> custom =
+      make_triangle_mesh({0.4f, 1.3f}, {10.6f, 1.3f}, {5.f, 9.7f})
+          .AsMeshes({kUnitParams});
+  ASSERT_THAT(custom, IsOkAndHolds(SizeIs(1)));
+  EXPECT_THAT((*custom)[0].Bounds(),
+              EnvelopeEq(Rect::FromTwoPoints({0.f, 1.f}, {11.f, 10.f})));
+
+  // Default packing params with float32 rounding overshoot.
+  absl::StatusOr<absl::InlinedVector<Mesh, 1>> overshoot =
+      make_triangle_mesh({-1.f, -1.f}, {0.1f, -1.f}, {-0.5f, -0.4f}).AsMeshes();
+  ASSERT_THAT(overshoot, IsOkAndHolds(SizeIs(1)));
+  ASSERT_GT((*overshoot)[0].VertexPosition(1).x, 0.1f);
+  ASSERT_GT((*overshoot)[0].VertexPosition(2).y, -0.4f);
+
+  // Flipped-triangle correction nudges vertex 2 from (11, 2) to (11, 3).
+  absl::StatusOr<absl::InlinedVector<Mesh, 1>> nudged =
+      make_triangle_mesh({1.f, 1.f}, {6.f, 1.6f}, {11.f, 2.4f})
+          .AsMeshes({kUnitParams});
+  ASSERT_THAT(nudged, IsOkAndHolds(SizeIs(1)));
+  EXPECT_EQ((*nudged)[0].VertexPosition(2), (Point{11.f, 3.f}));
+  EXPECT_THAT((*nudged)[0].Bounds(),
+              EnvelopeEq(Rect::FromTwoPoints({1.f, 1.f}, {11.f, 3.f})));
+
+  for (const Mesh* mesh : {&(*custom)[0], &(*overshoot)[0], &(*nudged)[0]}) {
+    for (uint32_t i = 0; i < mesh->VertexCount(); ++i) {
+      EXPECT_TRUE(mesh->Bounds().AsRect()->Contains(mesh->VertexPosition(i)));
+    }
+  }
+}
+
 void AsMeshesDoesNotFailForValidMutableMesh(const MutableMesh& mesh) {
   // `AsMeshes` will now always succeed on a valid arbitrary MutableMesh, but
   // the result may contain flipped triangles.
-  EXPECT_THAT(mesh.AsMeshes(), IsOk());
+  absl::StatusOr<absl::InlinedVector<Mesh, 1>> meshes = mesh.AsMeshes();
+  ASSERT_THAT(meshes, IsOk());
+  for (const Mesh& partition : *meshes) {
+    for (uint32_t i = 0; i < partition.VertexCount(); ++i) {
+      EXPECT_TRUE(
+          partition.Bounds().AsRect()->Contains(partition.VertexPosition(i)));
+    }
+  }
 }
 FUZZ_TEST(MutableMeshTest, AsMeshesDoesNotFailForValidMutableMesh)
     .WithDomains(fuzztest::FlatMap(ValidPackableNonEmptyMutableMesh,
