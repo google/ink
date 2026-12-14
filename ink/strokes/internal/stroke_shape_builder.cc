@@ -51,6 +51,9 @@ StrokeShapeUpdate StrokeShapeBuilder::ExtendStroke(
   mesh_bounds_.Reset();
   if (need_to_restart_) {
     update.region.Add(tip_extruder_.GetBounds());
+    if (mesh_.TriangleCount() > 0) {
+      update.first_index_offset = 0;
+    }
     tip_modeler_.RestartStroke();
     tip_extruder_.RestartStroke();
   }

@@ -36,6 +36,10 @@
 
 namespace ink {
 
+namespace native {
+class InProgressStrokeWrapper;
+}  // namespace native
+
 // An `InProgressStroke` can be used to efficiently build a stroke over multiple
 // rendering frames with incremental inputs.
 //
@@ -271,6 +275,20 @@ class InProgressStroke {
       RetainAttributes retain_attributes = RetainAttributes::kAll) const;
 
  private:
+  // TODO(b/294561921): Remove the `InProgressStrokeWrapper` forward
+  // declaration, this friend declaration, and `UpdateShapeInternal()` once
+  // `InProgressStrokeWrapper` is removed.
+  friend class native::InProgressStrokeWrapper;
+
+  // Updates stroke geometry like `UpdateShape()`. When
+  // `first_changed_index_offsets` is non-null, clears it and populates it with
+  // `StrokeShapeUpdate::first_index_offset` per coat (leaving it empty when no
+  // coat update runs).
+  absl::Status UpdateShapeInternal(
+      Duration32 current_elapsed_time,
+      absl::InlinedVector<std::optional<uint32_t>, 1>* absl_nullable
+          first_changed_index_offsets);
+
   // Validates that `real_inputs` and `predicted_inputs` have consistent
   // attributes with the `InProgressStroke`.
   absl::Status ValidateNewInputsAttributes(

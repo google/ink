@@ -18,6 +18,7 @@
 #include <optional>
 #include <utility>
 
+#include "absl/base/nullability.h"
 #include "absl/container/flat_hash_set.h"
 #include "absl/container/inlined_vector.h"
 #include "absl/log/absl_check.h"
@@ -126,6 +127,14 @@ bool InProgressStroke::HasQueuedInputs() const {
 }
 
 absl::Status InProgressStroke::UpdateShape(Duration32 current_elapsed_time) {
+  return UpdateShapeInternal(current_elapsed_time,
+                             /*first_changed_index_offsets=*/nullptr);
+}
+
+absl::Status InProgressStroke::UpdateShapeInternal(
+    Duration32 current_elapsed_time,
+    absl::InlinedVector<std::optional<uint32_t>, 1>* absl_nullable
+        first_changed_index_offsets) {
   if (!brush_.has_value()) {
     return absl::FailedPreconditionError(
         "`Start()` must be called at least once prior to calling "
@@ -135,6 +144,9 @@ absl::Status InProgressStroke::UpdateShape(Duration32 current_elapsed_time) {
   ABSL_RETURN_IF_ERROR(ValidateNewElapsedTime(current_elapsed_time));
   current_elapsed_time_ = current_elapsed_time;
 
+  if (first_changed_index_offsets != nullptr) {
+    first_changed_index_offsets->clear();
+  }
   if (HasQueuedInputs()) {
     // Erase any old predicted inputs.
     processed_inputs_.Erase(real_input_count_);
@@ -159,10 +171,16 @@ absl::Status InProgressStroke::UpdateShape(Duration32 current_elapsed_time) {
     input_modeler_.FinishStrokeInputs();
   }
   uint32_t num_coats = BrushCoatCount();
+  if (first_changed_index_offsets != nullptr) {
+    first_changed_index_offsets->reserve(num_coats);
+  }
   for (uint32_t i = 0; i < num_coats; ++i) {
     StrokeShapeUpdate update = shape_builders_[i].ExtendStroke(input_modeler_);
 
     updated_region_.Add(update.region);
+    if (first_changed_index_offsets != nullptr) {
+      first_changed_index_offsets->push_back(update.first_index_offset);
+    }
     // TODO: b/286547863 - Pass `update.first_vertex_offset` and
     // `update.first_index_offset` to a `RenderCache` member once implemented.
   }
