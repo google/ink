@@ -13,6 +13,7 @@
 # limitations under the License.
 
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("@rules_cc//cc:cc_test.bzl", "cc_test")
 
 package(
     default_visibility = ["//visibility:public"],
@@ -30,5 +31,48 @@ cc_library(
         "@abseil-cpp//absl/status:statusor",
         "@abseil-cpp//absl/strings",
         "@abseil-cpp//absl/types:span",
+    ],
+)
+
+cc_library(
+    name = "wgsl_shader_helpers",
+    srcs = ["wgsl_shader_helpers.cc"],
+    hdrs = ["wgsl_shader_helpers.h"],
+    visibility = ["//ink:__subpackages__"],
+    deps = [
+        "//ink/brush",
+        "//ink/brush:brush_paint",
+        "//ink/brush:color_function",
+        "//ink/color",
+        "//ink/geometry:affine_transform",
+        "//ink/geometry:mesh",
+        "//ink/geometry:mesh_packing_types",
+        "@abseil-cpp//absl/base:core_headers",
+        "@abseil-cpp//absl/strings:string_view",
+    ],
+)
+
+cc_test(
+    name = "wgsl_shader_helpers_test",
+    srcs = ["wgsl_shader_helpers_test.cc"],
+    deps = [
+        ":wgsl_shader_helpers",
+        "//ink/brush",
+        "//ink/brush:brush_paint",
+        "//ink/brush:color_function",
+        "//ink/brush:stock_brushes",
+        "//ink/color",
+        "//ink/geometry:affine_transform",
+        "//ink/geometry:angle",
+        "//ink/geometry:mesh",
+        "//ink/geometry:mesh_packing_types",
+        "//ink/geometry:vec",
+        "//ink/strokes:stroke",
+        "//ink/strokes/input:stroke_input",
+        "//ink/strokes/input:stroke_input_batch",
+        "//ink/types:duration",
+        "@abseil-cpp//absl/status:status_matchers",
+        "@abseil-cpp//absl/status:statusor",
+        "@googletest//:gtest_main",
     ],
 )

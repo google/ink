@@ -33,10 +33,10 @@
 #include "absl/types/span.h"
 #include "ink/geometry/mesh.h"
 #include "ink/rendering/common/stroke_attribute_helpers.h"
+#include "ink/rendering/common/wgsl_shader_helpers.h"
 #include "ink/rendering/opengl/embedded_shaders.h"
 #include "ink/rendering/opengl/gl_functions.h"
 #include "ink/rendering/opengl/scoped_gl_state.h"
-#include "ink/rendering/opengl/shader_uniforms.h"
 
 namespace ink::rendering::opengl_internal {
 namespace {

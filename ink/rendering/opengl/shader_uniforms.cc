@@ -14,65 +14,12 @@
 
 #include "ink/rendering/opengl/shader_uniforms.h"
 
-#include <array>
 #include <cstddef>
-#include <cstdint>
 
-#include "absl/base/attributes.h"
-#include "ink/brush/brush.h"
 #include "ink/brush/brush_paint.h"
-#include "ink/brush/color_function.h"
-#include "ink/color/color.h"
-#include "ink/geometry/affine_transform.h"
-#include "ink/geometry/mesh.h"
-#include "ink/geometry/mesh_packing_types.h"
 #include "ink/rendering/opengl/gl_functions.h"
 
 namespace ink::rendering::opengl_internal {
-namespace {
-
-// LINT.IfChange(texture_mapping_modes)
-constexpr uint32_t kTextureMappingModeTiling = 0;
-constexpr uint32_t kTextureMappingModeStamping = 1;
-// LINT.ThenChange(
-//   ../webgpu/StrokeShader.wgsl:texture_mapping_modes,
-//   ../webgpu/webgpu_renderer.cc:texture_mapping_modes,
-//   ../metal/metal_renderer.cc:texture_mapping_modes
-// )
-
-}  // namespace
-
-std::array<float, 16> AffineTransformToMat4(const AffineTransform& t) {
-  return {
-      t.M00(), t.M01(), 0.0f, 0.0f,  // Column 0
-      t.M10(), t.M11(), 0.0f, 0.0f,  // Column 1
-      0.0f,    0.0f,    1.0f, 0.0f,  // Column 2
-      t.M20(), t.M21(), 0.0f, 1.0f,  // Column 3
-  };
-}
-
-Color EvaluateCoatColor(const Brush& brush, const BrushPaint& paint) {
-  return ColorFunction::ApplyAll(paint.color_functions, brush.GetColor());
-}
-
-std::array<float, 4> MakeColorOklabUniform(const Color& color) {
-  Color::OklabFloat oklab = color.AsOklab();
-  return {oklab.ok_L, oklab.ok_a, oklab.ok_b, oklab.alpha};
-}
-
-std::array<float, 4> GetMeshUnpackingTransform(const Mesh& mesh,
-                                               int attribute_index) {
-  if (attribute_index < 0) return {0.0f, 0.0f, 0.0f, 0.0f};
-  const MeshAttributeCodingParams& params =
-      mesh.VertexAttributeUnpackingParams(attribute_index);
-  if (params.components.Size() < 2) return {0.0f, 0.0f, 0.0f, 0.0f};
-  return {
-      params.components[0].offset,
-      params.components[0].scale,
-      params.components[1].offset,
-      params.components[1].scale,
-  };
-}
 
 // LINT.IfChange(texture_wrap)
 size_t WrapModeIndex(BrushPaint::TextureWrap wrap) {
@@ -102,44 +49,5 @@ GlInt WrapModeToGl(BrushPaint::TextureWrap wrap) {
 //   ../../brush/brush_paint.h:texture_wrap,
 //   shader_uniforms.h:texture_wrap
 // )
-
-TextureLayerParams TextureToLayoutParams(
-    const BrushPaint::TilingTexture& tiling ABSL_ATTRIBUTE_LIFETIME_BOUND) {
-  return {
-      .client_id = tiling.client_texture_id,
-      .wrap_x = tiling.wrap_x,
-      .wrap_y = tiling.wrap_y,
-      .shader_params = {
-          .mapping_mode = kTextureMappingModeTiling,
-          .blend_mode = static_cast<uint32_t>(tiling.blend_mode),
-          .tiling_origin = static_cast<uint32_t>(tiling.origin),
-          .tiling_size_unit = static_cast<uint32_t>(tiling.size_unit),
-          .tiling_size = {tiling.size.x, tiling.size.y},
-          .tiling_offset = {tiling.offset.x, tiling.offset.y},
-          .tiling_rotation = tiling.rotation.ValueInRadians(),
-      },
-  };
-}
-
-TextureLayerParams TextureToLayoutParams(
-    const BrushPaint::StampingTexture& stamping ABSL_ATTRIBUTE_LIFETIME_BOUND) {
-  return {
-      .client_id = stamping.client_texture_id,
-      .wrap_x = BrushPaint::TextureWrap::kClamp,
-      .wrap_y = BrushPaint::TextureWrap::kClamp,
-      .shader_params = {
-          .mapping_mode = kTextureMappingModeStamping,
-          .blend_mode = static_cast<uint32_t>(stamping.blend_mode),
-          .stamping_animation_frames =
-              static_cast<uint32_t>(stamping.animation_frames),
-          .stamping_animation_rows =
-              static_cast<uint32_t>(stamping.animation_rows),
-          .stamping_animation_columns =
-              static_cast<uint32_t>(stamping.animation_columns),
-          .stamping_animation_repeat_mode =
-              static_cast<uint32_t>(stamping.animation_repeat_mode),
-      },
-  };
-}
 
 }  // namespace ink::rendering::opengl_internal

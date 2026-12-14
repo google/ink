@@ -33,6 +33,7 @@
 #include "ink/geometry/affine_transform.h"
 #include "ink/geometry/mesh.h"
 #include "ink/rendering/common/stroke_attribute_helpers.h"
+#include "ink/rendering/common/wgsl_shader_helpers.h"
 #include "ink/rendering/opengl/gl_functions.h"
 #include "ink/rendering/opengl/gl_pipeline_resources.h"
 #include "ink/rendering/opengl/opengl_texture_store.h"
@@ -191,9 +192,9 @@ class OpenGlRenderer {
         opengl_internal::ScopedGlState& gl_state, const Mesh& mesh,
         const StrokeAttributeTypesAndOffsets& offsets,
         opengl_internal::GlSizei vertex_stride);
-    void BindTexturesAndUploadUniforms(
-        opengl_internal::ScopedGlState& gl_state,
-        const opengl_internal::Uniforms& uniforms, const BrushPaint& paint);
+    void BindTexturesAndUploadUniforms(opengl_internal::ScopedGlState& gl_state,
+                                       const Uniforms& uniforms,
+                                       const BrushPaint& paint);
 
     opengl_internal::GlUint program() const { return program_; }
     bool is_desktop_gl() const { return is_desktop_gl_; }
@@ -248,9 +249,9 @@ class OpenGlRenderer {
   void ConfigureStencilForPaint(opengl_internal::ScopedGlState& gl_state,
                                 const BrushPaint& paint) const;
   absl::Status DrawMesh(opengl_internal::ScopedGlState& gl_state,
-                        const opengl_internal::Uniforms& uniforms,
-                        const BrushPaint& paint, opengl_internal::GlUint vao,
-                        size_t index_stride, uint32_t index_count);
+                        const Uniforms& uniforms, const BrushPaint& paint,
+                        opengl_internal::GlUint vao, size_t index_stride,
+                        uint32_t index_count);
 
   GlScopeFactory gl_scope_;
   Options options_;

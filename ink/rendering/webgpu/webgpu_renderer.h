@@ -146,7 +146,7 @@ class WebGpuRenderer {
   // LINT.ThenChange(
   //   StrokeShader.wgsl:texture_layer,
   //   ../metal/metal_renderer.h:texture_layer,
-  //   ../opengl/shader_uniforms.h:texture_layer
+  //   ../common/wgsl_shader_helpers.h:texture_layer
   // )
 
   // Uniform block matching `struct Uniforms` in `StrokeShader.wgsl`.
@@ -178,7 +178,7 @@ class WebGpuRenderer {
   // LINT.ThenChange(
   //   StrokeShader.wgsl:uniforms,
   //   ../metal/metal_renderer.h:uniforms,
-  //   ../opengl/shader_uniforms.h:uniforms
+  //   ../common/wgsl_shader_helpers.h:uniforms
   // )
 
  private:

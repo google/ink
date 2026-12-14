@@ -45,6 +45,7 @@
 #include "ink/geometry/partitioned_mesh.h"
 #include "ink/geometry/point.h"
 #include "ink/rendering/common/stroke_attribute_helpers.h"
+#include "ink/rendering/common/wgsl_shader_helpers.h"
 #include "ink/rendering/opengl/gl_functions.h"
 #include "ink/rendering/opengl/gl_pipeline_resources.h"
 #include "ink/rendering/opengl/opengl_texture_store.h"
@@ -59,23 +60,23 @@
 namespace ink::rendering::opengl {
 namespace {
 
+using ::ink::rendering::AffineTransformToMat4;
+using ::ink::rendering::EvaluateCoatColor;
+using ::ink::rendering::GetMeshUnpackingTransform;
+using ::ink::rendering::kMaxTextureLayers;
+using ::ink::rendering::MakeColorOklabUniform;
 using ::ink::rendering::StrokeAttributeTypesAndOffsets;
-using ::ink::rendering::opengl_internal::AffineTransformToMat4;
+using ::ink::rendering::TextureLayerParams;
+using ::ink::rendering::TextureToLayoutParams;
+using ::ink::rendering::Uniforms;
 using ::ink::rendering::opengl_internal::ConfigureMeshVaoAttributes;
 using ::ink::rendering::opengl_internal::CreateStrokeShaderProgram;
-using ::ink::rendering::opengl_internal::EvaluateCoatColor;
-using ::ink::rendering::opengl_internal::GetMeshUnpackingTransform;
 using ::ink::rendering::opengl_internal::GlEnum;
 using ::ink::rendering::opengl_internal::GlFunctions;
 using ::ink::rendering::opengl_internal::GlSizei;
 using ::ink::rendering::opengl_internal::GlUint;
-using ::ink::rendering::opengl_internal::kMaxTextureLayers;
 using ::ink::rendering::opengl_internal::kWrapModeCount;
-using ::ink::rendering::opengl_internal::MakeColorOklabUniform;
 using ::ink::rendering::opengl_internal::ScopedGlState;
-using ::ink::rendering::opengl_internal::TextureLayerParams;
-using ::ink::rendering::opengl_internal::TextureToLayoutParams;
-using ::ink::rendering::opengl_internal::Uniforms;
 using ::ink::rendering::opengl_internal::WrapModeIndex;
 using ::ink::rendering::opengl_internal::WrapModeToGl;
 using ::ink::strokes_internal::StrokeVertex;

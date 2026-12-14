@@ -46,7 +46,10 @@ uint32_t BrushPaint::MaxTextureLayers() {
   // conservative.
   return 4;
 }
-// LINT.ThenChange(../rendering/webgpu/StrokeShader.wgsl:max_texture_layers)
+// LINT.ThenChange(
+//   ../rendering/common/wgsl_shader_helpers.h:max_texture_layers,
+//   ../rendering/webgpu/StrokeShader.wgsl:max_texture_layers
+// )
 
 namespace brush_internal {
 namespace {

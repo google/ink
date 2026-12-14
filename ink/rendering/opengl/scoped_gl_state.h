@@ -39,7 +39,10 @@ class ScopedGlState {
   // Matches `MAX_TEXTURE_LAYERS` in `StrokeShader.wgsl`.
   // LINT.IfChange(max_texture_layers)
   static constexpr uint32_t kSavedTextureUnitCount = 4;
-  // LINT.ThenChange(../webgpu/StrokeShader.wgsl:max_texture_layers)
+  // LINT.ThenChange(
+  //   ../common/wgsl_shader_helpers.h:max_texture_layers,
+  //   ../webgpu/StrokeShader.wgsl:max_texture_layers
+  // )
 
   explicit ScopedGlState(const GlFunctions& gl);
   ScopedGlState(const ScopedGlState&) = delete;
