@@ -65,10 +65,10 @@ constexpr absl::string_view kAnimationRepeatModeName = "uAnimationRepeatMode";
 constexpr absl::string_view kFragmentMain = R"(
   float2 main(const Varyings varyings, out float4 color) {
     float4 rgba = convertOklabToLinearSrgb(varyings.color);
-    rgba.rgb *= rgba.a;
-    color = rgba * simulatedPixelCoverage(varyings.pixelsPerDimension,
-                                          varyings.normalizedToEdgeLRFB,
-                                          varyings.outsetPixelsLRFB);
+    rgba.a *= simulatedPixelCoverage(varyings.pixelsPerDimension,
+                                     varyings.normalizedToEdgeLRFB,
+                                     varyings.outsetPixelsLRFB);
+    color = float4(rgba.rgb * rgba.a, rgba.a);
     return varyings.textureCoords;
   })";
 
@@ -78,10 +78,10 @@ constexpr absl::string_view kFragmentMain = R"(
 constexpr absl::string_view kFragmentMainLinearColor = R"(
   float2 main(const Varyings varyings, out float4 color) {
     float4 rgba = varyings.color;
-    rgba.rgb *= rgba.a;
-    color = rgba * simulatedPixelCoverage(varyings.pixelsPerDimension,
-                                          varyings.normalizedToEdgeLRFB,
-                                          varyings.outsetPixelsLRFB);
+    rgba.a *= simulatedPixelCoverage(varyings.pixelsPerDimension,
+                                     varyings.normalizedToEdgeLRFB,
+                                     varyings.outsetPixelsLRFB);
+    color = float4(rgba.rgb * rgba.a, rgba.a);
     return varyings.textureCoords;
   })";
 
