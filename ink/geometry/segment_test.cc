@@ -23,6 +23,7 @@
 #include "fuzztest/fuzztest.h"
 #include "absl/strings/str_cat.h"
 #include "ink/geometry/fuzz_domains.h"
+#include "ink/geometry/point.h"
 #include "ink/geometry/type_matchers.h"
 
 namespace ink {
@@ -200,6 +201,55 @@ TEST(SegmentTest, ProjectToDegenerateSegment) {
   EXPECT_EQ(std::nullopt,
             (Segment{{0, 0}, {1e-23, 1e-23}}).Project({1e-23, 1e-23}));
 }
+
+TEST(SegmentTest, ProjectExtremeScaleAvoidsIntermediateOverflow) {
+  constexpr float kMax = std::numeric_limits<float>::max();
+  constexpr float kLowest = std::numeric_limits<float>::lowest();
+  constexpr float kInf = std::numeric_limits<float>::infinity();
+
+  // Both dot product and squared length overflow float to infinity.
+  EXPECT_THAT((Segment{{0, 0}, {1e25f, 0}}).Project({0.5e25f, 0}),
+              Optional(FloatEq(0.5f)));
+  EXPECT_THAT((Segment{{0, 0}, {1e25f, 0}}).Project({1e25f, 0}),
+              Optional(FloatEq(1.0f)));
+  EXPECT_THAT((Segment{{-kMax, 0}, {kMax, 0}}).Project({0, 0}),
+              Optional(FloatEq(0.5f)));
+  EXPECT_THAT((Segment{{0, -kMax}, {0, kMax}}).Project({0, 0}),
+              Optional(FloatEq(0.5f)));
+
+  // Squared length overflows float while dot product stays finite.
+  EXPECT_THAT((Segment{{0, 0}, {1e25f, 0}}).Project({1e13f, 0}),
+              Optional(FloatEq(1e-12f)));
+
+  // Dot product overflows float while squared length and ratio stay finite.
+  EXPECT_THAT((Segment{{0, 0}, {1e10f, 0}}).Project({1e35f, 0}),
+              Optional(FloatEq(1e25f)));
+
+  // Dot product cancels (+inf) + (-inf) to NaN in float arithmetic.
+  EXPECT_THAT((Segment{{0, 0}, {1e10f, -1e10f}}).Project({1e30f, 1e30f}),
+              Optional(FloatEq(0.0f)));
+
+  // Exact float max/lowest boundaries in the double fallback.
+  EXPECT_THAT((Segment{{0, 0}, {1, 1}}).Project({kMax, kMax}),
+              Optional(FloatEq(kMax)));
+  EXPECT_THAT((Segment{{0, 0}, {1, 1}}).Project({kLowest, kLowest}),
+              Optional(FloatEq(kLowest)));
+
+  // True projection exceeds float range in the double fallback.
+  EXPECT_THAT((Segment{{0, 0}, {0.75f, 0.75f}}).Project({kMax, kMax}),
+              Optional(kInf));
+  EXPECT_THAT((Segment{{0, 0}, {0.75f, 0.75f}}).Project({kLowest, kLowest}),
+              Optional(-kInf));
+}
+
+void ProjectIsNotNanForFiniteInputs(Segment segment, Point point) {
+  std::optional<float> projection = segment.Project(point);
+  if (projection.has_value()) {
+    EXPECT_FALSE(std::isnan(*projection));
+  }
+}
+FUZZ_TEST(SegmentTest, ProjectIsNotNanForFiniteInputs)
+    .WithDomains(FiniteSegment(), FinitePoint());
 
 }  // namespace
 }  // namespace ink
