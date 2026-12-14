@@ -577,12 +577,35 @@ TEST(ColorTest, ScaleToGamut) {
   EXPECT_THAT(actual_2, ColorNear(expected_2));
 }
 
-void ScaledToGamutIsInGamut(const Color& color) {
-  Color scaled = color.ScaledToGamut();
-  EXPECT_TRUE(scaled.IsInGamut())
-      << "Where scaled is: " << testing::PrintToString(scaled);
+TEST(ColorTest, ScaleToGamutWithInfinity) {
+  constexpr float kInf = std::numeric_limits<float>::infinity();
+  EXPECT_EQ(Color::FromFloat(kInf, 0.5f, -kInf, 0.3f, Format::kLinear)
+                .ScaledToGamut(),
+            Color::FromFloat(1.0f, 0.0f, 0.0f, 0.3f, Format::kLinear));
+  EXPECT_EQ(
+      Color::FromFloat(kInf, kInf, 0.5f, 0.3f, Format::kLinear).ScaledToGamut(),
+      Color::FromFloat(1.0f, 1.0f, 0.0f, 0.3f, Format::kLinear));
 }
-FUZZ_TEST(ColorTest, ScaledToGamutIsInGamut).WithDomains(ArbitraryColor());
+
+void ScaledToGamutPreservesInvariants(const Color& color) {
+  const Color scaled = color.ScaledToGamut();
+  const Color::RgbaFloat orig = color.AsFloat(Format::kLinear);
+  const Color::RgbaFloat result = scaled.AsFloat(Format::kLinear);
+  EXPECT_EQ(scaled.GetColorSpace(), color.GetColorSpace());
+  EXPECT_EQ(result.a, orig.a);
+  for (float c : {result.r, result.g, result.b}) {
+    EXPECT_FALSE(std::isnan(c));
+    EXPECT_GE(c, 0.0f);
+    EXPECT_LE(c, 1.0f);
+  }
+  EXPECT_TRUE(scaled.IsInGamut());
+  EXPECT_EQ(scaled.ScaledToGamut(), scaled);
+  if (color.IsInGamut()) {
+    EXPECT_EQ(scaled, color);
+  }
+}
+FUZZ_TEST(ColorTest, ScaledToGamutPreservesInvariants)
+    .WithDomains(ArbitraryColor());
 
 void RoundTripColorSpaceConversionIsNearlyEqual(
     const std::array<float, 4>& rgba) {
