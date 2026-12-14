@@ -21,6 +21,7 @@
 #include "ink/brush/brush_behavior.h"
 #include "ink/brush/easing_function.h"
 #include "ink/jni/internal/native_object_helper.h"
+#include "ink/jni/internal/status_native.h"
 
 namespace {
 
@@ -33,10 +34,10 @@ using ::ink::native::DeleteNativeObject;
 using ::ink::native::NewNativeObject;
 
 int64_t ValidateAndHoistNode(
-    void* jni_env_pass_through, BrushBehavior::Node node,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
+    void* throw_from_status_pass_through, BrushBehavior::Node node,
+    StatusNativeThrowFromStatusFn throw_from_status_callback) {
   if (absl::Status status = ValidateBrushBehaviorNode(node); !status.ok()) {
-    throw_from_status_callback(jni_env_pass_through, &status);
+    throw_from_status_callback(throw_from_status_pass_through, &status);
     return 0;
   }
   return NewNativeObject<BrushBehavior::Node>(std::move(node));
@@ -47,11 +48,11 @@ int64_t ValidateAndHoistNode(
 extern "C" {
 
 int64_t SourceNodeNative_create(
-    void* jni_env_pass_through, int source, float source_value_start,
+    void* throw_from_status_pass_through, int source, float source_value_start,
     float source_value_end, int source_out_of_range_behavior,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
+    StatusNativeThrowFromStatusFn throw_from_status_callback) {
   return ValidateAndHoistNode(
-      jni_env_pass_through,
+      throw_from_status_pass_through,
       BrushBehavior::SourceNode{
           .source = static_cast<BrushBehavior::Source>(source),
           .source_out_of_range_behavior =
@@ -63,18 +64,19 @@ int64_t SourceNodeNative_create(
 }
 
 int64_t ConstantNodeNative_create(
-    void* jni_env_pass_through, float value,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
-  return ValidateAndHoistNode(jni_env_pass_through,
+    void* throw_from_status_pass_through, float value,
+    StatusNativeThrowFromStatusFn throw_from_status_callback) {
+  return ValidateAndHoistNode(throw_from_status_pass_through,
                               BrushBehavior::ConstantNode{.value = value},
                               throw_from_status_callback);
 }
 
 int64_t NoiseNodeNative_create(
-    void* jni_env_pass_through, int seed, int vary_over, float base_period,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
+    void* throw_from_status_pass_through, int seed, int vary_over,
+    float base_period,
+    StatusNativeThrowFromStatusFn throw_from_status_callback) {
   return ValidateAndHoistNode(
-      jni_env_pass_through,
+      throw_from_status_pass_through,
       BrushBehavior::NoiseNode{
           .seed = static_cast<uint32_t>(seed),
           .vary_over = static_cast<BrushBehavior::ProgressDomain>(vary_over),
@@ -84,11 +86,11 @@ int64_t NoiseNodeNative_create(
 }
 
 int64_t ToolTypeFilterNodeNative_create(
-    void* jni_env_pass_through, bool mouse_enabled, bool touch_enabled,
-    bool stylus_enabled, bool unknown_enabled,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
+    void* throw_from_status_pass_through, bool mouse_enabled,
+    bool touch_enabled, bool stylus_enabled, bool unknown_enabled,
+    StatusNativeThrowFromStatusFn throw_from_status_callback) {
   return ValidateAndHoistNode(
-      jni_env_pass_through,
+      throw_from_status_pass_through,
       BrushBehavior::ToolTypeFilterNode{
           .enabled_tool_types = {.unknown = unknown_enabled,
                                  .mouse = mouse_enabled,
@@ -99,10 +101,10 @@ int64_t ToolTypeFilterNodeNative_create(
 }
 
 int64_t DampingNodeNative_create(
-    void* jni_env_pass_through, int damp_over, float strength,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
+    void* throw_from_status_pass_through, int damp_over, float strength,
+    StatusNativeThrowFromStatusFn throw_from_status_callback) {
   return ValidateAndHoistNode(
-      jni_env_pass_through,
+      throw_from_status_pass_through,
       BrushBehavior::DampingNode{
           .damp_over = static_cast<BrushBehavior::ProgressDomain>(damp_over),
           .strength = strength,
@@ -111,10 +113,11 @@ int64_t DampingNodeNative_create(
 }
 
 int64_t ResponseNodeNative_create(
-    void* jni_env_pass_through, int64_t easing_function_native_pointer,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
+    void* throw_from_status_pass_through,
+    int64_t easing_function_native_pointer,
+    StatusNativeThrowFromStatusFn throw_from_status_callback) {
   return ValidateAndHoistNode(
-      jni_env_pass_through,
+      throw_from_status_pass_through,
       BrushBehavior::ResponseNode{
           .response_curve =
               CastToObject<EasingFunction>(easing_function_native_pointer),
@@ -123,11 +126,12 @@ int64_t ResponseNodeNative_create(
 }
 
 int64_t IntegralNodeNative_create(
-    void* jni_env_pass_through, int integrate_over, float integral_value_start,
-    float integral_value_end, int integral_out_of_range_behavior,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
+    void* throw_from_status_pass_through, int integrate_over,
+    float integral_value_start, float integral_value_end,
+    int integral_out_of_range_behavior,
+    StatusNativeThrowFromStatusFn throw_from_status_callback) {
   return ValidateAndHoistNode(
-      jni_env_pass_through,
+      throw_from_status_pass_through,
       BrushBehavior::IntegralNode{
           .integrate_over =
               static_cast<BrushBehavior::ProgressDomain>(integrate_over),
@@ -140,10 +144,10 @@ int64_t IntegralNodeNative_create(
 }
 
 int64_t BinaryOpNodeNative_create(
-    void* jni_env_pass_through, int operation,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
+    void* throw_from_status_pass_through, int operation,
+    StatusNativeThrowFromStatusFn throw_from_status_callback) {
   return ValidateAndHoistNode(
-      jni_env_pass_through,
+      throw_from_status_pass_through,
       BrushBehavior::BinaryOpNode{
           .operation = static_cast<BrushBehavior::BinaryOp>(operation),
       },
@@ -151,10 +155,10 @@ int64_t BinaryOpNodeNative_create(
 }
 
 int64_t InterpolationNodeNative_create(
-    void* jni_env_pass_through, int interpolation,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
+    void* throw_from_status_pass_through, int interpolation,
+    StatusNativeThrowFromStatusFn throw_from_status_callback) {
   return ValidateAndHoistNode(
-      jni_env_pass_through,
+      throw_from_status_pass_through,
       BrushBehavior::InterpolationNode{
           .interpolation =
               static_cast<BrushBehavior::Interpolation>(interpolation),
@@ -163,11 +167,11 @@ int64_t InterpolationNodeNative_create(
 }
 
 int64_t TargetNodeNative_create(
-    void* jni_env_pass_through, int target, float target_modifier_start,
-    float target_modifier_end,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
+    void* throw_from_status_pass_through, int target,
+    float target_modifier_start, float target_modifier_end,
+    StatusNativeThrowFromStatusFn throw_from_status_callback) {
   return ValidateAndHoistNode(
-      jni_env_pass_through,
+      throw_from_status_pass_through,
       BrushBehavior::TargetNode{
           .target = static_cast<BrushBehavior::Target>(target),
           .target_modifier_range = {target_modifier_start, target_modifier_end},
@@ -176,12 +180,12 @@ int64_t TargetNodeNative_create(
 }
 
 int64_t PolarTargetNodeNative_create(
-    void* jni_env_pass_through, int polar_target, float angle_range_start,
-    float angle_range_end, float magnitude_range_start,
+    void* throw_from_status_pass_through, int polar_target,
+    float angle_range_start, float angle_range_end, float magnitude_range_start,
     float magnitude_range_end,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
+    StatusNativeThrowFromStatusFn throw_from_status_callback) {
   return ValidateAndHoistNode(
-      jni_env_pass_through,
+      throw_from_status_pass_through,
       BrushBehavior::PolarTargetNode{
           .target = static_cast<BrushBehavior::PolarTarget>(polar_target),
           .angle_range = {angle_range_start, angle_range_end},

@@ -17,14 +17,16 @@
 
 #include <stdint.h>
 
+#include "ink/jni/internal/status_native.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 int64_t BrushBehaviorNative_createFromOrderedNodes(
-    void* jni_env_pass_through, const int64_t* node_native_pointers,
+    void* throw_from_status_pass_through, const int64_t* node_native_pointers,
     int num_nodes, const char* developer_comment,
-    void (*throw_from_status_callback)(void* jni_env, const void* status));
+    StatusNativeThrowFromStatusFn throw_from_status_callback);
 
 void BrushBehaviorNative_free(int64_t native_ptr);
 

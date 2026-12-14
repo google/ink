@@ -20,6 +20,7 @@
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
 #include "ink/jni/internal/native_object_helper.h"
+#include "ink/jni/internal/status_native.h"
 #include "ink/storage/internal/jni/byte_array_native_helper.h"
 #include "ink/storage/proto/stroke_input_batch.pb.h"
 #include "ink/storage/stroke_input_batch.h"
@@ -35,21 +36,21 @@ using ::ink::proto::CodedStrokeInputBatch;
 extern "C" {
 
 int64_t StrokeInputBatchSerializationNative_createFromProto(
-    void* jni_env_pass_through, const int8_t* byte_array, int size,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
+    void* throw_from_status_pass_through, const int8_t* byte_array, int size,
+    StatusNativeThrowFromStatusFn throw_from_status_callback) {
   CodedStrokeInputBatch coded_input;
   if (byte_array != nullptr) {
     bool success = coded_input.ParseFromArray(byte_array, size);
     if (!success) {
       absl::Status status = absl::InvalidArgumentError(
           "Failed to parse ink.proto.CodedStrokeInputBatch.");
-      throw_from_status_callback(jni_env_pass_through, &status);
+      throw_from_status_callback(throw_from_status_pass_through, &status);
       return 0;
     }
   }
   absl::StatusOr<StrokeInputBatch> input = DecodeStrokeInputBatch(coded_input);
   if (!input.ok()) {
-    throw_from_status_callback(jni_env_pass_through, &input.status());
+    throw_from_status_callback(throw_from_status_pass_through, &input.status());
     return 0;
   }
   return NewNativeObject<StrokeInputBatch>(*std::move(input));

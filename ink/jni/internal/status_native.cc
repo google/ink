@@ -24,10 +24,10 @@
 namespace {
 
 void ThrowExceptionFromStatus(
-    void* jni_env_pass_through,
-    void (*throw_from_status_callback)(void* jni_env, const void* status),
+    void* throw_from_status_pass_through,
+    StatusNativeThrowFromStatusFn throw_from_status_callback,
     absl::Status status) {
-  throw_from_status_callback(jni_env_pass_through, &status);
+  throw_from_status_callback(throw_from_status_pass_through, &status);
 }
 
 }  // namespace
@@ -78,58 +78,63 @@ void StatusNative_freeStatusString(const char* status_str) {
 }
 
 void StatusNative_throwExceptionFromOkStatusForTesting(
-    void* jni_env_pass_through,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
-  ThrowExceptionFromStatus(jni_env_pass_through, throw_from_status_callback,
-                           absl::OkStatus());
+    void* throw_from_status_pass_through,
+    StatusNativeThrowFromStatusFn throw_from_status_callback) {
+  ThrowExceptionFromStatus(throw_from_status_pass_through,
+                           throw_from_status_callback, absl::OkStatus());
 }
 
 void StatusNative_throwExceptionFromFailedPreconditionForTesting(
-    void* jni_env_pass_through,
-    void (*throw_from_status_callback)(void* jni_env, const void* status),
+    void* throw_from_status_pass_through,
+    StatusNativeThrowFromStatusFn throw_from_status_callback,
     const char* message) {
-  ThrowExceptionFromStatus(jni_env_pass_through, throw_from_status_callback,
+  ThrowExceptionFromStatus(throw_from_status_pass_through,
+                           throw_from_status_callback,
                            absl::FailedPreconditionError(message));
 }
 
 void StatusNative_throwExceptionFromInvalidArgumentForTesting(
-    void* jni_env_pass_through,
-    void (*throw_from_status_callback)(void* jni_env, const void* status),
+    void* throw_from_status_pass_through,
+    StatusNativeThrowFromStatusFn throw_from_status_callback,
     const char* message) {
-  ThrowExceptionFromStatus(jni_env_pass_through, throw_from_status_callback,
+  ThrowExceptionFromStatus(throw_from_status_pass_through,
+                           throw_from_status_callback,
                            absl::InvalidArgumentError(message));
 }
 
 void StatusNative_throwExceptionFromNotFoundForTesting(
-    void* jni_env_pass_through,
-    void (*throw_from_status_callback)(void* jni_env, const void* status),
+    void* throw_from_status_pass_through,
+    StatusNativeThrowFromStatusFn throw_from_status_callback,
     const char* message) {
-  ThrowExceptionFromStatus(jni_env_pass_through, throw_from_status_callback,
+  ThrowExceptionFromStatus(throw_from_status_pass_through,
+                           throw_from_status_callback,
                            absl::NotFoundError(message));
 }
 
 void StatusNative_throwExceptionFromOutOfRangeForTesting(
-    void* jni_env_pass_through,
-    void (*throw_from_status_callback)(void* jni_env, const void* status),
+    void* throw_from_status_pass_through,
+    StatusNativeThrowFromStatusFn throw_from_status_callback,
     const char* message) {
-  ThrowExceptionFromStatus(jni_env_pass_through, throw_from_status_callback,
+  ThrowExceptionFromStatus(throw_from_status_pass_through,
+                           throw_from_status_callback,
                            absl::OutOfRangeError(message));
 }
 
 void StatusNative_throwExceptionFromUnimplementedForTesting(
-    void* jni_env_pass_through,
-    void (*throw_from_status_callback)(void* jni_env, const void* status),
+    void* throw_from_status_pass_through,
+    StatusNativeThrowFromStatusFn throw_from_status_callback,
     const char* message) {
-  ThrowExceptionFromStatus(jni_env_pass_through, throw_from_status_callback,
+  ThrowExceptionFromStatus(throw_from_status_pass_through,
+                           throw_from_status_callback,
                            absl::UnimplementedError(message));
 }
 
 void StatusNative_throwExceptionFromUnknownStatusCodeForTesting(
-    void* jni_env_pass_through,
-    void (*throw_from_status_callback)(void* jni_env, const void* status),
-    int status_code, const char* message) {
+    void* throw_from_status_pass_through,
+    StatusNativeThrowFromStatusFn throw_from_status_callback, int status_code,
+    const char* message) {
   ThrowExceptionFromStatus(
-      jni_env_pass_through, throw_from_status_callback,
+      throw_from_status_pass_through, throw_from_status_callback,
       absl::Status(absl::StatusCode(status_code), message));
 }
 

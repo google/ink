@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include "ink/strokes/internal/jni/mesh_creation_native.h"
+
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -28,6 +30,7 @@
 #include "ink/geometry/point.h"
 #include "ink/geometry/tessellator.h"
 #include "ink/jni/internal/native_object_helper.h"
+#include "ink/jni/internal/status_native.h"
 #include "ink/strokes/input/stroke_input_batch.h"
 
 namespace {
@@ -53,13 +56,15 @@ float CalculateSlope(Point p1, Point p2) {
 extern "C" {
 
 int64_t MeshCreationNative_createClosedShapeFromStrokeInputBatch(
-    void* jni_env_pass_through, int64_t stroke_input_batch_native_pointer,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
-  auto throw_from_status = [throw_from_status_callback,
-                            jni_env_pass_through](const absl::Status& status) {
-    throw_from_status_callback(jni_env_pass_through, &status);
-    return 0;
-  };
+    void* throw_from_status_pass_through,
+    int64_t stroke_input_batch_native_pointer,
+    StatusNativeThrowFromStatusFn throw_from_status_callback) {
+  auto throw_from_status =
+      [throw_from_status_callback,
+       throw_from_status_pass_through](const absl::Status& status) {
+        throw_from_status_callback(throw_from_status_pass_through, &status);
+        return 0;
+      };
 
   const StrokeInputBatch& input =
       CastToObject<StrokeInputBatch>(stroke_input_batch_native_pointer);

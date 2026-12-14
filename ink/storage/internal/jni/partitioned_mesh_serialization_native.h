@@ -18,6 +18,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "ink/jni/internal/status_native.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -25,9 +27,9 @@ extern "C" {
 // byte_array contains a serialized ink.proto.CodedModeledShape. If
 // the array is empty, byte_array will be nullptr.
 int64_t PartitionedMeshSerializationNative_createFromProto(
-    void* jni_env_pass_through, const int8_t* byte_array, int size,
+    void* throw_from_status_pass_through, const int8_t* byte_array, int size,
     bool fill_missing_attributes,
-    void (*throw_from_status_callback)(void* jni_env, const void* status));
+    StatusNativeThrowFromStatusFn throw_from_status_callback);
 
 // native_pointer is a raw pointer to an ink::PartitionedMesh.
 //

@@ -18,6 +18,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "ink/jni/internal/status_native.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -53,10 +55,10 @@ int64_t StrokeNative_createWithSubtract(
     float stroke_e, float stroke_f);
 
 int64_t MultipleStrokesNative_createWithSplit(
-    void* jni_env_pass_through, int64_t target_stroke_ptr, float transform_a,
-    float transform_b, float transform_c, float transform_d, float transform_e,
-    float transform_f, float tolerance,
-    void (*throw_from_status_callback)(void* jni_env, const void* status));
+    void* throw_from_status_pass_through, int64_t target_stroke_ptr,
+    float transform_a, float transform_b, float transform_c, float transform_d,
+    float transform_e, float transform_f, float tolerance,
+    StatusNativeThrowFromStatusFn throw_from_status_callback);
 
 int32_t MultipleStrokesNative_getStrokeCount(int64_t native_pointer);
 

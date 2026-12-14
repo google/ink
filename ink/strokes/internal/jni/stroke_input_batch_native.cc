@@ -20,6 +20,7 @@
 #include "absl/status/status.h"
 #include "ink/geometry/angle.h"
 #include "ink/jni/internal/native_object_helper.h"
+#include "ink/jni/internal/status_native.h"
 #include "ink/strokes/input/stroke_input.h"
 #include "ink/strokes/input/stroke_input_batch.h"
 #include "ink/strokes/internal/jni/strokes_types_native.h"
@@ -118,10 +119,10 @@ void MutableStrokeInputBatchNative_clear(int64_t native_pointer) {
 }
 
 bool MutableStrokeInputBatchNative_appendSingle(
-    void* jni_env_pass_through, int64_t native_pointer, int tool_type, float x,
-    float y, int64_t elapsed_time_millis, float stroke_unit_length_cm,
+    void* throw_from_status_pass_through, int64_t native_pointer, int tool_type,
+    float x, float y, int64_t elapsed_time_millis, float stroke_unit_length_cm,
     float pressure, float tilt, float orientation, float barrel_twist,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
+    StatusNativeThrowFromStatusFn throw_from_status_callback) {
   StrokeInput input = {
       .tool_type = static_cast<StrokeInput::ToolType>(tool_type),
       .position = {x, y},
@@ -136,22 +137,22 @@ bool MutableStrokeInputBatchNative_appendSingle(
   if (absl::Status status =
           CastToMutableObject<StrokeInputBatch>(native_pointer).Append(input);
       !status.ok()) {
-    throw_from_status_callback(jni_env_pass_through, &status);
+    throw_from_status_callback(throw_from_status_pass_through, &status);
     return false;
   }
   return true;
 }
 
 bool MutableStrokeInputBatchNative_appendBatch(
-    void* jni_env_pass_through, int64_t native_pointer,
+    void* throw_from_status_pass_through, int64_t native_pointer,
     int64_t append_from_native_pointer,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
+    StatusNativeThrowFromStatusFn throw_from_status_callback) {
   if (absl::Status status =
           CastToMutableObject<StrokeInputBatch>(native_pointer)
               .Append(
                   CastToObject<StrokeInputBatch>(append_from_native_pointer));
       !status.ok()) {
-    throw_from_status_callback(jni_env_pass_through, &status);
+    throw_from_status_callback(throw_from_status_pass_through, &status);
     return false;
   }
   return true;

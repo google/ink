@@ -37,7 +37,7 @@ bool ColorSpaceIsSupportedInJetpack(ColorSpace color_space) {
 }  // namespace
 
 int64_t ComputeColorLong(
-    void* jni_env_pass_through, const Color& color,
+    void* compose_color_long_pass_through, const Color& color,
     int64_t (*compute_compose_color_long_from_components_callback)(
         void*, int, float, float, float, float)) {
   const ColorSpace& original_color_space = color.GetColorSpace();
@@ -51,8 +51,9 @@ int64_t ComputeColorLong(
   const Color::RgbaFloat rgba =
       supported_color.AsFloat(Color::Format::kGammaEncoded);
   return compute_compose_color_long_from_components_callback(
-      jni_env_pass_through, static_cast<int>(supported_color.GetColorSpace()),
-      rgba.r, rgba.g, rgba.b, rgba.a);
+      compose_color_long_pass_through,
+      static_cast<int>(supported_color.GetColorSpace()), rgba.r, rgba.g, rgba.b,
+      rgba.a);
 }
 
 }  // namespace ink::native

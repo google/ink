@@ -17,6 +17,8 @@
 
 #include <stdint.h>
 
+#include "ink/jni/internal/status_native.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -24,8 +26,9 @@ extern "C" {
 // Creates a closed shape from the given stroke input batch and returns the
 // native pointer to the resulting PartitionedMesh.
 int64_t MeshCreationNative_createClosedShapeFromStrokeInputBatch(
-    void* jni_env_pass_through, int64_t stroke_input_batch_native_pointer,
-    void (*throw_from_status_callback)(void* jni_env, const void* status));
+    void* throw_from_status_pass_through,
+    int64_t stroke_input_batch_native_pointer,
+    StatusNativeThrowFromStatusFn throw_from_status_callback);
 
 #ifdef __cplusplus
 }  // extern "C"

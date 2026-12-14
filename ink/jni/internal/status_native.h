@@ -12,12 +12,17 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#ifndef INK_KMP_STATUS_NATIVE_H_
-#define INK_KMP_STATUS_NATIVE_H_
+#ifndef INK_JNI_INTERNAL_STATUS_NATIVE_H_
+#define INK_JNI_INTERNAL_STATUS_NATIVE_H_
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+// Callback invoked with `pass_through` and an opaque `const absl::Status*`
+// when a C-ABI function fails with a non-OK status.
+typedef void (*StatusNativeThrowFromStatusFn)(void* pass_through,
+                                              const void* status);
 
 int StatusNative_statusCodeOk();
 
@@ -42,41 +47,41 @@ const char* StatusNative_allocateStatusString(const void* status);
 void StatusNative_freeStatusString(const char* status_str);
 
 void StatusNative_throwExceptionFromOkStatusForTesting(
-    void* jni_env_pass_through,
-    void (*throw_from_status_callback)(void* jni_env, const void* status));
+    void* throw_from_status_pass_through,
+    StatusNativeThrowFromStatusFn throw_from_status_callback);
 
 void StatusNative_throwExceptionFromFailedPreconditionForTesting(
-    void* jni_env_pass_through,
-    void (*throw_from_status_callback)(void* jni_env, const void* status),
+    void* throw_from_status_pass_through,
+    StatusNativeThrowFromStatusFn throw_from_status_callback,
     const char* message);
 
 void StatusNative_throwExceptionFromInvalidArgumentForTesting(
-    void* jni_env_pass_through,
-    void (*throw_from_status_callback)(void* jni_env, const void* status),
+    void* throw_from_status_pass_through,
+    StatusNativeThrowFromStatusFn throw_from_status_callback,
     const char* message);
 
 void StatusNative_throwExceptionFromNotFoundForTesting(
-    void* jni_env_pass_through,
-    void (*throw_from_status_callback)(void* jni_env, const void* status),
+    void* throw_from_status_pass_through,
+    StatusNativeThrowFromStatusFn throw_from_status_callback,
     const char* message);
 
 void StatusNative_throwExceptionFromOutOfRangeForTesting(
-    void* jni_env_pass_through,
-    void (*throw_from_status_callback)(void* jni_env, const void* status),
+    void* throw_from_status_pass_through,
+    StatusNativeThrowFromStatusFn throw_from_status_callback,
     const char* message);
 
 void StatusNative_throwExceptionFromUnimplementedForTesting(
-    void* jni_env_pass_through,
-    void (*throw_from_status_callback)(void* jni_env, const void* status),
+    void* throw_from_status_pass_through,
+    StatusNativeThrowFromStatusFn throw_from_status_callback,
     const char* message);
 
 void StatusNative_throwExceptionFromUnknownStatusCodeForTesting(
-    void* jni_env_pass_through,
-    void (*throw_from_status_callback)(void* jni_env, const void* status),
-    int status_code, const char* message);
+    void* throw_from_status_pass_through,
+    StatusNativeThrowFromStatusFn throw_from_status_callback, int status_code,
+    const char* message);
 
 #ifdef __cplusplus
 }  // extern "C"
 #endif
 
-#endif  // INK_KMP_STATUS_NATIVE_H_
+#endif  // INK_JNI_INTERNAL_STATUS_NATIVE_H_

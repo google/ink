@@ -20,6 +20,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "ink/jni/internal/status_native.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -62,10 +64,10 @@ typedef void (*OpenGlNativeReleasePixelsFn)(void* pass_through,
 
 // Creates a heap-allocated `ink::rendering::opengl::OpenGlRenderer` in the
 // currently bound OpenGL ES 3.0+ context, returning a raw pointer to it (or 0
-// after invoking `throw_from_status_callback` with `jni_env_pass_through` on
-// failure).
+// after invoking `throw_from_status_callback` with
+// `throw_from_status_pass_through` on failure).
 //
-// * `jni_env_pass_through`: Call-scoped opaque pointer forwarded only
+// * `throw_from_status_pass_through`: Call-scoped opaque pointer forwarded only
 //   synchronously to `throw_from_status_callback` if creation fails.
 // * `sample_count`: MSAA sample count when `>= 1` (`1` disables both MSAA and
 //   shader-based anti-aliasing), or `< 0` (conventionally `-1`) to enable
@@ -84,31 +86,32 @@ typedef void (*OpenGlNativeReleasePixelsFn)(void* pass_through,
 //   `release_pixels_callback` (if non-null) with
 //   `texture_callback_pass_through` and `out_result->rgba8_pixels`.
 int64_t OpenGlRendererNative_create(
-    void* jni_env_pass_through, int32_t sample_count, bool has_stencil_buffer,
-    int32_t framebuffer_color_encoding, void* texture_callback_pass_through,
+    void* throw_from_status_pass_through, int32_t sample_count,
+    bool has_stencil_buffer, int32_t framebuffer_color_encoding,
+    void* texture_callback_pass_through,
     OpenGlNativeGetTextureFn get_texture_callback,
     OpenGlNativeReleasePixelsFn release_pixels_callback,
-    void (*throw_from_status_callback)(void* jni_env, const void* status));
+    StatusNativeThrowFromStatusFn throw_from_status_callback);
 
 // Draws an `InProgressStroke` into the currently bound framebuffer.
 void OpenGlRendererNative_drawInProgressStroke(
-    void* jni_env_pass_through, int64_t native_ptr,
+    void* throw_from_status_pass_through, int64_t native_ptr,
     int64_t in_progress_stroke_native_ptr, int32_t viewport_width,
     int32_t viewport_height, float stroke_to_screen_transform_m00,
     float stroke_to_screen_transform_m10, float stroke_to_screen_transform_m20,
     float stroke_to_screen_transform_m01, float stroke_to_screen_transform_m11,
     float stroke_to_screen_transform_m21, int64_t animator_clock_state_millis,
-    void (*throw_from_status_callback)(void* jni_env, const void* status));
+    StatusNativeThrowFromStatusFn throw_from_status_callback);
 
 // Draws a completed `Stroke` into the currently bound framebuffer.
 void OpenGlRendererNative_drawStroke(
-    void* jni_env_pass_through, int64_t native_ptr, int64_t stroke_native_ptr,
-    int32_t viewport_width, int32_t viewport_height,
+    void* throw_from_status_pass_through, int64_t native_ptr,
+    int64_t stroke_native_ptr, int32_t viewport_width, int32_t viewport_height,
     float stroke_to_screen_transform_m00, float stroke_to_screen_transform_m10,
     float stroke_to_screen_transform_m20, float stroke_to_screen_transform_m01,
     float stroke_to_screen_transform_m11, float stroke_to_screen_transform_m21,
     int64_t animator_clock_state_millis,
-    void (*throw_from_status_callback)(void* jni_env, const void* status));
+    StatusNativeThrowFromStatusFn throw_from_status_callback);
 
 // Releases OpenGL resources owned by the renderer on the current GL thread.
 // Idempotent; must be called before deleting the GL context.

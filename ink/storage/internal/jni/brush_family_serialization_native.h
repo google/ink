@@ -17,14 +17,16 @@
 
 #include <stdint.h>
 
+#include "ink/jni/internal/status_native.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 int64_t BrushFamilySerializationNative_createFromProto(
-    void* jni_env_pass_through, void* on_decode_texture_pass_through,
+    void* throw_from_status_pass_through, void* on_decode_texture_pass_through,
     const int8_t* byte_array, int size, int max_version,
-    void (*throw_from_status_callback)(void* jni_env, const void* status),
+    StatusNativeThrowFromStatusFn throw_from_status_callback,
     const char* (*on_decode_texture_callback)(void* pass_through,
                                               const char* encoded_id,
                                               const int8_t* bitmap,
@@ -55,9 +57,9 @@ int8_t* BrushFamilySerializationNative_encodeMultiple(
     int8_t* (*alloc_native_array_callback)(void* pass_through, int size));
 
 int64_t MultipleBrushFamiliesNative_createFromProto(
-    void* jni_env_pass_through, void* on_decode_texture_pass_through,
+    void* throw_from_status_pass_through, void* on_decode_texture_pass_through,
     const int8_t* byte_array, int size, int max_version,
-    void (*throw_from_status_callback)(void* jni_env, const void* status),
+    StatusNativeThrowFromStatusFn throw_from_status_callback,
     const char* (*on_decode_texture_callback)(void* pass_through,
                                               const char* encoded_id,
                                               const int8_t* bitmap,

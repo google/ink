@@ -17,6 +17,8 @@
 
 #include <stdint.h>
 
+#include "ink/jni/internal/status_native.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -24,8 +26,8 @@ extern "C" {
 // byte_array contains a serialized ink.proto.CodedStrokeInputBatch. If
 // the array is empty, byte_array will be nullptr.
 int64_t StrokeInputBatchSerializationNative_createFromProto(
-    void* jni_env_pass_through, const int8_t* byte_array, int size,
-    void (*throw_from_status_callback)(void* jni_env, const void* status));
+    void* throw_from_status_pass_through, const int8_t* byte_array, int size,
+    StatusNativeThrowFromStatusFn throw_from_status_callback);
 
 // native_ptr is a raw pointer to an ink::StrokeInputBatch.
 //

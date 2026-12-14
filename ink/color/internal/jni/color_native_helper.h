@@ -22,7 +22,7 @@
 namespace ink::native {
 
 int64_t ComputeColorLong(
-    void* jni_env_pass_through, const Color& color,
+    void* compose_color_long_pass_through, const Color& color,
     int64_t (*compute_compose_color_long_from_components_callback)(
         void*, int, float, float, float, float));
 

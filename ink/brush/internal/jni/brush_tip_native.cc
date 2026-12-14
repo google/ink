@@ -24,6 +24,7 @@
 #include "ink/geometry/angle.h"
 #include "ink/geometry/vec.h"
 #include "ink/jni/internal/native_object_helper.h"
+#include "ink/jni/internal/status_native.h"
 #include "ink/types/duration.h"
 
 namespace {
@@ -42,12 +43,12 @@ using ::ink::native::NewNativeObject;
 extern "C" {
 
 int64_t BrushTipNative_create(
-    void* jni_env_pass_through, float scale_x, float scale_y,
+    void* throw_from_status_pass_through, float scale_x, float scale_y,
     float corner_rounding, float slant_degrees, float pinch,
     float rotation_degrees, float particle_gap_distance_scale,
     int64_t particle_gap_duration_millis,
     const int64_t* behavior_native_pointers, int num_behaviors,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
+    StatusNativeThrowFromStatusFn throw_from_status_callback) {
   std::vector<BrushBehavior> behaviors;
   behaviors.reserve(num_behaviors);
   for (int i = 0; i < num_behaviors; ++i) {
@@ -64,7 +65,7 @@ int64_t BrushTipNative_create(
       .particle_gap_duration = Duration32::Millis(particle_gap_duration_millis),
       .behaviors = behaviors};
   if (absl::Status status = ValidateBrushTip(tip); !status.ok()) {
-    throw_from_status_callback(jni_env_pass_through, &status);
+    throw_from_status_callback(throw_from_status_pass_through, &status);
     return 0;
   }
   return NewNativeObject<BrushTip>(std::move(tip));

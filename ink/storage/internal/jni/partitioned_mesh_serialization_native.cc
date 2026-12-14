@@ -21,6 +21,7 @@
 #include "absl/status/statusor.h"
 #include "ink/geometry/partitioned_mesh.h"
 #include "ink/jni/internal/native_object_helper.h"
+#include "ink/jni/internal/status_native.h"
 #include "ink/storage/internal/jni/byte_array_native_helper.h"
 #include "ink/storage/partitioned_mesh.h"
 #include "ink/storage/proto/mesh.pb.h"
@@ -36,23 +37,23 @@ using ::ink::proto::CodedModeledShape;
 extern "C" {
 
 int64_t PartitionedMeshSerializationNative_createFromProto(
-    void* jni_env_pass_through, const int8_t* byte_array, int size,
+    void* throw_from_status_pass_through, const int8_t* byte_array, int size,
     bool fill_missing_attributes,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
+    StatusNativeThrowFromStatusFn throw_from_status_callback) {
   CodedModeledShape coded_shape;
   if (byte_array != nullptr) {
     bool success = coded_shape.ParseFromArray(byte_array, size);
     if (!success) {
       absl::Status status = absl::InvalidArgumentError(
           "Failed to parse ink.proto.CodedModeledShape.");
-      throw_from_status_callback(jni_env_pass_through, &status);
+      throw_from_status_callback(throw_from_status_pass_through, &status);
       return 0;
     }
   }
   absl::StatusOr<PartitionedMesh> shape =
       DecodePartitionedMesh(coded_shape, fill_missing_attributes);
   if (!shape.ok()) {
-    throw_from_status_callback(jni_env_pass_through, &shape.status());
+    throw_from_status_callback(throw_from_status_pass_through, &shape.status());
     return 0;
   }
   return NewNativeObject<PartitionedMesh>(*std::move(shape));

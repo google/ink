@@ -30,6 +30,7 @@
 #include "ink/geometry/mesh_format.h"
 #include "ink/geometry/vec.h"
 #include "ink/jni/internal/native_object_helper.h"
+#include "ink/jni/internal/status_native.h"
 
 namespace {
 
@@ -51,13 +52,13 @@ using ::ink::native::DeleteNativeObject;
 using ::ink::native::NewNativeObject;
 
 int64_t ValidateAndHoistColorFunctionOrThrow(
-    ColorFunction::Parameters parameters, void* jni_env_pass_through,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
+    ColorFunction::Parameters parameters, void* throw_from_status_pass_through,
+    StatusNativeThrowFromStatusFn throw_from_status_callback) {
   ColorFunction color_function{.parameters = std::move(parameters)};
   if (absl::Status status =
           ink::brush_internal::ValidateColorFunction(color_function);
       !status.ok()) {
-    throw_from_status_callback(jni_env_pass_through, &status);
+    throw_from_status_callback(throw_from_status_pass_through, &status);
     return 0;
   }
   return NewNativeObject<ColorFunction>(std::move(color_function));
@@ -68,10 +69,11 @@ int64_t ValidateAndHoistColorFunctionOrThrow(
 extern "C" {
 
 int64_t BrushPaintNative_create(
-    void* jni_env_pass_through, const int64_t* texture_layer_native_pointers,
-    int num_texture_layers, const int64_t* color_function_native_pointers,
-    int num_color_functions, int self_overlap_int,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
+    void* throw_from_status_pass_through,
+    const int64_t* texture_layer_native_pointers, int num_texture_layers,
+    const int64_t* color_function_native_pointers, int num_color_functions,
+    int self_overlap_int,
+    StatusNativeThrowFromStatusFn throw_from_status_callback) {
   std::vector<BrushPaint::TextureLayer> texture_layers;
   texture_layers.reserve(num_texture_layers);
   for (int i = 0; i < num_texture_layers; ++i) {
@@ -91,7 +93,7 @@ int64_t BrushPaintNative_create(
       .color_functions = std::move(color_functions),
       .self_overlap = static_cast<BrushPaint::SelfOverlap>(self_overlap_int)};
   if (absl::Status status = ValidateBrushPaint(brush_paint); !status.ok()) {
-    throw_from_status_callback(jni_env_pass_through, &status);
+    throw_from_status_callback(throw_from_status_pass_through, &status);
     return 0;
   }
   return NewNativeObject<BrushPaint>(std::move(brush_paint));
@@ -151,10 +153,10 @@ bool BrushPaintNative_isCompatibleWithMeshFormat(
 // ************ Native C-API of BrushPaint TextureLayer ************
 
 int64_t TilingTextureNative_create(
-    void* jni_env_pass_through, const char* client_texture_id, float size_x,
-    float size_y, float offset_x, float offset_y, float rotation_degrees,
-    int size_unit, int origin, int wrap_x, int wrap_y, int blend_mode,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
+    void* throw_from_status_pass_through, const char* client_texture_id,
+    float size_x, float size_y, float offset_x, float offset_y,
+    float rotation_degrees, int size_unit, int origin, int wrap_x, int wrap_y,
+    int blend_mode, StatusNativeThrowFromStatusFn throw_from_status_callback) {
   BrushPaint::TextureLayer texture_layer = {BrushPaint::TilingTexture{
       .client_texture_id = client_texture_id,
       .origin = static_cast<BrushPaint::TextureOrigin>(origin),
@@ -168,18 +170,17 @@ int64_t TilingTextureNative_create(
   }};
   if (absl::Status status = ValidateBrushPaintTextureLayer(texture_layer);
       !status.ok()) {
-    throw_from_status_callback(jni_env_pass_through, &status);
+    throw_from_status_callback(throw_from_status_pass_through, &status);
     return 0;
   }
   return NewNativeObject<BrushPaint::TextureLayer>(std::move(texture_layer));
 }
 
 int64_t StampingTextureNative_create(
-    void* jni_env_pass_through, const char* client_texture_id,
+    void* throw_from_status_pass_through, const char* client_texture_id,
     int animation_frames, int animation_rows, int animation_columns,
     int64_t animation_duration_millis, int animation_repeat_mode,
-    int blend_mode,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
+    int blend_mode, StatusNativeThrowFromStatusFn throw_from_status_callback) {
   BrushPaint::TextureLayer texture_layer = {BrushPaint::StampingTexture{
       .client_texture_id = client_texture_id,
       .animation_frames = animation_frames,
@@ -192,7 +193,7 @@ int64_t StampingTextureNative_create(
   }};
   if (absl::Status status = ValidateBrushPaintTextureLayer(texture_layer);
       !status.ok()) {
-    throw_from_status_callback(jni_env_pass_through, &status);
+    throw_from_status_callback(throw_from_status_pass_through, &status);
     return 0;
   }
   return NewNativeObject<BrushPaint::TextureLayer>(std::move(texture_layer));
@@ -317,47 +318,47 @@ int TextureLayerNative_getBlendModeInt(int64_t native_ptr) {
 // ************ Native C-API of BrushPaint ColorFunction ************
 
 int64_t ColorFunctionNative_createOpacityMultiplier(
-    void* jni_env_pass_through, float multiplier,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
+    void* throw_from_status_pass_through, float multiplier,
+    StatusNativeThrowFromStatusFn throw_from_status_callback) {
   return ValidateAndHoistColorFunctionOrThrow(
       ColorFunction::OpacityMultiplier{.multiplier = multiplier},
-      jni_env_pass_through, throw_from_status_callback);
+      throw_from_status_pass_through, throw_from_status_callback);
 }
 
 int64_t ColorFunctionNative_createHueOffset(
-    void* jni_env_pass_through, float offsetDegrees,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
+    void* throw_from_status_pass_through, float offsetDegrees,
+    StatusNativeThrowFromStatusFn throw_from_status_callback) {
   return ValidateAndHoistColorFunctionOrThrow(
       ColorFunction::HueOffset{.offset = Angle::Degrees(offsetDegrees)},
-      jni_env_pass_through, throw_from_status_callback);
+      throw_from_status_pass_through, throw_from_status_callback);
 }
 
 int64_t ColorFunctionNative_createChromaMultiplier(
-    void* jni_env_pass_through, float multiplier,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
+    void* throw_from_status_pass_through, float multiplier,
+    StatusNativeThrowFromStatusFn throw_from_status_callback) {
   return ValidateAndHoistColorFunctionOrThrow(
       ColorFunction::ChromaMultiplier{.multiplier = multiplier},
-      jni_env_pass_through, throw_from_status_callback);
+      throw_from_status_pass_through, throw_from_status_callback);
 }
 
 int64_t ColorFunctionNative_createLightnessOffset(
-    void* jni_env_pass_through, float offset,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
+    void* throw_from_status_pass_through, float offset,
+    StatusNativeThrowFromStatusFn throw_from_status_callback) {
   return ValidateAndHoistColorFunctionOrThrow(
-      ColorFunction::LightnessOffset{.offset = offset}, jni_env_pass_through,
-      throw_from_status_callback);
+      ColorFunction::LightnessOffset{.offset = offset},
+      throw_from_status_pass_through, throw_from_status_callback);
 }
 
 int64_t ColorFunctionNative_createReplaceColor(
-    void* jni_env_pass_through, float color_red, float color_green,
+    void* throw_from_status_pass_through, float color_red, float color_green,
     float color_blue, float color_alpha, int color_space_id,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
+    StatusNativeThrowFromStatusFn throw_from_status_callback) {
   return ValidateAndHoistColorFunctionOrThrow(
       ColorFunction::ReplaceColor{
           .color = Color::FromFloat(color_red, color_green, color_blue,
                                     color_alpha, Color::Format::kGammaEncoded,
                                     static_cast<ColorSpace>(color_space_id))},
-      jni_env_pass_through, throw_from_status_callback);
+      throw_from_status_pass_through, throw_from_status_callback);
 }
 
 void ColorFunctionNative_free(int64_t native_ptr) {
@@ -389,12 +390,12 @@ float ColorFunctionNative_getLightnessOffset(int64_t native_ptr) {
 }
 
 int64_t ColorFunctionNative_computeReplaceColorLong(
-    void* jni_env_pass_through, int64_t native_ptr,
+    void* compose_color_long_pass_through, int64_t native_ptr,
     int64_t (*compose_color_long_from_components_callback)(void*, int, float,
                                                            float, float,
                                                            float)) {
   return ComputeColorLong(
-      jni_env_pass_through,
+      compose_color_long_pass_through,
       std::get<ColorFunction::ReplaceColor>(
           CastToObject<ColorFunction>(native_ptr).parameters)
           .color,
@@ -402,7 +403,7 @@ int64_t ColorFunctionNative_computeReplaceColorLong(
 }
 
 int64_t ColorFunctionNative_computeTransformedColorLong(
-    void* jni_env_pass_through, int64_t native_ptr, float color_red,
+    void* compose_color_long_pass_through, int64_t native_ptr, float color_red,
     float color_green, float color_blue, float color_alpha, int color_space_id,
     int64_t (*compose_color_long_from_components_callback)(void*, int, float,
                                                            float, float,
@@ -412,7 +413,7 @@ int64_t ColorFunctionNative_computeTransformedColorLong(
       Color::Format::kGammaEncoded, static_cast<ColorSpace>(color_space_id));
   const Color output_color =
       CastToObject<ColorFunction>(native_ptr)(input_color);
-  return ComputeColorLong(jni_env_pass_through, output_color,
+  return ComputeColorLong(compose_color_long_pass_through, output_color,
                           compose_color_long_from_components_callback);
 }
 

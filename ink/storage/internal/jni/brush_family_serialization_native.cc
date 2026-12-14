@@ -26,6 +26,7 @@
 #include "ink/brush/brush_family.h"
 #include "ink/brush/internal/jni/brush_native_helper.h"
 #include "ink/jni/internal/native_object_helper.h"
+#include "ink/jni/internal/status_native.h"
 #include "ink/storage/brush.h"
 #include "ink/storage/internal/jni/brush_family_serialization_native_helper.h"
 #include "ink/storage/internal/jni/byte_array_native_helper.h"
@@ -54,15 +55,15 @@ using ::ink::native::TextureBitmapProviderFromNativeArrays;
 namespace {
 
 bool ParseBrushFamilyProtoFromByteArray(
-    void* jni_env_pass_through, const int8_t* byte_array, int size,
-    void (*throw_from_status_callback)(void* jni_env, const void* status),
+    void* throw_from_status_pass_through, const int8_t* byte_array, int size,
+    StatusNativeThrowFromStatusFn throw_from_status_callback,
     ink::proto::BrushFamily& brush_family_proto) {
   ABSL_CHECK(byte_array != nullptr);
   bool success = brush_family_proto.ParseFromArray(byte_array, size);
   if (!success) {
     absl::Status status =
         absl::InvalidArgumentError("Failed to parse ink.proto.BrushFamily.");
-    throw_from_status_callback(jni_env_pass_through, &status);
+    throw_from_status_callback(throw_from_status_pass_through, &status);
     return false;
   }
   return true;
@@ -73,17 +74,17 @@ bool ParseBrushFamilyProtoFromByteArray(
 extern "C" {
 
 int64_t BrushFamilySerializationNative_createFromProto(
-    void* jni_env_pass_through, void* on_decode_texture_pass_through,
+    void* throw_from_status_pass_through, void* on_decode_texture_pass_through,
     const int8_t* byte_array, int size, int max_version,
-    void (*throw_from_status_callback)(void* jni_env, const void* status),
+    StatusNativeThrowFromStatusFn throw_from_status_callback,
     const char* (*on_decode_texture_callback)(void* pass_through,
                                               const char* encoded_id,
                                               const int8_t* bitmap,
                                               int bitmap_size)) {
   ink::proto::BrushFamily brush_family_proto;
-  if (!ParseBrushFamilyProtoFromByteArray(jni_env_pass_through, byte_array,
-                                          size, throw_from_status_callback,
-                                          brush_family_proto)) {
+  if (!ParseBrushFamilyProtoFromByteArray(
+          throw_from_status_pass_through, byte_array, size,
+          throw_from_status_callback, brush_family_proto)) {
     return 0;
   }
   absl::StatusOr<BrushFamily> brush_family = DecodeBrushFamily(
@@ -92,7 +93,8 @@ int64_t BrushFamilySerializationNative_createFromProto(
           on_decode_texture_pass_through, on_decode_texture_callback),
       IntToVersion(max_version));
   if (!brush_family.ok()) {
-    throw_from_status_callback(jni_env_pass_through, &brush_family.status());
+    throw_from_status_callback(throw_from_status_pass_through,
+                               &brush_family.status());
     return 0;
   }
   return NewNativeObject<BrushFamily>(*std::move(brush_family));
@@ -149,17 +151,17 @@ int8_t* BrushFamilySerializationNative_encodeMultiple(
 }
 
 int64_t MultipleBrushFamiliesNative_createFromProto(
-    void* jni_env_pass_through, void* on_decode_texture_pass_through,
+    void* throw_from_status_pass_through, void* on_decode_texture_pass_through,
     const int8_t* byte_array, int size, int max_version,
-    void (*throw_from_status_callback)(void* jni_env, const void* status),
+    StatusNativeThrowFromStatusFn throw_from_status_callback,
     const char* (*on_decode_texture_callback)(void* pass_through,
                                               const char* encoded_id,
                                               const int8_t* bitmap,
                                               int bitmap_size)) {
   ink::proto::BrushFamily brush_family_proto;
-  if (!ParseBrushFamilyProtoFromByteArray(jni_env_pass_through, byte_array,
-                                          size, throw_from_status_callback,
-                                          brush_family_proto)) {
+  if (!ParseBrushFamilyProtoFromByteArray(
+          throw_from_status_pass_through, byte_array, size,
+          throw_from_status_callback, brush_family_proto)) {
     return 0;
   }
   absl::StatusOr<std::vector<BrushFamily>> brush_families =
@@ -169,7 +171,8 @@ int64_t MultipleBrushFamiliesNative_createFromProto(
               on_decode_texture_pass_through, on_decode_texture_callback),
           IntToVersion(max_version));
   if (!brush_families.ok()) {
-    throw_from_status_callback(jni_env_pass_through, &brush_families.status());
+    throw_from_status_callback(throw_from_status_pass_through,
+                               &brush_families.status());
     return 0;
   }
   std::vector<std::unique_ptr<BrushFamily>> result;

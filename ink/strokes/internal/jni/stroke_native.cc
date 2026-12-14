@@ -24,6 +24,7 @@
 #include "ink/geometry/affine_transform.h"
 #include "ink/geometry/partitioned_mesh.h"
 #include "ink/jni/internal/native_object_helper.h"
+#include "ink/jni/internal/status_native.h"
 #include "ink/strokes/input/stroke_input_batch.h"
 #include "ink/strokes/stroke.h"
 
@@ -98,10 +99,10 @@ bool StrokeNative_shapeSupportsBrush(int64_t native_pointer,
 }
 
 int64_t MultipleStrokesNative_createWithSplit(
-    void* jni_env_pass_through, int64_t target_stroke_ptr, float transform_a,
-    float transform_b, float transform_c, float transform_d, float transform_e,
-    float transform_f, float tolerance,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
+    void* throw_from_status_pass_through, int64_t target_stroke_ptr,
+    float transform_a, float transform_b, float transform_c, float transform_d,
+    float transform_e, float transform_f, float tolerance,
+    StatusNativeThrowFromStatusFn throw_from_status_callback) {
   AffineTransform transform(transform_a, transform_b, transform_c, transform_d,
                             transform_e, transform_f);
 

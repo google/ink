@@ -29,6 +29,7 @@
 #include "ink/brush/brush_coat.h"
 #include "ink/brush/brush_family.h"
 #include "ink/jni/internal/native_object_helper.h"
+#include "ink/jni/internal/status_native.h"
 #include "ink/types/duration.h"
 
 using ::ink::BrushCoat;
@@ -73,10 +74,10 @@ int InputModelType(const BrushFamily::InputModel& input_model) {
 extern "C" {
 
 int64_t BrushFamilyNative_create(
-    void* jni_env_pass_through, const int64_t* coat_native_pointers,
+    void* throw_from_status_pass_through, const int64_t* coat_native_pointers,
     int num_coats, int64_t input_model_pointer,
     const char* client_brush_family_id, const char* developer_comment,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
+    StatusNativeThrowFromStatusFn throw_from_status_callback) {
   std::vector<BrushCoat> coats;
   coats.reserve(num_coats);
   ABSL_CHECK(coat_native_pointers != nullptr);
@@ -92,7 +93,8 @@ int64_t BrushFamilyNative_create(
           .developer_comment = developer_comment ? developer_comment : "",
       });
   if (!brush_family.ok()) {
-    throw_from_status_callback(jni_env_pass_through, &brush_family.status());
+    throw_from_status_callback(throw_from_status_pass_through,
+                               &brush_family.status());
     return 0;
   }
 

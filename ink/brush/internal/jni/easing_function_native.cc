@@ -24,6 +24,7 @@
 #include "ink/brush/easing_function.h"
 #include "ink/geometry/point.h"
 #include "ink/jni/internal/native_object_helper.h"
+#include "ink/jni/internal/status_native.h"
 
 namespace {
 
@@ -35,13 +36,13 @@ using ink::native::DeleteNativeObject;
 using ink::native::NewNativeObject;
 
 int64_t ValidateAndHoistEasingFunction(
-    void* jni_env_pass_through, EasingFunction::Parameters parameters,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
+    void* throw_from_status_pass_through, EasingFunction::Parameters parameters,
+    StatusNativeThrowFromStatusFn throw_from_status_callback) {
   EasingFunction easing_function{.parameters = std::move(parameters)};
   if (absl::Status status =
           ink::brush_internal::ValidateEasingFunction(easing_function);
       !status.ok()) {
-    throw_from_status_callback(jni_env_pass_through, &status);
+    throw_from_status_callback(throw_from_status_pass_through, &status);
     return 0;
   }
   return NewNativeObject<EasingFunction>(std::move(easing_function));
@@ -62,27 +63,28 @@ int64_t EasingFunctionNative_createCopyOf(int64_t other_native_ptr) {
 }
 
 int64_t EasingFunctionNative_createPredefined(
-    void* jni_env_pass_through, int value,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
+    void* throw_from_status_pass_through, int value,
+    StatusNativeThrowFromStatusFn throw_from_status_callback) {
   return ValidateAndHoistEasingFunction(
-      jni_env_pass_through, static_cast<EasingFunction::Predefined>(value),
+      throw_from_status_pass_through,
+      static_cast<EasingFunction::Predefined>(value),
       throw_from_status_callback);
 }
 
 int64_t EasingFunctionNative_createCubicBezier(
-    void* jni_env_pass_through, float x1, float y1, float x2, float y2,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
+    void* throw_from_status_pass_through, float x1, float y1, float x2,
+    float y2, StatusNativeThrowFromStatusFn throw_from_status_callback) {
   return ValidateAndHoistEasingFunction(
-      jni_env_pass_through,
+      throw_from_status_pass_through,
       EasingFunction::CubicBezier{.x1 = x1, .y1 = y1, .x2 = x2, .y2 = y2},
       throw_from_status_callback);
 }
 
 int64_t EasingFunctionNative_createSteps(
-    void* jni_env_pass_through, int step_count, int step_position,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
+    void* throw_from_status_pass_through, int step_count, int step_position,
+    StatusNativeThrowFromStatusFn throw_from_status_callback) {
   return ValidateAndHoistEasingFunction(
-      jni_env_pass_through,
+      throw_from_status_pass_through,
       EasingFunction::Steps{
           .step_count = step_count,
           .step_position =
@@ -92,15 +94,15 @@ int64_t EasingFunctionNative_createSteps(
 }
 
 int64_t EasingFunctionNative_createLinear(
-    void* jni_env_pass_through, const float* points, int num_coords,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
+    void* throw_from_status_pass_through, const float* points, int num_coords,
+    StatusNativeThrowFromStatusFn throw_from_status_callback) {
   std::vector<Point> points_vector;
   points_vector.reserve(num_coords / 2);
   for (int i = 0; i < num_coords; i += 2) {
     points_vector.push_back(Point{points[i], points[i + 1]});
   }
   return ValidateAndHoistEasingFunction(
-      jni_env_pass_through,
+      throw_from_status_pass_through,
       EasingFunction::Linear{.points = std::move(points_vector)},
       throw_from_status_callback);
 }

@@ -80,6 +80,7 @@ cc_library(
         ":byte_array_native_helper",
         "//ink/geometry:partitioned_mesh",
         "//ink/jni/internal:native_object_helper",
+        "//ink/jni/internal:status_native",
         "//ink/storage:partitioned_mesh",
         "//ink/storage/proto:mesh_cc_proto",
         "@abseil-cpp//absl/status",
@@ -113,6 +114,7 @@ cc_library(
     deps = [
         ":byte_array_native_helper",
         "//ink/jni/internal:native_object_helper",
+        "//ink/jni/internal:status_native",
         "//ink/storage:stroke_input_batch",
         "//ink/storage/proto:stroke_input_batch_cc_proto",
         "//ink/strokes/input:stroke_input_batch",
@@ -154,6 +156,7 @@ cc_library(
         "//ink/brush:brush_family",
         "//ink/brush/internal/jni:brush_native_helper",
         "//ink/jni/internal:native_object_helper",
+        "//ink/jni/internal:status_native",
         "//ink/storage:brush",
         "//ink/storage/proto:brush_cc_proto",
         "//ink/storage/proto:brush_family_cc_proto",

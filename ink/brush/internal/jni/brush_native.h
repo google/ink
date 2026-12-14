@@ -17,20 +17,22 @@
 
 #include <stdint.h>
 
+#include "ink/jni/internal/status_native.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 int64_t BrushNative_create(
-    void* jni_env_pass_through, int64_t family_native_pointer, float color_red,
-    float color_green, float color_blue, float color_alpha, int color_space_id,
-    float size, float epsilon,
-    void (*throw_from_status_callback)(void* jni_env, const void* status));
+    void* throw_from_status_pass_through, int64_t family_native_pointer,
+    float color_red, float color_green, float color_blue, float color_alpha,
+    int color_space_id, float size, float epsilon,
+    StatusNativeThrowFromStatusFn throw_from_status_callback);
 
 void BrushNative_free(int64_t native_pointer);
 
 int64_t BrushNative_computeComposeColorLong(
-    void* jni_env_pass_through, int64_t native_pointer,
+    void* compose_color_long_pass_through, int64_t native_pointer,
     int64_t (*compute_compose_color_long_from_components_callback)(
         void*, int, float, float, float, float));
 

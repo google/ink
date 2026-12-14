@@ -26,6 +26,7 @@
 #include "absl/time/time.h"
 #include "ink/geometry/affine_transform.h"
 #include "ink/jni/internal/native_object_helper.h"
+#include "ink/jni/internal/status_native.h"
 #include "ink/rendering/opengl/opengl_renderer.h"
 #include "ink/rendering/opengl/opengl_texture_store.h"
 #include "ink/strokes/in_progress_stroke.h"
@@ -75,11 +76,12 @@ OpenGlRenderer::FramebufferColorEncoding ToFramebufferColorEncoding(
 extern "C" {
 
 int64_t OpenGlRendererNative_create(
-    void* jni_env_pass_through, int32_t sample_count, bool has_stencil_buffer,
-    int32_t framebuffer_color_encoding, void* texture_callback_pass_through,
+    void* throw_from_status_pass_through, int32_t sample_count,
+    bool has_stencil_buffer, int32_t framebuffer_color_encoding,
+    void* texture_callback_pass_through,
     OpenGlNativeGetTextureFn get_texture_callback,
     OpenGlNativeReleasePixelsFn release_pixels_callback,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
+    StatusNativeThrowFromStatusFn throw_from_status_callback) {
   std::shared_ptr<OpenGlTextureStore> texture_store;
   if (get_texture_callback != nullptr) {
     texture_store = std::make_shared<OpenGlTextureStore>(
@@ -122,7 +124,8 @@ int64_t OpenGlRendererNative_create(
       OpenGlRenderer::Create(std::move(texture_store), options);
   if (!renderer.ok()) {
     if (throw_from_status_callback != nullptr) {
-      throw_from_status_callback(jni_env_pass_through, &renderer.status());
+      throw_from_status_callback(throw_from_status_pass_through,
+                                 &renderer.status());
     }
     return 0;
   }
@@ -131,13 +134,13 @@ int64_t OpenGlRendererNative_create(
 }
 
 void OpenGlRendererNative_drawInProgressStroke(
-    void* jni_env_pass_through, int64_t native_ptr,
+    void* throw_from_status_pass_through, int64_t native_ptr,
     int64_t in_progress_stroke_native_ptr, int32_t viewport_width,
     int32_t viewport_height, float stroke_to_screen_transform_m00,
     float stroke_to_screen_transform_m10, float stroke_to_screen_transform_m20,
     float stroke_to_screen_transform_m01, float stroke_to_screen_transform_m11,
     float stroke_to_screen_transform_m21, int64_t animator_clock_state_millis,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
+    StatusNativeThrowFromStatusFn throw_from_status_callback) {
   OpenGlRenderer& renderer = CastToMutableObject<OpenGlRenderer>(native_ptr);
   const InProgressStroke& in_progress_stroke =
       CastToObject<InProgressStrokeWrapper>(in_progress_stroke_native_ptr)
@@ -152,18 +155,18 @@ void OpenGlRendererNative_drawInProgressStroke(
       renderer.Draw(in_progress_stroke, object_to_canvas, canvas_to_ndc,
                     absl::Milliseconds(animator_clock_state_millis));
   if (!status.ok() && throw_from_status_callback != nullptr) {
-    throw_from_status_callback(jni_env_pass_through, &status);
+    throw_from_status_callback(throw_from_status_pass_through, &status);
   }
 }
 
 void OpenGlRendererNative_drawStroke(
-    void* jni_env_pass_through, int64_t native_ptr, int64_t stroke_native_ptr,
-    int32_t viewport_width, int32_t viewport_height,
+    void* throw_from_status_pass_through, int64_t native_ptr,
+    int64_t stroke_native_ptr, int32_t viewport_width, int32_t viewport_height,
     float stroke_to_screen_transform_m00, float stroke_to_screen_transform_m10,
     float stroke_to_screen_transform_m20, float stroke_to_screen_transform_m01,
     float stroke_to_screen_transform_m11, float stroke_to_screen_transform_m21,
     int64_t animator_clock_state_millis,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
+    StatusNativeThrowFromStatusFn throw_from_status_callback) {
   OpenGlRenderer& renderer = CastToMutableObject<OpenGlRenderer>(native_ptr);
   const Stroke& stroke = CastToObject<Stroke>(stroke_native_ptr);
   AffineTransform object_to_canvas(
@@ -176,7 +179,7 @@ void OpenGlRendererNative_drawStroke(
       renderer.Draw(stroke, object_to_canvas, canvas_to_ndc,
                     absl::Milliseconds(animator_clock_state_millis));
   if (!status.ok() && throw_from_status_callback != nullptr) {
-    throw_from_status_callback(jni_env_pass_through, &status);
+    throw_from_status_callback(throw_from_status_pass_through, &status);
   }
 }
 

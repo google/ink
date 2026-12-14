@@ -24,6 +24,7 @@
 #include "absl/status/status.h"
 #include "ink/brush/brush_behavior.h"
 #include "ink/jni/internal/native_object_helper.h"
+#include "ink/jni/internal/status_native.h"
 
 namespace {
 using ::ink::BrushBehavior;
@@ -49,9 +50,9 @@ static constexpr int kPolarTargetNode = 10;
 extern "C" {
 
 int64_t BrushBehaviorNative_createFromOrderedNodes(
-    void* jni_env_pass_through, const int64_t* node_native_pointers,
+    void* throw_from_status_pass_through, const int64_t* node_native_pointers,
     int num_nodes, const char* developer_comment,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
+    StatusNativeThrowFromStatusFn throw_from_status_callback) {
   BrushBehavior brush_behavior{.developer_comment = developer_comment};
   brush_behavior.nodes.reserve(num_nodes);
   for (int i = 0; i < num_nodes; ++i) {
@@ -60,7 +61,7 @@ int64_t BrushBehaviorNative_createFromOrderedNodes(
   }
   if (absl::Status status = ValidateBrushBehaviorTopLevel(brush_behavior);
       !status.ok()) {
-    throw_from_status_callback(jni_env_pass_through, &status);
+    throw_from_status_callback(throw_from_status_pass_through, &status);
     return 0;
   }
   return NewNativeObject<BrushBehavior>(std::move(brush_behavior));

@@ -26,6 +26,7 @@
 #include "ink/geometry/point.h"
 #include "ink/geometry/rect.h"
 #include "ink/jni/internal/native_object_helper.h"
+#include "ink/jni/internal/status_native.h"
 #include "ink/strokes/in_progress_stroke.h"
 #include "ink/strokes/input/stroke_input.h"
 #include "ink/strokes/input/stroke_input_batch.h"
@@ -74,30 +75,30 @@ void InProgressStrokeNative_start(int64_t native_pointer,
 }
 
 bool InProgressStrokeNative_enqueueInputs(
-    void* jni_env_pass_through, int64_t native_pointer,
+    void* throw_from_status_pass_through, int64_t native_pointer,
     int64_t real_inputs_pointer, int64_t predicted_inputs_pointer,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
+    StatusNativeThrowFromStatusFn throw_from_status_callback) {
   InProgressStroke& in_progress_stroke =
       CastToMutableObject<InProgressStrokeWrapper>(native_pointer).Stroke();
   if (absl::Status status = in_progress_stroke.EnqueueInputs(
           CastToObject<StrokeInputBatch>(real_inputs_pointer),
           CastToObject<StrokeInputBatch>(predicted_inputs_pointer));
       !status.ok()) {
-    throw_from_status_callback(jni_env_pass_through, &status);
+    throw_from_status_callback(throw_from_status_pass_through, &status);
     return false;
   }
   return true;
 }
 
 bool InProgressStrokeNative_updateShape(
-    void* jni_env_pass_through_pass_through, int64_t native_pointer,
+    void* throw_from_status_pass_through, int64_t native_pointer,
     int64_t j_current_elapsed_time_millis,
-    void (*throw_from_status_callback)(void* jni_env, const void* status)) {
+    StatusNativeThrowFromStatusFn throw_from_status_callback) {
   if (absl::Status status =
           CastToMutableObject<InProgressStrokeWrapper>(native_pointer)
               .UpdateShape(Duration32::Millis(j_current_elapsed_time_millis));
       !status.ok()) {
-    throw_from_status_callback(jni_env_pass_through_pass_through, &status);
+    throw_from_status_callback(throw_from_status_pass_through, &status);
     return false;
   }
   return true;
