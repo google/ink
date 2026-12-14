@@ -12,7 +12,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include <array>
 #include <cstddef>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -23,11 +25,15 @@
 #include "absl/strings/string_view.h"
 #include "ink/brush/brush.h"
 #include "ink/brush/brush_family.h"
+#include "ink/brush/stock_brushes.h"
 #include "ink/brush/stock_brushes_test_params.h"
 #include "ink/color/color.h"
 #include "ink/strokes/in_progress_stroke.h"
 #include "ink/strokes/input/recorded_test_inputs.h"
+#include "ink/strokes/input/stroke_input.h"
+#include "ink/strokes/input/stroke_input_batch.h"
 #include "ink/strokes/stroke.h"
+#include "ink/types/duration.h"
 
 namespace ink {
 namespace {
@@ -109,6 +115,158 @@ void BM_InProgressStroke(benchmark::State& state) {
   }
 }
 BENCHMARK(BM_InProgressStroke)->Apply(BenchmarkTestCases);
+
+struct ScaleInputCase {
+  absl::string_view label;
+  std::optional<absl::string_view> filename;
+};
+
+constexpr float kScaleBenchmarkBrushSize = 8.0f;
+
+constexpr std::array<ScaleInputCase, 5> kScaleInputCases = {{
+    {.label = "single_point", .filename = std::nullopt},
+    {.label = "straight_line.binarypb", .filename = "straight_line.binarypb"},
+    {.label = "spring_shape.binarypb", .filename = "spring_shape.binarypb"},
+    {.label = "very_long.binarypb", .filename = "very_long.binarypb"},
+    {.label = "extremely_long.binarypb", .filename = "extremely_long.binarypb"},
+}};
+
+// Incremental scale cases omit `extremely_long.binarypb` (~49k inputs) so the
+// synchronous label-generation build step and nightly Borg runs stay bounded.
+constexpr int kMaxIncrementalScaleInputIndex = 3;
+
+StrokeInputBatch MakeSinglePointStrokeInputs() {
+  StrokeInputBatch batch;
+  ABSL_CHECK_OK(batch.Append(StrokeInput{
+      .tool_type = StrokeInput::ToolType::kStylus,
+      .position = {0.0f, 0.0f},
+      .elapsed_time = Duration32::Zero(),
+  }));
+  return batch;
+}
+
+StrokeInputBatch LoadCompleteScaleInputs(const ScaleInputCase& input_case) {
+  if (!input_case.filename.has_value()) {
+    return MakeSinglePointStrokeInputs();
+  }
+  absl::StatusOr<StrokeInputBatch> inputs =
+      LoadCompleteStrokeInputs(*input_case.filename);
+  ABSL_CHECK_OK(inputs);
+  return *std::move(inputs);
+}
+
+std::vector<std::pair<StrokeInputBatch, StrokeInputBatch>>
+LoadIncrementalScaleInputs(const ScaleInputCase& input_case) {
+  if (!input_case.filename.has_value()) {
+    return {{MakeSinglePointStrokeInputs(), StrokeInputBatch()}};
+  }
+  absl::StatusOr<std::vector<std::pair<StrokeInputBatch, StrokeInputBatch>>>
+      inputs = LoadIncrementalStrokeInputs(*input_case.filename);
+  ABSL_CHECK_OK(inputs);
+  return *std::move(inputs);
+}
+
+Brush MakeScaleMarkerBrush() {
+  return MakeBrush(stock_brushes::Marker(stock_brushes::MarkerVersion::kV1),
+                   kScaleBenchmarkBrushSize, kTestBrushEpsilon);
+}
+
+void RunIncrementalStroke(
+    InProgressStroke& stroke, const Brush& brush,
+    const std::vector<std::pair<StrokeInputBatch, StrokeInputBatch>>& inputs) {
+  stroke.Start(brush);
+  for (const auto& [real, predicted] : inputs) {
+    ABSL_CHECK_OK(stroke.EnqueueInputs(real, predicted));
+    if (!real.IsEmpty()) {
+      ABSL_CHECK_OK(stroke.UpdateShape(real.Last().elapsed_time));
+    }
+    benchmark::DoNotOptimize(stroke);
+  }
+  stroke.FinishInputs();
+  ABSL_CHECK_OK(stroke.UpdateShape(Duration32::Infinite()));
+  benchmark::DoNotOptimize(stroke);
+}
+
+void BM_StrokeScale(benchmark::State& state) {
+  const ScaleInputCase& input_case = kScaleInputCases[state.range(0)];
+  const Brush brush = MakeScaleMarkerBrush();
+  const StrokeInputBatch inputs = LoadCompleteScaleInputs(input_case);
+  state.SetLabel(absl::StrFormat("stroke: %s, brush size: %f, brush: marker_1",
+                                 input_case.label, kScaleBenchmarkBrushSize));
+
+  for (auto s : state) {
+    Stroke stroke(brush, inputs);
+    benchmark::DoNotOptimize(stroke);
+  }
+}
+
+void BM_InProgressStrokeScale(benchmark::State& state) {
+  const ScaleInputCase& input_case = kScaleInputCases[state.range(0)];
+  const Brush brush = MakeScaleMarkerBrush();
+  const auto inputs = LoadIncrementalScaleInputs(input_case);
+  state.SetLabel(absl::StrFormat("stroke: %s, brush size: %f, brush: marker_1",
+                                 input_case.label, kScaleBenchmarkBrushSize));
+
+  for (auto s : state) {
+    InProgressStroke stroke;
+    RunIncrementalStroke(stroke, brush, inputs);
+  }
+}
+
+void BM_InProgressStrokeReused(benchmark::State& state) {
+  const ScaleInputCase& input_case = kScaleInputCases[state.range(0)];
+  const Brush brush = MakeScaleMarkerBrush();
+  const auto inputs = LoadIncrementalScaleInputs(input_case);
+  state.SetLabel(absl::StrFormat("stroke: %s, brush size: %f, brush: marker_1",
+                                 input_case.label, kScaleBenchmarkBrushSize));
+
+  // Warm up one stroke outside the timed loop so internal mesh and input
+  // buffers stay allocated across iterations, matching recommended reuse.
+  InProgressStroke stroke;
+  RunIncrementalStroke(stroke, brush, inputs);
+
+  for (auto s : state) {
+    RunIncrementalStroke(stroke, brush, inputs);
+  }
+}
+
+template <InProgressStroke::RetainAttributes kRetainAttributes>
+void BenchmarkCopyToStroke(benchmark::State& state) {
+  const ScaleInputCase& input_case = kScaleInputCases[state.range(0)];
+  const Brush brush = MakeScaleMarkerBrush();
+  const StrokeInputBatch inputs = LoadCompleteScaleInputs(input_case);
+  InProgressStroke in_progress;
+  in_progress.Start(brush);
+  ABSL_CHECK_OK(in_progress.EnqueueInputs(inputs, StrokeInputBatch()));
+  in_progress.FinishInputs();
+  ABSL_CHECK_OK(in_progress.UpdateShape(Duration32::Infinite()));
+  state.SetLabel(absl::StrFormat("stroke: %s, brush size: %f, brush: marker_1",
+                                 input_case.label, kScaleBenchmarkBrushSize));
+
+  for (auto s : state) {
+    Stroke stroke = in_progress.CopyToStroke(kRetainAttributes);
+    benchmark::DoNotOptimize(stroke);
+  }
+}
+
+void BM_InProgressStrokeCopyToStroke(benchmark::State& state) {
+  BenchmarkCopyToStroke<InProgressStroke::RetainAttributes::kAll>(state);
+}
+
+void BM_InProgressStrokeCopyToStrokePruned(benchmark::State& state) {
+  BenchmarkCopyToStroke<InProgressStroke::RetainAttributes::kUsedByThisBrush>(
+      state);
+}
+
+BENCHMARK(BM_StrokeScale)->DenseRange(0, kScaleInputCases.size() - 1);
+BENCHMARK(BM_InProgressStrokeScale)
+    ->DenseRange(0, kMaxIncrementalScaleInputIndex);
+BENCHMARK(BM_InProgressStrokeReused)
+    ->DenseRange(0, kMaxIncrementalScaleInputIndex);
+BENCHMARK(BM_InProgressStrokeCopyToStroke)
+    ->DenseRange(0, kScaleInputCases.size() - 1);
+BENCHMARK(BM_InProgressStrokeCopyToStrokePruned)
+    ->DenseRange(0, kScaleInputCases.size() - 1);
 
 }  // namespace
 }  // namespace ink
