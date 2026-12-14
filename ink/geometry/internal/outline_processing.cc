@@ -1149,39 +1149,6 @@ bool Intersects(const ShapeOutline& shape, const Rect& rect) {
   return Intersects(shape, rect.Center());
 }
 
-std::vector<std::vector<Point>> ComputeBoundaryLoops(
-    const ShapeOutline& shape) {
-  // We stitch the monotone chains into closed loops by following each chain's
-  // "next" chain in the shape's oriented boundary until the loop is closed,
-  // and then move on to the next closed loop.
-
-  std::vector<std::vector<Point>> loops;
-  absl::Span<const MonotoneChain> chains = shape.Chains();
-
-  absl::InlinedVector<bool, 8> visited(chains.size(), false);
-  for (size_t m = 0; m < chains.size(); ++m) {
-    if (visited[m]) continue;
-
-    if (chains[m].Vertices().size() < 2) continue;
-
-    std::vector<Point> loop;
-    uint32_t curr = m;
-    do {
-      visited[curr] = true;
-      absl::Span<const Point> pts = chains[curr].Vertices();
-      if (chains[curr].Orientation() == 1)
-        loop.insert(loop.end(), pts.begin(), pts.end() - 1);
-      else
-        loop.insert(loop.end(), pts.rbegin(), pts.rend() - 1);
-      curr = shape.NextIndex(curr);
-    } while (curr != m && !visited[curr]);
-
-    loops.push_back(std::move(loop));
-  }
-
-  return loops;
-}
-
 ShapeOutline ComputeSubtraction(const ShapeOutline& shape_a,
                                 const ShapeOutline& shape_b) {
   if (shape_a.Chains().empty()) return ShapeOutline();
