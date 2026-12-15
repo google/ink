@@ -49,6 +49,7 @@ fuzztest::Domain<MeshFormat::AttributeId> StandardAttributeId() {
   return fuzztest::ElementOf({
       MeshFormat::AttributeId::kPosition,
       MeshFormat::AttributeId::kColorShiftHcl,
+      MeshFormat::AttributeId::kOpacityShift,
       MeshFormat::AttributeId::kTexture,
       MeshFormat::AttributeId::kSideDerivative,
       MeshFormat::AttributeId::kSideLabel,
@@ -135,6 +136,8 @@ fuzztest::Domain<MeshFormat::AttributeType> PositionMeshAttributeType() {
   return fuzztest::ElementOf({
       MeshFormat::AttributeType::kFloat2Unpacked,
       MeshFormat::AttributeType::kFloat2PackedInOneFloat,
+      MeshFormat::AttributeType::kFloat2PackedInThreeUnsignedBytes_XY12,
+      MeshFormat::AttributeType::kFloat2PackedInFourUnsignedBytes_X12_Y20,
   });
 }
 fuzztest::Domain<MeshFormat::AttributeType> ColorShiftHclMeshAttributeType() {
