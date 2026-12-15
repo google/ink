@@ -243,7 +243,7 @@ class OpenGlRenderer {
                     const AffineTransform& object_to_canvas,
                     const AffineTransform& canvas_to_ndc,
                     absl::Duration animator_clock_state);
-  uint32_t ResolveEncodeOutputAsSrgb(
+  bool ResolveEncodeOutputAsSrgb(
       const opengl_internal::ScopedGlState& gl_state) const;
   void SetupCommonPipelineState(opengl_internal::ScopedGlState& gl_state) const;
   void ConfigureStencilForPaint(opengl_internal::ScopedGlState& gl_state,

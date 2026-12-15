@@ -18,19 +18,26 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <type_traits>
 
 #include "absl/base/attributes.h"
+#include "absl/base/nullability.h"
 #include "absl/strings/string_view.h"
+#include "absl/types/span.h"
 #include "ink/brush/brush.h"
+#include "ink/brush/brush_coat.h"
 #include "ink/brush/brush_paint.h"
 #include "ink/color/color.h"
 #include "ink/geometry/affine_transform.h"
 #include "ink/geometry/mesh.h"
+#include "ink/geometry/point.h"
+#include "ink/rendering/common/stroke_attribute_helpers.h"
+#include "ink/strokes/internal/stroke_vertex.h"
 
 namespace ink::rendering {
 
-// Shared uniform structs and packing helpers for renderers targeting
+// Shared uniform structs and pure draw-setup helpers for renderers targeting
 // `third_party/ink/rendering/webgpu/StrokeShader.wgsl` (Metal, WebGPU, and
 // OpenGL).
 
@@ -166,8 +173,113 @@ struct TextureLayerParams {
                          const TextureLayerParams&) = default;
 };
 
+// Whether a single coat draw pass uses shader-based anti-aliasing.
+enum class ShaderAntiAliasing {
+  kDisabled,
+  kEnabled,
+};
+
+// Selected paint preference and pass sequence for rendering a single brush
+// coat.
+class CoatDrawPlan {
+ public:
+  // Renderer capabilities and anti-aliasing mode for planning a coat draw.
+  struct Options {
+    bool supports_self_overlap_discard = false;
+    bool request_shader_aa = false;
+  };
+
+  // Selects the first paint preference in `coat` compatible with
+  // `options.supports_self_overlap_discard` and returns the required draw
+  // passes, or `std::nullopt` if no preference is compatible. The returned plan
+  // borrows from `coat`, which must outlive the plan.
+  static std::optional<CoatDrawPlan> Create(
+      const BrushCoat& coat ABSL_ATTRIBUTE_LIFETIME_BOUND, Options options);
+
+  CoatDrawPlan(const CoatDrawPlan&) = default;
+  CoatDrawPlan& operator=(const CoatDrawPlan&) = default;
+
+  // Selected entry from `BrushCoat::paint_preferences`.
+  const BrushPaint& Paint() const { return *paint_; }
+
+  // True when `Paint().self_overlap == BrushPaint::SelfOverlap::kDiscard`.
+  bool UseDiscardStencil() const { return use_discard_stencil_; }
+
+  // Ordered shader anti-aliasing modes for each draw pass of this coat.
+  // Contains `{kDisabled, kEnabled}` when both `UseDiscardStencil()` and
+  // shader-based AA are active; otherwise contains a single entry matching
+  // `options.request_shader_aa`.
+  absl::Span<const ShaderAntiAliasing> ShaderAaPasses() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return absl::MakeConstSpan(pass_shader_aa_).first(pass_count_);
+  }
+
+ private:
+  CoatDrawPlan(const BrushPaint* absl_nonnull paint, bool use_discard_stencil,
+               std::array<ShaderAntiAliasing, 2> pass_shader_aa,
+               size_t pass_count)
+      : paint_(paint),
+        use_discard_stencil_(use_discard_stencil),
+        pass_shader_aa_(pass_shader_aa),
+        pass_count_(pass_count) {}
+
+  // Non-owning pointer to the selected `BrushPaint` (stored as a pointer rather
+  // than a reference so `CoatDrawPlan` remains assignable inside
+  // `std::optional`).
+  const BrushPaint* absl_nonnull paint_;
+  bool use_discard_stencil_ = false;
+  // Backing storage for `ShaderAaPasses()`.
+  std::array<ShaderAntiAliasing, 2> pass_shader_aa_ = {
+      ShaderAntiAliasing::kDisabled, ShaderAntiAliasing::kDisabled};
+  // Number of valid entries in `pass_shader_aa_` (1 or 2).
+  size_t pass_count_ = 1;
+};
+
+// Inputs used by `MakeCoatUniforms` to populate coat-wide `Uniforms` fields.
+struct CoatUniformParams {
+  const Brush& brush;
+  const BrushPaint& paint;
+  const StrokeAttributeTypesAndOffsets& attribute_offsets;
+  // Positive for packed vertex data (`Stroke`), negative for unpacked vertex
+  // data (`InProgressStroke`).
+  int32_t vertex_stride = 0;
+  std::array<float, 16> object_to_ndc_transform = {};
+  std::array<float, 4> object_to_canvas_linear = {};
+  Point first_input_pos;
+  Point last_input_pos;
+  float paint_animation_progress = 0.0f;
+  // True when rendering to a non-sRGB framebuffer (used by OpenGL).
+  bool encode_output_as_srgb = false;
+  bool request_shader_aa = false;
+};
+
+// Populates coat-wide `Uniforms` fields with derivative offsets initialized to
+// `-1` (call `SetShaderAntiAliasingOffsets` for each draw pass). Returns
+// `std::nullopt` if `position_and_opacity_shift.offset < 0`, or logs a warning
+// and returns `std::nullopt` if `request_shader_aa` is true and either
+// derivative attribute offset is negative.
+std::optional<Uniforms> MakeCoatUniforms(const CoatUniformParams& params);
+
+// Sets or clears (`-1`) the shader anti-aliasing derivative attribute offsets
+// on `uniforms` according to `shader_aa`.
+void SetShaderAntiAliasingOffsets(
+    const StrokeAttributeTypesAndOffsets& attribute_offsets,
+    ShaderAntiAliasing shader_aa, Uniforms& uniforms);
+
+// Populates packed vertex attribute unpacking transforms on `uniforms` from
+// `mesh`. Derivative unpacking transforms are zeroed when `shader_aa` is
+// `kDisabled` or the corresponding attribute index is negative.
+void SetPackedMeshUnpackingTransforms(
+    const Mesh& mesh,
+    const strokes_internal::StrokeVertex::FormatAttributeIndices&
+        attribute_indices,
+    ShaderAntiAliasing shader_aa, Uniforms& uniforms);
+
 // Converts a 2D `AffineTransform` into a column-major 4x4 matrix.
 std::array<float, 16> AffineTransformToMat4(const AffineTransform& t);
+
+// Extracts the column-major upper-left 2x2 of `t` as `[m00, m01, m10, m11]`.
+std::array<float, 4> AffineTransformLinearToVec4(const AffineTransform& t);
 
 // Applies `paint.color_functions` to `brush.GetColor()`.
 Color EvaluateCoatColor(const Brush& brush, const BrushPaint& paint);
@@ -181,13 +293,14 @@ std::array<float, 4> MakeColorOklabUniform(const Color& color);
 std::array<float, 4> GetMeshUnpackingTransform(const Mesh& mesh,
                                                int attribute_index);
 
-// Packs a `BrushPaint::TilingTexture` or `BrushPaint::StampingTexture` layer
-// into `TextureLayerParams`. The returned `client_id` borrows from `tiling` or
-// `stamping`.
+// Packs a brush paint texture layer into `TextureLayerParams`. The returned
+// `client_id` borrows from the input texture object.
 TextureLayerParams TextureToLayoutParams(
     const BrushPaint::TilingTexture& tiling ABSL_ATTRIBUTE_LIFETIME_BOUND);
 TextureLayerParams TextureToLayoutParams(
     const BrushPaint::StampingTexture& stamping ABSL_ATTRIBUTE_LIFETIME_BOUND);
+TextureLayerParams TextureToLayoutParams(
+    const BrushPaint::TextureLayer& layer ABSL_ATTRIBUTE_LIFETIME_BOUND);
 
 }  // namespace ink::rendering
 

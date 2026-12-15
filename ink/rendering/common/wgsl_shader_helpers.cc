@@ -16,15 +16,21 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
+#include <variant>
 
 #include "absl/base/attributes.h"
+#include "absl/log/absl_log.h"
 #include "ink/brush/brush.h"
+#include "ink/brush/brush_coat.h"
 #include "ink/brush/brush_paint.h"
 #include "ink/brush/color_function.h"
 #include "ink/color/color.h"
 #include "ink/geometry/affine_transform.h"
 #include "ink/geometry/mesh.h"
 #include "ink/geometry/mesh_packing_types.h"
+#include "ink/rendering/common/stroke_attribute_helpers.h"
+#include "ink/strokes/internal/stroke_vertex.h"
 
 namespace ink::rendering {
 namespace {
@@ -40,6 +46,104 @@ constexpr uint32_t kTextureMappingModeStamping = 1;
 
 }  // namespace
 
+std::optional<CoatDrawPlan> CoatDrawPlan::Create(
+    const BrushCoat& coat ABSL_ATTRIBUTE_LIFETIME_BOUND, Options options) {
+  for (const BrushPaint& paint : coat.paint_preferences) {
+    bool use_discard_stencil =
+        paint.self_overlap == BrushPaint::SelfOverlap::kDiscard;
+    if (use_discard_stencil && !options.supports_self_overlap_discard) {
+      continue;
+    }
+    if (use_discard_stencil && options.request_shader_aa) {
+      // Shader-based AA reduces fragment alpha at stroke edges. With discard
+      // stenciling, a reduced-opacity edge pixel drawn first would block a
+      // later full-opacity interior fragment and leave a faint seam across the
+      // self-overlap. Draw once without shader AA to write full-opacity
+      // interior pixels and populate the stencil buffer, then draw again with
+      // shader AA against the same stencil buffer to add the outset edges.
+      return CoatDrawPlan(
+          &paint, /*use_discard_stencil=*/true,
+          {ShaderAntiAliasing::kDisabled, ShaderAntiAliasing::kEnabled},
+          /*pass_count=*/2);
+    }
+    ShaderAntiAliasing single_pass_aa = options.request_shader_aa
+                                            ? ShaderAntiAliasing::kEnabled
+                                            : ShaderAntiAliasing::kDisabled;
+    return CoatDrawPlan(&paint, use_discard_stencil,
+                        {single_pass_aa, ShaderAntiAliasing::kDisabled},
+                        /*pass_count=*/1);
+  }
+  return std::nullopt;
+}
+
+std::optional<Uniforms> MakeCoatUniforms(const CoatUniformParams& params) {
+  const StrokeAttributeTypesAndOffsets& offsets = params.attribute_offsets;
+  if (offsets.position_and_opacity_shift.offset < 0) {
+    return std::nullopt;
+  }
+  if (params.request_shader_aa &&
+      (offsets.side_derivative_and_label.offset < 0 ||
+       offsets.forward_derivative_and_label.offset < 0)) {
+    ABSL_LOG(WARNING)
+        << "Shader-based anti-aliasing requested, but mesh format does not "
+           "contain side derivative and forward derivative attributes.";
+    return std::nullopt;
+  }
+
+  return Uniforms{
+      .object_to_ndc_transform = params.object_to_ndc_transform,
+      .object_to_canvas_linear = params.object_to_canvas_linear,
+      .color_oklab =
+          MakeColorOklabUniform(EvaluateCoatColor(params.brush, params.paint)),
+      .vertex_stride = params.vertex_stride,
+      .position_and_opacity_shift_offset =
+          static_cast<uint32_t>(offsets.position_and_opacity_shift.offset),
+      .hcl_shift_offset =
+          offsets.hcl_shift.has_value() ? offsets.hcl_shift->offset : -1,
+      .side_derivative_and_label_offset = -1,
+      .forward_derivative_and_label_offset = -1,
+      .surface_uv_and_paint_animation_offset_offset =
+          offsets.surface_uv_and_paint_animation_offset.has_value()
+              ? offsets.surface_uv_and_paint_animation_offset->offset
+              : -1,
+      .brush_size = params.brush.GetSize(),
+      .first_input_pos = {params.first_input_pos.x, params.first_input_pos.y},
+      .last_input_pos = {params.last_input_pos.x, params.last_input_pos.y},
+      .paint_animation_progress = params.paint_animation_progress,
+      .encode_output_as_srgb = params.encode_output_as_srgb ? 1u : 0u,
+  };
+}
+
+void SetShaderAntiAliasingOffsets(
+    const StrokeAttributeTypesAndOffsets& attribute_offsets,
+    ShaderAntiAliasing shader_aa, Uniforms& uniforms) {
+  bool enable_shader_aa = shader_aa == ShaderAntiAliasing::kEnabled;
+  uniforms.side_derivative_and_label_offset =
+      enable_shader_aa ? attribute_offsets.side_derivative_and_label.offset
+                       : -1;
+  uniforms.forward_derivative_and_label_offset =
+      enable_shader_aa ? attribute_offsets.forward_derivative_and_label.offset
+                       : -1;
+}
+
+void SetPackedMeshUnpackingTransforms(
+    const Mesh& mesh,
+    const strokes_internal::StrokeVertex::FormatAttributeIndices&
+        attribute_indices,
+    ShaderAntiAliasing shader_aa, Uniforms& uniforms) {
+  bool enable_shader_aa = shader_aa == ShaderAntiAliasing::kEnabled;
+  uniforms.position_unpacking_transform =
+      GetMeshUnpackingTransform(mesh, attribute_indices.position);
+  uniforms.side_derivative_unpacking_transform =
+      enable_shader_aa
+          ? GetMeshUnpackingTransform(mesh, attribute_indices.side_derivative)
+          : std::array<float, 4>{0.0f, 0.0f, 0.0f, 0.0f};
+  uniforms.forward_derivative_unpacking_transform =
+      enable_shader_aa ? GetMeshUnpackingTransform(
+                             mesh, attribute_indices.forward_derivative)
+                       : std::array<float, 4>{0.0f, 0.0f, 0.0f, 0.0f};
+}
+
 std::array<float, 16> AffineTransformToMat4(const AffineTransform& t) {
   return {
       t.M00(), t.M01(), 0.0f, 0.0f,  // Column 0
@@ -47,6 +151,10 @@ std::array<float, 16> AffineTransformToMat4(const AffineTransform& t) {
       0.0f,    0.0f,    1.0f, 0.0f,  // Column 2
       t.M20(), t.M21(), 0.0f, 1.0f,  // Column 3
   };
+}
+
+std::array<float, 4> AffineTransformLinearToVec4(const AffineTransform& t) {
+  return {t.M00(), t.M01(), t.M10(), t.M11()};
 }
 
 Color EvaluateCoatColor(const Brush& brush, const BrushPaint& paint) {
@@ -109,6 +217,13 @@ TextureLayerParams TextureToLayoutParams(
               static_cast<uint32_t>(stamping.animation_repeat_mode),
       },
   };
+}
+
+TextureLayerParams TextureToLayoutParams(
+    const BrushPaint::TextureLayer& layer ABSL_ATTRIBUTE_LIFETIME_BOUND) {
+  return std::visit(
+      [](const auto& texture) { return TextureToLayoutParams(texture); },
+      layer);
 }
 
 }  // namespace ink::rendering

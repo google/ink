@@ -21,7 +21,6 @@
 #include <optional>
 #include <string>
 #include <utility>
-#include <variant>
 #include <vector>
 
 #include "absl/base/nullability.h"
@@ -37,7 +36,6 @@
 #include "ink/brush/brush.h"
 #include "ink/brush/brush_coat.h"
 #include "ink/brush/brush_paint.h"
-#include "ink/color/color.h"
 #include "ink/geometry/affine_transform.h"
 #include "ink/geometry/mesh.h"
 #include "ink/geometry/mesh_format.h"
@@ -60,11 +58,14 @@
 namespace ink::rendering::opengl {
 namespace {
 
+using ::ink::rendering::AffineTransformLinearToVec4;
 using ::ink::rendering::AffineTransformToMat4;
-using ::ink::rendering::EvaluateCoatColor;
-using ::ink::rendering::GetMeshUnpackingTransform;
+using ::ink::rendering::CoatDrawPlan;
 using ::ink::rendering::kMaxTextureLayers;
-using ::ink::rendering::MakeColorOklabUniform;
+using ::ink::rendering::MakeCoatUniforms;
+using ::ink::rendering::SetPackedMeshUnpackingTransforms;
+using ::ink::rendering::SetShaderAntiAliasingOffsets;
+using ::ink::rendering::ShaderAntiAliasing;
 using ::ink::rendering::StrokeAttributeTypesAndOffsets;
 using ::ink::rendering::TextureLayerParams;
 using ::ink::rendering::TextureToLayoutParams;
@@ -82,10 +83,6 @@ using ::ink::rendering::opengl_internal::WrapModeToGl;
 using ::ink::strokes_internal::StrokeVertex;
 
 static_assert(kMaxTextureLayers == ScopedGlState::kSavedTextureUnitCount);
-
-std::array<float, 4> AffineTransformLinearToVec4(const AffineTransform& t) {
-  return {t.M00(), t.M01(), t.M10(), t.M11()};
-}
 
 }  // namespace
 
@@ -234,8 +231,7 @@ void OpenGlRenderer::RendererGlResources::BindTexturesAndUploadUniforms(
         ABSL_LOG(WARNING) << "Exceeded maximum number of texture layers.";
         break;
       }
-      TextureLayerParams params = std::visit(
-          [](const auto& t) { return TextureToLayoutParams(t); }, layer);
+      TextureLayerParams params = TextureToLayoutParams(layer);
       if (params.client_id.empty()) continue;
       GlUint tex = GetOrLoadTexture(gl_state, params.client_id);
       if (tex == 0) {
@@ -369,19 +365,18 @@ absl::Status OpenGlRenderer::Draw(const Stroke& stroke,
               animator_clock_state);
 }
 
-uint32_t OpenGlRenderer::ResolveEncodeOutputAsSrgb(
+bool OpenGlRenderer::ResolveEncodeOutputAsSrgb(
     const ScopedGlState& gl_state) const {
   switch (options_.framebuffer_color_encoding) {
     case FramebufferColorEncoding::kSrgb:
-      return 0;
+      return false;
     case FramebufferColorEncoding::kLinear:
-      return 1;
+      return true;
     case FramebufferColorEncoding::kAuto:
-      return gl_state.IsDrawFramebufferSrgbEncoded(resources_->is_desktop_gl())
-                 ? 0
-                 : 1;
+      return !gl_state.IsDrawFramebufferSrgbEncoded(
+          resources_->is_desktop_gl());
   }
-  return 0;
+  return false;
 }
 
 void OpenGlRenderer::SetupCommonPipelineState(ScopedGlState& gl_state) const {
@@ -444,7 +439,12 @@ absl::Status OpenGlRenderer::Draw(ScopedGlState& gl_state,
 
   SetupCommonPipelineState(gl_state);
 
-  const uint32_t encode_srgb = ResolveEncodeOutputAsSrgb(gl_state);
+  const bool encode_srgb = ResolveEncodeOutputAsSrgb(gl_state);
+  const std::array<float, 16> object_to_ndc_mat =
+      AffineTransformToMat4(canvas_to_ndc * object_to_canvas);
+  const std::array<float, 4> object_to_canvas_linear =
+      AffineTransformLinearToVec4(object_to_canvas);
+  const bool request_shader_aa = !options_.sample_count.has_value();
   const StrokeInputBatch& inputs = in_progress_stroke.GetInputs();
   Point first_pos = inputs.Get(0).position;
   Point last_pos = inputs.Get(in_progress_stroke.InputCount() - 1).position;
@@ -457,12 +457,34 @@ absl::Status OpenGlRenderer::Draw(ScopedGlState& gl_state,
     const MutableMesh& mesh = in_progress_stroke.GetMesh(coat_index);
     if (mesh.TriangleCount() == 0 || mesh.VertexCount() == 0) continue;
 
+    std::optional<CoatDrawPlan> plan = CoatDrawPlan::Create(
+        coats[coat_index],
+        {.supports_self_overlap_discard = options_.has_stencil_buffer,
+         .request_shader_aa = request_shader_aa});
+    if (!plan.has_value()) continue;
+
     const MeshFormat& format = in_progress_stroke.GetMeshFormat(coat_index);
-    StrokeVertex::FormatAttributeIndices attribute_indices =
-        StrokeVertex::kFullFormatAttributeIndices;
     StrokeAttributeTypesAndOffsets offsets =
-        GetInProgressStrokeAttributeTypesAndOffsets(format, attribute_indices);
-    if (offsets.position_and_opacity_shift.offset < 0) continue;
+        GetInProgressStrokeAttributeTypesAndOffsets(
+            format, StrokeVertex::kFullFormatAttributeIndices);
+    float paint_animation_progress =
+        CalculateCurrentAnimationPhaseForBrushPaint(
+            animator_clock_state, brush->GetFamily(), plan->Paint(),
+            inputs.GetBasePaintAnimationPhase());
+    std::optional<Uniforms> uniforms = MakeCoatUniforms({
+        .brush = *brush,
+        .paint = plan->Paint(),
+        .attribute_offsets = offsets,
+        .vertex_stride = -static_cast<int32_t>(mesh.VertexStride()),
+        .object_to_ndc_transform = object_to_ndc_mat,
+        .object_to_canvas_linear = object_to_canvas_linear,
+        .first_input_pos = first_pos,
+        .last_input_pos = last_pos,
+        .paint_animation_progress = paint_animation_progress,
+        .encode_output_as_srgb = encode_srgb,
+        .request_shader_aa = request_shader_aa,
+    });
+    if (!uniforms.has_value()) continue;
 
     absl::Span<const std::byte> raw_vertex_data = mesh.RawVertexData();
     absl::Span<const std::byte> raw_index_data = mesh.RawIndexData();
@@ -471,66 +493,16 @@ absl::Status OpenGlRenderer::Draw(ScopedGlState& gl_state,
     GlUint vao = resources_->UploadDynamicMesh(
         gl_state, raw_vertex_data, raw_index_data, offsets,
         static_cast<GlSizei>(mesh.VertexStride()));
-
     uint32_t index_count = static_cast<uint32_t>(mesh.TriangleCount()) * 3;
-    for (const BrushPaint& paint : coats[coat_index].paint_preferences) {
-      if (paint.self_overlap == BrushPaint::SelfOverlap::kDiscard &&
-          !options_.has_stencil_buffer) {
-        continue;
-      }
 
-      bool request_shader_aa = !options_.sample_count.has_value();
-      uint32_t position_offset =
-          static_cast<uint32_t>(offsets.position_and_opacity_shift.offset);
-      int32_t hcl_offset =
-          offsets.hcl_shift.has_value() ? offsets.hcl_shift->offset : -1;
-      int32_t side_offset =
-          request_shader_aa ? offsets.side_derivative_and_label.offset : -1;
-      int32_t forward_offset =
-          request_shader_aa ? offsets.forward_derivative_and_label.offset : -1;
-      int32_t surface_offset =
-          offsets.surface_uv_and_paint_animation_offset.has_value()
-              ? offsets.surface_uv_and_paint_animation_offset->offset
-              : -1;
-
-      Color coat_color = EvaluateCoatColor(*brush, paint);
-      float paint_animation_progress =
-          CalculateCurrentAnimationPhaseForBrushPaint(
-              animator_clock_state, brush->GetFamily(), paint,
-              inputs.GetBasePaintAnimationPhase());
-      Uniforms uniforms{
-          .object_to_ndc_transform =
-              AffineTransformToMat4(canvas_to_ndc * object_to_canvas),
-          .object_to_canvas_linear =
-              AffineTransformLinearToVec4(object_to_canvas),
-          .color_oklab = MakeColorOklabUniform(coat_color),
-          .vertex_stride = -static_cast<int32_t>(mesh.VertexStride()),
-          .position_and_opacity_shift_offset = position_offset,
-          .hcl_shift_offset = hcl_offset,
-          .side_derivative_and_label_offset = -1,
-          .forward_derivative_and_label_offset = -1,
-          .surface_uv_and_paint_animation_offset_offset = surface_offset,
-          .brush_size = brush->GetSize(),
-          .first_input_pos = {first_pos.x, first_pos.y},
-          .last_input_pos = {last_pos.x, last_pos.y},
-          .paint_animation_progress = paint_animation_progress,
-          .encode_output_as_srgb = encode_srgb,
-      };
-
-      ConfigureStencilForPaint(gl_state, paint);
-      if (paint.self_overlap == BrushPaint::SelfOverlap::kDiscard) {
-        gl_state.ClearStencilBuffer(0);
-        if (request_shader_aa && side_offset >= 0 && forward_offset >= 0) {
-          ABSL_RETURN_IF_ERROR(DrawMesh(gl_state, uniforms, paint, vao,
-                                        mesh.IndexStride(), index_count));
-        }
-      }
-
-      uniforms.side_derivative_and_label_offset = side_offset;
-      uniforms.forward_derivative_and_label_offset = forward_offset;
-      ABSL_RETURN_IF_ERROR(DrawMesh(gl_state, uniforms, paint, vao,
+    ConfigureStencilForPaint(gl_state, plan->Paint());
+    if (plan->UseDiscardStencil()) {
+      gl_state.ClearStencilBuffer(0);
+    }
+    for (ShaderAntiAliasing pass_shader_aa : plan->ShaderAaPasses()) {
+      SetShaderAntiAliasingOffsets(offsets, pass_shader_aa, *uniforms);
+      ABSL_RETURN_IF_ERROR(DrawMesh(gl_state, *uniforms, plan->Paint(), vao,
                                     mesh.IndexStride(), index_count));
-      break;
     }
   }
   return absl::OkStatus();
@@ -553,7 +525,12 @@ absl::Status OpenGlRenderer::Draw(ScopedGlState& gl_state, const Stroke& stroke,
 
   SetupCommonPipelineState(gl_state);
 
-  const uint32_t encode_srgb = ResolveEncodeOutputAsSrgb(gl_state);
+  const bool encode_srgb = ResolveEncodeOutputAsSrgb(gl_state);
+  const std::array<float, 16> object_to_ndc_mat =
+      AffineTransformToMat4(canvas_to_ndc * object_to_canvas);
+  const std::array<float, 4> object_to_canvas_linear =
+      AffineTransformLinearToVec4(object_to_canvas);
+  const bool request_shader_aa = !options_.sample_count.has_value();
   const Brush& brush = stroke.GetBrush();
   absl::Span<const BrushCoat> coats = brush.GetCoats();
   const StrokeInputBatch& inputs = stroke.GetInputs();
@@ -571,90 +548,49 @@ absl::Status OpenGlRenderer::Draw(ScopedGlState& gl_state, const Stroke& stroke,
     ABSL_ASSIGN_OR_RETURN(
         StrokeAttributeTypesAndOffsets offsets,
         GetValidatedStrokeAttributeTypesAndOffsets(format, attribute_indices));
-    if (offsets.position_and_opacity_shift.offset < 0) continue;
 
-    for (const BrushPaint& paint : coats[coat_index].paint_preferences) {
-      if (paint.self_overlap == BrushPaint::SelfOverlap::kDiscard &&
-          !options_.has_stencil_buffer) {
-        continue;
-      }
+    std::optional<CoatDrawPlan> plan = CoatDrawPlan::Create(
+        coats[coat_index],
+        {.supports_self_overlap_discard = options_.has_stencil_buffer,
+         .request_shader_aa = request_shader_aa});
+    if (!plan.has_value()) continue;
 
-      bool request_shader_aa = !options_.sample_count.has_value();
-      uint32_t position_offset =
-          static_cast<uint32_t>(offsets.position_and_opacity_shift.offset);
-      int32_t hcl_offset =
-          offsets.hcl_shift.has_value() ? offsets.hcl_shift->offset : -1;
-      int32_t side_offset =
-          request_shader_aa ? offsets.side_derivative_and_label.offset : -1;
-      int32_t forward_offset =
-          request_shader_aa ? offsets.forward_derivative_and_label.offset : -1;
-      int32_t surface_offset =
-          offsets.surface_uv_and_paint_animation_offset.has_value()
-              ? offsets.surface_uv_and_paint_animation_offset->offset
-              : -1;
+    int32_t vertex_stride = static_cast<int32_t>(format.PackedVertexStride());
+    float paint_animation_progress =
+        CalculateCurrentAnimationPhaseForBrushPaint(
+            animator_clock_state, brush.GetFamily(), plan->Paint(),
+            inputs.GetBasePaintAnimationPhase());
+    std::optional<Uniforms> uniforms = MakeCoatUniforms({
+        .brush = brush,
+        .paint = plan->Paint(),
+        .attribute_offsets = offsets,
+        .vertex_stride = vertex_stride,
+        .object_to_ndc_transform = object_to_ndc_mat,
+        .object_to_canvas_linear = object_to_canvas_linear,
+        .first_input_pos = first_pos,
+        .last_input_pos = last_pos,
+        .paint_animation_progress = paint_animation_progress,
+        .encode_output_as_srgb = encode_srgb,
+        .request_shader_aa = request_shader_aa,
+    });
+    if (!uniforms.has_value()) continue;
 
-      int32_t vertex_stride = static_cast<int32_t>(format.PackedVertexStride());
-      Color coat_color = EvaluateCoatColor(brush, paint);
-      std::array<float, 4> color_oklab = MakeColorOklabUniform(coat_color);
-      float paint_animation_progress =
-          CalculateCurrentAnimationPhaseForBrushPaint(
-              animator_clock_state, brush.GetFamily(), paint,
-              inputs.GetBasePaintAnimationPhase());
-
-      Uniforms uniforms{
-          .object_to_ndc_transform =
-              AffineTransformToMat4(canvas_to_ndc * object_to_canvas),
-          .object_to_canvas_linear =
-              AffineTransformLinearToVec4(object_to_canvas),
-          .color_oklab = color_oklab,
-          .vertex_stride = vertex_stride,
-          .position_and_opacity_shift_offset = position_offset,
-          .hcl_shift_offset = hcl_offset,
-          .side_derivative_and_label_offset = -1,
-          .forward_derivative_and_label_offset = -1,
-          .surface_uv_and_paint_animation_offset_offset = surface_offset,
-          .brush_size = brush.GetSize(),
-          .first_input_pos = {first_pos.x, first_pos.y},
-          .last_input_pos = {last_pos.x, last_pos.y},
-          .paint_animation_progress = paint_animation_progress,
-          .encode_output_as_srgb = encode_srgb,
-      };
-
-      ConfigureStencilForPaint(gl_state, paint);
-      if (paint.self_overlap == BrushPaint::SelfOverlap::kDiscard) {
-        gl_state.ClearStencilBuffer(0);
-        if (request_shader_aa && side_offset >= 0 && forward_offset >= 0) {
-          for (const Mesh& mesh : meshes) {
-            if (mesh.TriangleCount() == 0 || mesh.VertexCount() == 0) continue;
-            GlUint vao = resources_->GetOrCreateCachedMeshVao(
-                gl_state, mesh, offsets, static_cast<GlSizei>(vertex_stride));
-            uniforms.position_unpacking_transform =
-                GetMeshUnpackingTransform(mesh, attribute_indices.position);
-            ABSL_RETURN_IF_ERROR(
-                DrawMesh(gl_state, uniforms, paint, vao, mesh.IndexStride(),
-                         static_cast<uint32_t>(mesh.TriangleCount()) * 3));
-          }
-        }
-      }
-
-      uniforms.side_derivative_and_label_offset = side_offset;
-      uniforms.forward_derivative_and_label_offset = forward_offset;
+    ConfigureStencilForPaint(gl_state, plan->Paint());
+    if (plan->UseDiscardStencil()) {
+      gl_state.ClearStencilBuffer(0);
+    }
+    for (ShaderAntiAliasing pass_shader_aa : plan->ShaderAaPasses()) {
+      SetShaderAntiAliasingOffsets(offsets, pass_shader_aa, *uniforms);
       for (const Mesh& mesh : meshes) {
         if (mesh.TriangleCount() == 0 || mesh.VertexCount() == 0) continue;
         GlUint vao = resources_->GetOrCreateCachedMeshVao(
             gl_state, mesh, offsets, static_cast<GlSizei>(vertex_stride));
-        uniforms.position_unpacking_transform =
-            GetMeshUnpackingTransform(mesh, attribute_indices.position);
-        uniforms.side_derivative_unpacking_transform =
-            GetMeshUnpackingTransform(mesh, attribute_indices.side_derivative);
-        uniforms.forward_derivative_unpacking_transform =
-            GetMeshUnpackingTransform(mesh,
-                                      attribute_indices.forward_derivative);
-        ABSL_RETURN_IF_ERROR(
-            DrawMesh(gl_state, uniforms, paint, vao, mesh.IndexStride(),
-                     static_cast<uint32_t>(mesh.TriangleCount()) * 3));
+        SetPackedMeshUnpackingTransforms(mesh, attribute_indices,
+                                         pass_shader_aa, *uniforms);
+        ABSL_RETURN_IF_ERROR(DrawMesh(
+            gl_state, *uniforms, plan->Paint(), vao, mesh.IndexStride(),
+            static_cast<uint32_t>(mesh.TriangleCount()) * 3));
       }
-      break;
     }
   }
   return absl::OkStatus();

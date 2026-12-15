@@ -14,13 +14,16 @@
 
 #include "ink/rendering/common/wgsl_shader_helpers.h"
 
+#include <array>
 #include <cstdint>
+#include <optional>
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
 #include "ink/brush/brush.h"
+#include "ink/brush/brush_coat.h"
 #include "ink/brush/brush_paint.h"
 #include "ink/brush/color_function.h"
 #include "ink/brush/stock_brushes.h"
@@ -30,8 +33,10 @@
 #include "ink/geometry/mesh.h"
 #include "ink/geometry/mesh_packing_types.h"
 #include "ink/geometry/vec.h"
+#include "ink/rendering/common/stroke_attribute_helpers.h"
 #include "ink/strokes/input/stroke_input.h"
 #include "ink/strokes/input/stroke_input_batch.h"
+#include "ink/strokes/internal/stroke_vertex.h"
 #include "ink/strokes/stroke.h"
 #include "ink/types/duration.h"
 
@@ -39,17 +44,21 @@ namespace ink::rendering {
 namespace {
 
 using ::absl_testing::IsOk;
+using ::ink::strokes_internal::StrokeVertex;
 using ::testing::ElementsAre;
+using ::testing::Eq;
 
 TEST(WgslShaderHelpersTest, MaxTextureLayersMatchesBrushPaint) {
   EXPECT_EQ(kMaxTextureLayers, BrushPaint::MaxTextureLayers());
 }
 
-TEST(WgslShaderHelpersTest, AffineTransformToMat4IsColumnMajor) {
+TEST(WgslShaderHelpersTest, AffineTransformHelpersAreColumnMajor) {
   AffineTransform t(1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f);
   EXPECT_THAT(AffineTransformToMat4(t),
               ElementsAre(1.0f, 4.0f, 0.0f, 0.0f, 2.0f, 5.0f, 0.0f, 0.0f, 0.0f,
                           0.0f, 1.0f, 0.0f, 3.0f, 6.0f, 0.0f, 1.0f));
+  EXPECT_THAT(AffineTransformLinearToVec4(t),
+              ElementsAre(1.0f, 4.0f, 2.0f, 5.0f));
 }
 
 TEST(WgslShaderHelpersTest, EvaluateCoatColorAndMakeColorOklabUniform) {
@@ -101,6 +110,8 @@ TEST(WgslShaderHelpersTest, TextureToLayoutParamsPacksTilingAndStamping) {
       },
   };
   EXPECT_EQ(TextureToLayoutParams(tiling), expected_tiling);
+  EXPECT_EQ(TextureToLayoutParams(BrushPaint::TextureLayer{tiling}),
+            expected_tiling);
 
   BrushPaint::StampingTexture stamping{
       .client_texture_id = "sparkle",
@@ -125,10 +136,152 @@ TEST(WgslShaderHelpersTest, TextureToLayoutParamsPacksTilingAndStamping) {
       },
   };
   EXPECT_EQ(TextureToLayoutParams(stamping), expected_stamping);
+  EXPECT_EQ(TextureToLayoutParams(BrushPaint::TextureLayer{stamping}),
+            expected_stamping);
 }
 
-TEST(WgslShaderHelpersTest,
-     GetMeshUnpackingTransformHandlesValidAndInvalidIndex) {
+TEST(WgslShaderHelpersTest, CoatDrawPlanCreateSelectsPaintAndShaderAaPasses) {
+  EXPECT_EQ(CoatDrawPlan::Create(BrushCoat{.paint_preferences = {}},
+                                 {.supports_self_overlap_discard = true,
+                                  .request_shader_aa = true}),
+            std::nullopt);
+
+  BrushCoat discard_only{
+      .paint_preferences = {
+          {.self_overlap = BrushPaint::SelfOverlap::kDiscard}},
+  };
+  EXPECT_EQ(CoatDrawPlan::Create(discard_only,
+                                 {.supports_self_overlap_discard = false,
+                                  .request_shader_aa = true}),
+            std::nullopt);
+
+  std::optional<CoatDrawPlan> discard_with_aa = CoatDrawPlan::Create(
+      discard_only,
+      {.supports_self_overlap_discard = true, .request_shader_aa = true});
+  ASSERT_TRUE(discard_with_aa.has_value());
+  EXPECT_EQ(&discard_with_aa->Paint(), &discard_only.paint_preferences[0]);
+  EXPECT_TRUE(discard_with_aa->UseDiscardStencil());
+  EXPECT_THAT(
+      discard_with_aa->ShaderAaPasses(),
+      ElementsAre(ShaderAntiAliasing::kDisabled, ShaderAntiAliasing::kEnabled));
+
+  std::optional<CoatDrawPlan> discard_without_aa = CoatDrawPlan::Create(
+      discard_only,
+      {.supports_self_overlap_discard = true, .request_shader_aa = false});
+  ASSERT_TRUE(discard_without_aa.has_value());
+  EXPECT_TRUE(discard_without_aa->UseDiscardStencil());
+  EXPECT_THAT(discard_without_aa->ShaderAaPasses(),
+              ElementsAre(ShaderAntiAliasing::kDisabled));
+
+  BrushCoat discard_with_fallback{
+      .paint_preferences = {
+          {.self_overlap = BrushPaint::SelfOverlap::kDiscard},
+          {.self_overlap = BrushPaint::SelfOverlap::kAccumulate},
+      },
+  };
+  std::optional<CoatDrawPlan> fallback = CoatDrawPlan::Create(
+      discard_with_fallback,
+      {.supports_self_overlap_discard = false, .request_shader_aa = true});
+  ASSERT_TRUE(fallback.has_value());
+  EXPECT_EQ(&fallback->Paint(), &discard_with_fallback.paint_preferences[1]);
+  EXPECT_FALSE(fallback->UseDiscardStencil());
+  EXPECT_THAT(fallback->ShaderAaPasses(),
+              ElementsAre(ShaderAntiAliasing::kEnabled));
+}
+
+TEST(WgslShaderHelpersTest, MakeCoatUniformsValidatesOffsetsAndSetsPassFields) {
+  absl::StatusOr<Brush> brush =
+      Brush::Create(stock_brushes::Marker(), Color::Red(), 12.0f, 0.1f);
+  ASSERT_THAT(brush, IsOk());
+  BrushPaint paint;
+
+  StrokeAttributeTypesAndOffsets missing_position{
+      .position_and_opacity_shift = {.type = AttributeType::kUByte4,
+                                     .offset = -1},
+      .side_derivative_and_label = {.type = AttributeType::kUByte4,
+                                    .offset = 4},
+      .forward_derivative_and_label = {.type = AttributeType::kUByte4,
+                                       .offset = 8},
+  };
+  EXPECT_THAT(MakeCoatUniforms({
+                  .brush = *brush,
+                  .paint = paint,
+                  .attribute_offsets = missing_position,
+              }),
+              Eq(std::nullopt));
+
+  StrokeAttributeTypesAndOffsets missing_derivatives{
+      .position_and_opacity_shift = {.type = AttributeType::kUByte4,
+                                     .offset = 0},
+      .side_derivative_and_label = {.type = AttributeType::kUByte4,
+                                    .offset = -1},
+      .forward_derivative_and_label = {.type = AttributeType::kUByte4,
+                                       .offset = 8},
+  };
+  EXPECT_THAT(MakeCoatUniforms({
+                  .brush = *brush,
+                  .paint = paint,
+                  .attribute_offsets = missing_derivatives,
+                  .request_shader_aa = true,
+              }),
+              Eq(std::nullopt));
+  std::optional<Uniforms> no_aa_uniforms = MakeCoatUniforms({
+      .brush = *brush,
+      .paint = paint,
+      .attribute_offsets = missing_derivatives,
+      .request_shader_aa = false,
+  });
+  ASSERT_TRUE(no_aa_uniforms.has_value());
+  EXPECT_EQ(no_aa_uniforms->encode_output_as_srgb, 0u);
+
+  StrokeAttributeTypesAndOffsets full_offsets{
+      .position_and_opacity_shift = {.type = AttributeType::kUByte4,
+                                     .offset = 0},
+      .hcl_shift =
+          TypeAndByteOffset{.type = AttributeType::kUByte4, .offset = 4},
+      .side_derivative_and_label = {.type = AttributeType::kUByte4,
+                                    .offset = 8},
+      .forward_derivative_and_label = {.type = AttributeType::kUByte4,
+                                       .offset = 12},
+      .surface_uv_and_paint_animation_offset =
+          TypeAndByteOffset{.type = AttributeType::kUByte4, .offset = 16},
+  };
+  std::optional<Uniforms> uniforms = MakeCoatUniforms({
+      .brush = *brush,
+      .paint = paint,
+      .attribute_offsets = full_offsets,
+      .vertex_stride = 20,
+      .first_input_pos = {1.0f, 2.0f},
+      .last_input_pos = {3.0f, 4.0f},
+      .paint_animation_progress = 0.5f,
+      .encode_output_as_srgb = true,
+      .request_shader_aa = true,
+  });
+  ASSERT_TRUE(uniforms.has_value());
+  EXPECT_EQ(uniforms->vertex_stride, 20);
+  EXPECT_EQ(uniforms->position_and_opacity_shift_offset, 0u);
+  EXPECT_EQ(uniforms->hcl_shift_offset, 4);
+  EXPECT_EQ(uniforms->side_derivative_and_label_offset, -1);
+  EXPECT_EQ(uniforms->forward_derivative_and_label_offset, -1);
+  EXPECT_EQ(uniforms->surface_uv_and_paint_animation_offset_offset, 16);
+  EXPECT_EQ(uniforms->brush_size, 12.0f);
+  EXPECT_THAT(uniforms->first_input_pos, ElementsAre(1.0f, 2.0f));
+  EXPECT_THAT(uniforms->last_input_pos, ElementsAre(3.0f, 4.0f));
+  EXPECT_EQ(uniforms->paint_animation_progress, 0.5f);
+  EXPECT_EQ(uniforms->encode_output_as_srgb, 1u);
+
+  SetShaderAntiAliasingOffsets(full_offsets, ShaderAntiAliasing::kEnabled,
+                               *uniforms);
+  EXPECT_EQ(uniforms->side_derivative_and_label_offset, 8);
+  EXPECT_EQ(uniforms->forward_derivative_and_label_offset, 12);
+
+  SetShaderAntiAliasingOffsets(full_offsets, ShaderAntiAliasing::kDisabled,
+                               *uniforms);
+  EXPECT_EQ(uniforms->side_derivative_and_label_offset, -1);
+  EXPECT_EQ(uniforms->forward_derivative_and_label_offset, -1);
+}
+
+TEST(WgslShaderHelpersTest, PackedMeshUnpackingTransforms) {
   absl::StatusOr<Brush> brush =
       Brush::Create(stock_brushes::Marker(), Color::Black(), 10.0f, 0.1f);
   ASSERT_THAT(brush, IsOk());
@@ -144,18 +297,39 @@ TEST(WgslShaderHelpersTest,
   Stroke stroke(*brush, *inputs);
   ASSERT_GT(stroke.GetShape().RenderGroupCount(), 0u);
   const Mesh& mesh = stroke.GetShape().RenderGroupMeshes(0)[0];
+  StrokeVertex::FormatAttributeIndices indices =
+      StrokeVertex::FindAttributeIndices(mesh.Format());
 
   EXPECT_THAT(GetMeshUnpackingTransform(mesh, -1),
               ElementsAre(0.0f, 0.0f, 0.0f, 0.0f));
 
   const MeshAttributeCodingParams& pos_params =
-      mesh.VertexAttributeUnpackingParams(0);
+      mesh.VertexAttributeUnpackingParams(indices.position);
   ASSERT_GE(pos_params.components.Size(), 2u);
-  EXPECT_THAT(GetMeshUnpackingTransform(mesh, 0),
-              ElementsAre(pos_params.components[0].offset,
-                          pos_params.components[0].scale,
-                          pos_params.components[1].offset,
-                          pos_params.components[1].scale));
+  std::array<float, 4> expected_pos = {
+      pos_params.components[0].offset,
+      pos_params.components[0].scale,
+      pos_params.components[1].offset,
+      pos_params.components[1].scale,
+  };
+  EXPECT_EQ(GetMeshUnpackingTransform(mesh, indices.position), expected_pos);
+
+  Uniforms uniforms;
+  SetPackedMeshUnpackingTransforms(mesh, indices, ShaderAntiAliasing::kEnabled,
+                                   uniforms);
+  EXPECT_EQ(uniforms.position_unpacking_transform, expected_pos);
+  EXPECT_EQ(uniforms.side_derivative_unpacking_transform,
+            GetMeshUnpackingTransform(mesh, indices.side_derivative));
+  EXPECT_EQ(uniforms.forward_derivative_unpacking_transform,
+            GetMeshUnpackingTransform(mesh, indices.forward_derivative));
+
+  SetPackedMeshUnpackingTransforms(mesh, indices, ShaderAntiAliasing::kDisabled,
+                                   uniforms);
+  EXPECT_EQ(uniforms.position_unpacking_transform, expected_pos);
+  EXPECT_THAT(uniforms.side_derivative_unpacking_transform,
+              ElementsAre(0.0f, 0.0f, 0.0f, 0.0f));
+  EXPECT_THAT(uniforms.forward_derivative_unpacking_transform,
+              ElementsAre(0.0f, 0.0f, 0.0f, 0.0f));
 }
 
 }  // namespace
