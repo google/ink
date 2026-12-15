@@ -378,25 +378,4 @@ fuzztest::Domain<MutableMesh> ValidPackableNonEmptyMutableMesh(
       positions_domain);
 }
 
-fuzztest::Domain<std::pair<Triangle, Triangle>> NestedTriangles(Rect rect) {
-  fuzztest::Domain<Triangle> outer_triangle_domain = fuzztest::Filter(
-      [](Triangle t) { return t.SignedArea() > 0; },
-      fuzztest::Map(
-          [](Triangle t) { return MakeCcwTriangle(t.p0, t.p1, t.p2); },
-          TriangleInRect(rect)));
-
-  return fuzztest::Filter(
-      [](const std::pair<Triangle, Triangle>& outer_and_inner) {
-        return outer_and_inner.second.SignedArea() > 0;
-      },
-      fuzztest::FlatMap(
-          [](Triangle outer) {
-            return fuzztest::Map(
-                [outer](Triangle inner) {
-                  return std::make_pair(outer, inner);
-                },
-                TriangleInTriangle(outer));
-          },
-          outer_triangle_domain));
-}
 }  // namespace ink

@@ -17,10 +17,19 @@
 
 #include "fuzztest/fuzztest.h"
 #include "ink/strokes/internal/brush_tip_state.h"
+#include "ink/strokes/internal/stroke_vertex.h"
 
 namespace ink::strokes_internal {
 
 fuzztest::Domain<BrushTipState> ValidBrushTipState();
+
+// The domain of stroke vertex attributes with values in the ranges supported by
+// stroke mesh packing (see `StrokeVertex::MakeCustomPackingArray`).
+//
+// TODO(b/572902140): Merge with the attribute values generated in domain
+// `ValidPackableNonEmptyMutableMesh`.
+fuzztest::Domain<StrokeVertex::NonPositionAttributes>
+ValidNonPositionAttributes();
 
 }  // namespace ink::strokes_internal
 

@@ -76,10 +76,6 @@ fuzztest::Domain<Vec> ArbitraryVec();
 // The domain of all vectors with non-NaN (but possibly infinite) components.
 fuzztest::Domain<Vec> NotNanVec();
 
-// The domain of nested pairs (the second fully contained in the first) of
-// non-degenerate, ccw-oriented triangles contained in the given rect.
-fuzztest::Domain<std::pair<Triangle, Triangle>> NestedTriangles(Rect rect);
-
 // The domain of non-empty `MutableMesh`es with the given `format`, for which
 // `MutableMesh::ValidateTriangles` succeeds. All attribute components have
 // values in [-1e18, 1e18].

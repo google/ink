@@ -17,7 +17,10 @@
 #include "fuzztest/fuzztest.h"
 #include "ink/geometry/angle.h"
 #include "ink/geometry/fuzz_domains.h"
+#include "ink/geometry/rect.h"
+#include "ink/geometry/vec.h"
 #include "ink/strokes/internal/brush_tip_state.h"
+#include "ink/strokes/internal/stroke_vertex.h"
 
 namespace ink::strokes_internal {
 
@@ -35,6 +38,22 @@ fuzztest::Domain<BrushTipState> ValidBrushTipState() {
       /*chroma_multiplier=*/fuzztest::InRange<float>(0, 2),
       /*lightness_offset=*/fuzztest::InRange<float>(-1, 1),
       /*opacity_multiplier=*/fuzztest::InRange<float>(0, 2));
+}
+
+fuzztest::Domain<StrokeVertex::NonPositionAttributes>
+ValidNonPositionAttributes() {
+  auto unit = fuzztest::InRange(-1.f, 1.f);
+  auto vec = fuzztest::StructOf<Vec>(fuzztest::InRange(-1e18f, 1e18f),
+                                     fuzztest::InRange(-1e18f, 1e18f));
+  auto label = fuzztest::ElementOf({StrokeVertex::kExteriorLeftLabel,
+                                    StrokeVertex::kInteriorLabel,
+                                    StrokeVertex::kExteriorRightLabel});
+  return fuzztest::StructOf<StrokeVertex::NonPositionAttributes>(
+      /*opacity_shift=*/unit, /*hcl_shift=*/fuzztest::ArrayOf<3>(unit),
+      /*side_derivative=*/vec, /*side_label=*/label,
+      /*forward_derivative=*/vec, /*forward_label=*/label,
+      /*surface_uv=*/PointInRect(Rect::FromTwoPoints({0, 0}, {1, 1})),
+      /*paint_animation_offset=*/fuzztest::InRange(0.f, 1.f));
 }
 
 }  // namespace ink::strokes_internal

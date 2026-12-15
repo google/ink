@@ -26,8 +26,11 @@ cc_library(
     hdrs = ["fuzz_domains.h"],
     deps = [
         ":brush_tip_state",
+        ":stroke_vertex",
         "//ink/geometry:angle",
         "//ink/geometry:fuzz_domains",
+        "//ink/geometry:rect",
+        "//ink/geometry:vec",
         "@fuzztest//fuzztest",
     ],
 )
@@ -879,7 +882,9 @@ cc_test(
     name = "stroke_subtraction_test",
     srcs = ["stroke_subtraction_test.cc"],
     deps = [
+        ":fuzz_domains",
         ":stroke_subtraction",
+        ":stroke_vertex",
         "//ink/geometry:affine_transform",
         "//ink/geometry:fuzz_domains",
         "//ink/geometry:mesh_format",
