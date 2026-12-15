@@ -17,6 +17,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
@@ -25,6 +26,7 @@
 #include "absl/status/status.h"
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
+#include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
 #include "absl/types/span.h"
 #include "ink/brush/brush.h"
@@ -33,6 +35,7 @@
 #include "ink/brush/brush_family.h"
 #include "ink/brush/brush_paint.h"
 #include "ink/brush/brush_tip.h"
+#include "ink/brush/easing_function.h"
 #include "ink/brush/fuzz_domains.h"
 #include "ink/brush/type_matchers.h"
 #include "ink/color/color.h"
@@ -42,8 +45,10 @@
 #include "ink/geometry/mesh_format.h"
 #include "ink/geometry/mesh_test_helpers.h"
 #include "ink/geometry/partitioned_mesh.h"
+#include "ink/geometry/point.h"
 #include "ink/geometry/rect.h"
 #include "ink/geometry/type_matchers.h"
+#include "ink/strokes/in_progress_stroke.h"
 #include "ink/strokes/input/fuzz_domains.h"
 #include "ink/strokes/input/stroke_input.h"
 #include "ink/strokes/input/stroke_input_batch.h"
@@ -800,6 +805,192 @@ TEST(StrokeTest, Split) {
     EXPECT_THAT(segment.GetBrush(), BrushEq(stroke.GetBrush()));
     EXPECT_THAT(segment.GetInputs(), StrokeInputBatchEq(stroke.GetInputs()));
   }
+}
+
+StrokeInputBatch CreateTimedInputs() {
+  absl::StatusOr<StrokeInputBatch> inputs = StrokeInputBatch::Create({
+      {.tool_type = StrokeInput::ToolType::kStylus,
+       .position = {0, 0},
+       .elapsed_time = Duration32::Seconds(0.0)},
+      {.tool_type = StrokeInput::ToolType::kStylus,
+       .position = {30, 0},
+       .elapsed_time = Duration32::Seconds(0.4)},
+      {.tool_type = StrokeInput::ToolType::kStylus,
+       .position = {60, 0},
+       .elapsed_time = Duration32::Seconds(0.8)},
+      {.tool_type = StrokeInput::ToolType::kStylus,
+       .position = {90, 0},
+       .elapsed_time = Duration32::Seconds(1.2)},
+  });
+  ABSL_CHECK_OK(inputs);
+  return *inputs;
+}
+
+Brush CreateBrushWithBehaviors(
+    std::vector<BrushBehavior> behaviors,
+    BrushFamily::InputModel input_model = BrushFamily::DefaultInputModel()) {
+  absl::StatusOr<BrushFamily> family = BrushFamily::Create(
+      BrushTip{.behaviors = std::move(behaviors)}, {}, input_model);
+  ABSL_CHECK_OK(family);
+  absl::StatusOr<Brush> brush =
+      Brush::Create(*family, Color::Black(), /*size=*/10.0f, /*epsilon=*/0.01f);
+  ABSL_CHECK_OK(brush);
+  return *brush;
+}
+
+Stroke BuildFinishedInProgressStroke(const Brush& brush,
+                                     const StrokeInputBatch& inputs) {
+  InProgressStroke in_progress;
+  in_progress.Start(brush);
+  ABSL_CHECK_OK(in_progress.EnqueueInputs(inputs, {}));
+  in_progress.FinishInputs();
+  ABSL_CHECK_OK(in_progress.UpdateShape(Duration32::Infinite()));
+  return in_progress.CopyToStroke();
+}
+
+BrushBehavior CreateCombinedTimeToAndSinceStrokeEndBehavior() {
+  // Mirrors a wobble-style post-stroke behavior that blends a repeating
+  // time-to-stroke-end phase with a clamped time-since-stroke-end decay.
+  return BrushBehavior{{
+      BrushBehavior::ConstantNode{.value = 0.5f},
+      BrushBehavior::SourceNode{
+          .source = BrushBehavior::Source::kTimeFromInputToStrokeEndInSeconds,
+          .source_out_of_range_behavior = BrushBehavior::OutOfRange::kRepeat,
+          .source_value_range = {0.0f, 0.5f},
+      },
+      BrushBehavior::SourceNode{
+          .source = BrushBehavior::Source::kTimeSinceStrokeEndInSeconds,
+          .source_out_of_range_behavior = BrushBehavior::OutOfRange::kClamp,
+          .source_value_range = {0.0f, 0.9f},
+      },
+      BrushBehavior::ResponseNode{
+          .response_curve = {EasingFunction::Predefined::kEaseOut},
+      },
+      BrushBehavior::InterpolationNode{
+          .interpolation = BrushBehavior::Interpolation::kLerp,
+      },
+      BrushBehavior::ResponseNode{
+          .response_curve = {EasingFunction::Linear{
+              .points = {Point{0.25f, 1.0f}, Point{0.5f, 0.0f},
+                         Point{0.75f, 1.0f}, Point{1.0f, 0.0f}}}},
+      },
+      BrushBehavior::ResponseNode{
+          .response_curve = {EasingFunction::Predefined::kEaseInOut},
+      },
+      BrushBehavior::TargetNode{
+          .target = BrushBehavior::Target::kSizeMultiplier,
+          .target_modifier_range = {0.75f, 1.25f},
+      },
+  }};
+}
+
+TEST(StrokeTest, ConstructMatchesInProgressStrokeForTimeFromInputToStrokeEnd) {
+  StrokeInputBatch inputs = CreateTimedInputs();
+  Stroke plain_stroke(CreateBrushWithBehaviors({}), inputs);
+
+  for (BrushBehavior::OutOfRange out_of_range :
+       {BrushBehavior::OutOfRange::kClamp, BrushBehavior::OutOfRange::kRepeat,
+        BrushBehavior::OutOfRange::kMirror}) {
+    SCOPED_TRACE(absl::StrCat(out_of_range));
+    Brush brush = CreateBrushWithBehaviors({BrushBehavior{{
+        BrushBehavior::SourceNode{
+            .source = BrushBehavior::Source::kTimeFromInputToStrokeEndInSeconds,
+            .source_out_of_range_behavior = out_of_range,
+            .source_value_range = {0.0f, 0.5f},
+        },
+        BrushBehavior::TargetNode{
+            .target = BrushBehavior::Target::kSizeMultiplier,
+            .target_modifier_range = {0.5f, 2.0f},
+        },
+    }}});
+
+    Stroke expected = BuildFinishedInProgressStroke(brush, inputs);
+    Stroke actual(brush, inputs);
+
+    EXPECT_THAT(actual.GetShape(), PartitionedMeshDeepEq(expected.GetShape()));
+    EXPECT_THAT(actual.GetShape(),
+                Not(PartitionedMeshDeepEq(plain_stroke.GetShape())));
+  }
+}
+
+TEST(StrokeTest, ConstructMatchesInProgressStrokeForTimeSinceStrokeEnd) {
+  StrokeInputBatch inputs = CreateTimedInputs();
+  Brush brush = CreateBrushWithBehaviors({BrushBehavior{{
+      BrushBehavior::SourceNode{
+          .source = BrushBehavior::Source::kTimeSinceStrokeEndInSeconds,
+          .source_out_of_range_behavior = BrushBehavior::OutOfRange::kClamp,
+          .source_value_range = {0.0f, 0.5f},
+      },
+      BrushBehavior::TargetNode{
+          .target = BrushBehavior::Target::kSizeMultiplier,
+          .target_modifier_range = {1.0f, 0.5f},
+      },
+  }}});
+
+  InProgressStroke unfinished;
+  unfinished.Start(brush);
+  ASSERT_THAT(unfinished.EnqueueInputs(inputs, {}), IsOk());
+  ASSERT_THAT(unfinished.UpdateShape(inputs.Last().elapsed_time), IsOk());
+
+  Stroke expected = BuildFinishedInProgressStroke(brush, inputs);
+  Stroke actual(brush, inputs);
+
+  EXPECT_THAT(actual.GetShape(), PartitionedMeshDeepEq(expected.GetShape()));
+  EXPECT_THAT(actual.GetShape(),
+              Not(PartitionedMeshDeepEq(unfinished.CopyToStroke().GetShape())));
+}
+
+TEST(StrokeTest,
+     ConstructMatchesInProgressStrokeForCombinedTimeToAndSinceStrokeEnd) {
+  StrokeInputBatch inputs = CreateTimedInputs();
+  BrushFamily::InputModel input_model = BrushFamily::SlidingWindowModel{};
+  Stroke plain_stroke(CreateBrushWithBehaviors({}, input_model), inputs);
+  Brush brush = CreateBrushWithBehaviors(
+      {CreateCombinedTimeToAndSinceStrokeEndBehavior()}, input_model);
+
+  Stroke expected_single_batch = BuildFinishedInProgressStroke(brush, inputs);
+
+  InProgressStroke incremental;
+  incremental.Start(brush);
+  for (int i = 0; i < inputs.Size(); ++i) {
+    absl::StatusOr<StrokeInputBatch> single_input =
+        StrokeInputBatch::Create({inputs.Get(i)});
+    ASSERT_THAT(single_input, IsOk());
+    ASSERT_THAT(incremental.EnqueueInputs(*single_input, {}), IsOk());
+    if (i + 1 == inputs.Size()) {
+      incremental.FinishInputs();
+    }
+    ASSERT_THAT(incremental.UpdateShape(inputs.Get(i).elapsed_time), IsOk());
+  }
+  ASSERT_THAT(incremental.UpdateShape(Duration32::Infinite()), IsOk());
+  Stroke expected_incremental = incremental.CopyToStroke();
+
+  Stroke actual(brush, inputs);
+
+  EXPECT_THAT(actual.GetShape(),
+              PartitionedMeshDeepEq(expected_single_batch.GetShape()));
+  EXPECT_THAT(actual.GetShape(),
+              PartitionedMeshDeepEq(expected_incremental.GetShape()));
+  EXPECT_THAT(actual.GetShape(),
+              Not(PartitionedMeshDeepEq(plain_stroke.GetShape())));
+}
+
+TEST(StrokeTest, SetBrushAndSetInputsRegenerateFinishedTimeBehaviors) {
+  StrokeInputBatch inputs = CreateTimedInputs();
+  Brush plain_brush = CreateBrushWithBehaviors({});
+  Brush timed_brush = CreateBrushWithBehaviors(
+      {CreateCombinedTimeToAndSinceStrokeEndBehavior()});
+  Stroke expected = BuildFinishedInProgressStroke(timed_brush, inputs);
+
+  Stroke after_set_brush(plain_brush, inputs);
+  after_set_brush.SetBrush(timed_brush);
+  EXPECT_THAT(after_set_brush.GetShape(),
+              PartitionedMeshDeepEq(expected.GetShape()));
+
+  Stroke after_set_inputs(timed_brush);
+  after_set_inputs.SetInputs(inputs);
+  EXPECT_THAT(after_set_inputs.GetShape(),
+              PartitionedMeshDeepEq(expected.GetShape()));
 }
 
 }  // namespace

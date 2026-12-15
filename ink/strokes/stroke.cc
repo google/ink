@@ -174,15 +174,19 @@ void Stroke::RegenerateShape() {
   shape_gen.mesh_groups.clear();
   shape_gen.mesh_groups.reserve(num_coats);
 
-  // A finished stroke has all of its
-  // `BrushBehavior::Source::kTimeSinceInputInSeconds` behaviors completed.
-  // Passing an infinite duration to `ExtendStroke()` achieves this, in an
-  // equivalent but simpler way than looping through each behavior and finding
-  // the ones using these sources and getting their maximum range values.
+  // A finished stroke has finished inputs and all of its time-based behaviors
+  // (`kTimeSinceInputInSeconds`, `kTimeSinceStrokeEndInSeconds`, and
+  // `kTimeFromInputToStrokeEndInSeconds`) evaluated at completion. Passing an
+  // infinite duration to `ExtendStroke()` advances `kTimeSince*` behaviors to
+  // their completed state without scanning each behavior's range bounds, and
+  // `FinishStrokeInputs()` (which must follow `ExtendStroke()`) anchors
+  // `kTimeFromInputToStrokeEndInSeconds` to the last input and enables
+  // `kTimeSinceStrokeEndInSeconds`.
   shape_gen.input_modeler.StartStroke(brush_.GetFamily().GetInputModel(),
                                       brush_.GetEpsilon());
   shape_gen.input_modeler.ExtendStroke(inputs_, StrokeInputBatch(),
                                        Duration32::Infinite());
+  shape_gen.input_modeler.FinishStrokeInputs();
 
   for (size_t i = 0; i < num_coats; ++i) {
     StrokeShapeBuilder& builder = shape_gen.builders[i];
