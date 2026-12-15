@@ -492,7 +492,6 @@ cc_test(
         "//ink/geometry:fuzz_domains",
         "//ink/geometry:point",
         "//ink/geometry:rect",
-        "//ink/geometry:segment",
         "//ink/geometry:triangle",
         "@fuzztest//fuzztest",
         "@fuzztest//fuzztest:fuzztest_gtest_main",
