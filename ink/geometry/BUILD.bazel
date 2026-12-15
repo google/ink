@@ -377,7 +377,6 @@ cc_test(
 cc_test(
     name = "vec_test",
     srcs = ["vec_test.cc"],
-    shard_count = 5,
     deps = [
         ":angle",
         ":fuzz_domains",

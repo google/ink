@@ -130,23 +130,26 @@ TEST(VecTest, UnitVecWithDirection) {
               VecEq({half_sqrt2, -half_sqrt2}));
 }
 
-void UnitVecWithDirectionMagnitudeIsOne(Angle direction) {
-  EXPECT_FLOAT_EQ(Vec::UnitVecWithDirection(direction).Magnitude(), 1.f)
+void FromDirectionAndMagnitudeProperties(Angle direction, float magnitude) {
+  Vec unit = Vec::UnitVecWithDirection(direction);
+  EXPECT_FLOAT_EQ(unit.Magnitude(), 1.f)
       << "Where direction is: " << testing::PrintToString(direction)
-      << "\nAnd Vec::UnitVecWithDirection(direction) is: "
-      << testing::PrintToString(Vec::UnitVecWithDirection(direction));
-}
-FUZZ_TEST(VecTest, UnitVecWithDirectionMagnitudeIsOne)
-    .WithDomains(NormalizedAngle());
+      << "\nAnd unit is: " << testing::PrintToString(unit);
+  EXPECT_THAT(unit.Direction(), NormalizedAngleNear(direction, 0.00001f))
+      << "Where unit is: " << testing::PrintToString(unit);
+  EXPECT_FLOAT_EQ(unit.Orthogonal().Magnitude(), 1.f);
+  EXPECT_EQ(Vec::DotProduct(unit, unit.Orthogonal()), 0.f);
 
-void DirectionOfUnitVecWithDirectionIsUnchanged(Angle direction) {
-  EXPECT_THAT(Vec::UnitVecWithDirection(direction).Direction(),
-              NormalizedAngleNear(direction, 0.00001))
-      << "Where Vec::UnitVecWithDirection(direction) is: "
-      << testing::PrintToString(Vec::UnitVecWithDirection(direction));
+  Vec scaled = Vec::FromDirectionAndMagnitude(direction, magnitude);
+  EXPECT_EQ(scaled, magnitude * unit);
+  if (std::abs(magnitude) >= 1e-30f && std::abs(magnitude) <= 1e30f) {
+    EXPECT_FLOAT_EQ(scaled.Magnitude(), std::abs(magnitude))
+        << "Where direction is: " << testing::PrintToString(direction)
+        << "\nAnd magnitude is: " << magnitude;
+  }
 }
-FUZZ_TEST(VecTest, DirectionOfUnitVecWithDirectionIsUnchanged)
-    .WithDomains(NormalizedAngle());
+FUZZ_TEST(VecTest, FromDirectionAndMagnitudeProperties)
+    .WithDomains(NormalizedAngle(), fuzztest::Finite<float>());
 
 TEST(VecTest, Magnitude) {
   EXPECT_FLOAT_EQ((Vec{1, 1}).Magnitude(), std::sqrt(2));
@@ -161,13 +164,6 @@ TEST(VecTest, MagnitudeSquared) {
   EXPECT_FLOAT_EQ((Vec{0, 0}).MagnitudeSquared(), 0);
   EXPECT_FLOAT_EQ((Vec{15, 0}).MagnitudeSquared(), 225);
 }
-
-void MagnitudeSquaredIsSquareOfMagnitude(Vec vec) {
-  EXPECT_FLOAT_EQ(vec.MagnitudeSquared(), vec.Magnitude() * vec.Magnitude())
-      << "Where vec.Magnitude() is: " << vec.Magnitude();
-}
-FUZZ_TEST(VecTest, MagnitudeSquaredIsSquareOfMagnitude)
-    .WithDomains(NotNanVec());
 
 TEST(VecTest, Direction) {
   EXPECT_FLOAT_EQ((Vec{5, 0}).Direction().ValueInDegrees(), 0);
@@ -185,29 +181,6 @@ TEST(VecTest, Direction) {
   EXPECT_THAT((Vec{-0.f, +0.f}).Direction(), AngleEq(kHalfTurn));
   EXPECT_THAT((Vec{-0.f, -0.f}).Direction(), AngleEq(-kHalfTurn));
 }
-
-void DirectionIsNanIfEitherComponentIsNan(Vec vec) {
-  EXPECT_THAT((Vec{kNan, vec.y}).Direction(), IsNanAngle());
-  EXPECT_THAT((Vec{vec.x, kNan}).Direction(), IsNanAngle());
-}
-FUZZ_TEST(VecTest, DirectionIsNanIfEitherComponentIsNan)
-    .WithDomains(ArbitraryVec());
-
-void DirectionIsBetweenMinusPiAndPiInclusive(Vec vec) {
-  EXPECT_THAT(vec.Direction(), AllOf(Ge(-kHalfTurn), Le(kHalfTurn)))
-      << "Where vec is: " << testing::PrintToString(vec);
-}
-FUZZ_TEST(VecTest, DirectionIsBetweenMinusPiAndPiInclusive)
-    .WithDomains(NotNanVec());
-
-void DirectionSignIsYSign(Vec vec) {
-  EXPECT_EQ(std::copysign(1.f, vec.Direction().ValueInRadians()),
-            std::copysign(1.f, vec.y))
-      << "Where vec is: " << testing::PrintToString(vec)
-      << "\nAnd vec.Direction() is: "
-      << testing::PrintToString(vec.Direction());
-}
-FUZZ_TEST(VecTest, DirectionSignIsYSign).WithDomains(NotNanVec());
 
 TEST(VecTest, Orthogonal) {
   EXPECT_THAT((Vec{3, 1}).Orthogonal(), VecEq({-1, 3}));
@@ -266,25 +239,47 @@ TEST(VecTest, AsUnitVec) {
               VecEq(Vec::UnitVecWithDirection(Angle::Degrees(45))));
 }
 
-void AsUnitVecMagnitudeIsOne(Vec vec) {
-  EXPECT_FLOAT_EQ(vec.AsUnitVec().Magnitude(), 1.f)
-      << "Where vec is: " << testing::PrintToString(vec)
-      << "\nAnd vec.AsUnitVec() is: "
-      << testing::PrintToString(vec.AsUnitVec());
-}
-FUZZ_TEST(VecTest, AsUnitVecMagnitudeIsOne).WithDomains(NotNanVec());
+void SingleVecProperties(Vec vec) {
+  EXPECT_THAT((Vec{kNan, vec.y}).Direction(), IsNanAngle());
+  EXPECT_THAT((Vec{vec.x, kNan}).Direction(), IsNanAngle());
 
-void AsUnitVecDirectionIsUnchanged(Vec vec) {
+  if (std::isnan(vec.x) || std::isnan(vec.y)) {
+    return;
+  }
+
+  EXPECT_FLOAT_EQ(vec.MagnitudeSquared(), vec.Magnitude() * vec.Magnitude())
+      << "Where vec.Magnitude() is: " << vec.Magnitude();
+  EXPECT_THAT(vec.Direction(), AllOf(Ge(-kHalfTurn), Le(kHalfTurn)))
+      << "Where vec is: " << testing::PrintToString(vec);
+  EXPECT_EQ(std::copysign(1.f, vec.Direction().ValueInRadians()),
+            std::copysign(1.f, vec.y))
+      << "Where vec is: " << testing::PrintToString(vec)
+      << "\nAnd vec.Direction() is: "
+      << testing::PrintToString(vec.Direction());
+
+  Vec unit = vec.AsUnitVec();
+  EXPECT_FLOAT_EQ(unit.Magnitude(), 1.f)
+      << "Where vec is: " << testing::PrintToString(vec)
+      << "\nAnd vec.AsUnitVec() is: " << testing::PrintToString(unit);
   // Subnormal vectors get scaled up by 2^20 before conversion, and there's
   // some room for error due to floating-point quantization.
-  EXPECT_THAT(vec.AsUnitVec().Direction(), AngleNear(vec.Direction(), 1e-6f))
+  EXPECT_THAT(unit.Direction(), AngleNear(vec.Direction(), 1e-6f))
       << "Where vec is: " << testing::PrintToString(vec)
-      << "\nAnd vec.AsUnitVec() is: " << testing::PrintToString(vec.AsUnitVec())
+      << "\nAnd vec.AsUnitVec() is: " << testing::PrintToString(unit)
       << "\nDifference in radians: "
       << testing::PrintToString(
-             (vec.AsUnitVec().Direction() - vec.Direction()).ValueInRadians());
+             (unit.Direction() - vec.Direction()).ValueInRadians());
+
+  Vec ortho = vec.Orthogonal();
+  EXPECT_EQ(ortho.Magnitude(), vec.Magnitude());
+  EXPECT_EQ(ortho.Orthogonal(), -vec);
+  if (std::isfinite(vec.x) && std::isfinite(vec.y) &&
+      std::isfinite(vec.x * vec.y)) {
+    EXPECT_EQ(Vec::DotProduct(vec, ortho), 0.f);
+    EXPECT_EQ(Vec::Determinant(vec, ortho), vec.MagnitudeSquared());
+  }
 }
-FUZZ_TEST(VecTest, AsUnitVecDirectionIsUnchanged).WithDomains(NotNanVec());
+FUZZ_TEST(VecTest, SingleVecProperties).WithDomains(ArbitraryVec());
 
 TEST(VecTest, DotProduct) {
   Vec a{3, 0};
@@ -328,37 +323,6 @@ TEST(VecTest, AbsoluteAngleBetween) {
       Vec::AbsoluteAngleBetween(Vec{5, 0}, Vec{-5, -5}).ValueInDegrees(), 135);
 }
 
-void AbsoluteAngleIsBetweenZeroAndPiInclusive(Vec a, Vec b) {
-  EXPECT_THAT(Vec::AbsoluteAngleBetween(a, b),
-              AllOf(Ge(Angle()), Le(kHalfTurn)))
-      << "Where a is: " << testing::PrintToString(a)
-      << "\n  And b is: " << testing::PrintToString(b);
-}
-FUZZ_TEST(AngleTest, AbsoluteAngleIsBetweenZeroAndPiInclusive)
-    .WithDomains(NotNanVec(), NotNanVec());
-
-void AbsoluteAngleBetweenEquivalence(Vec a, Vec b) {
-  // Test that the claimed equivalence in the doc comment for
-  // AbsoluteAngleBetween is valid.
-  EXPECT_THAT(
-      Vec::AbsoluteAngleBetween(a, b),
-      AngleNear(Abs((b.Direction() - a.Direction()).NormalizedAboutZero()),
-                0.001f))
-      << "Where a is: " << testing::PrintToString(a)
-      << "\n  And b is: " << testing::PrintToString(b);
-}
-FUZZ_TEST(VecTest, AbsoluteAngleBetweenEquivalence)
-    .WithDomains(NotNanVec(), NotNanVec());
-
-void AbsoluteAngleBetweenIsNanIfAnyInputIsNan(Vec a, Vec b) {
-  EXPECT_THAT(Vec::AbsoluteAngleBetween({kNan, a.y}, b), IsNanAngle());
-  EXPECT_THAT(Vec::AbsoluteAngleBetween({a.x, kNan}, b), IsNanAngle());
-  EXPECT_THAT(Vec::AbsoluteAngleBetween(a, {kNan, b.y}), IsNanAngle());
-  EXPECT_THAT(Vec::AbsoluteAngleBetween(a, {b.x, kNan}), IsNanAngle());
-}
-FUZZ_TEST(VecTest, AbsoluteAngleBetweenIsNanIfAnyInputIsNan)
-    .WithDomains(ArbitraryVec(), ArbitraryVec());
-
 TEST(VecTest, SignedAngleBetween) {
   EXPECT_FLOAT_EQ(
       Vec::SignedAngleBetween(Vec{5, 0}, Vec{5, 0}).ValueInDegrees(), 0);
@@ -374,33 +338,63 @@ TEST(VecTest, SignedAngleBetween) {
       Vec::SignedAngleBetween(Vec{5, 0}, Vec{-5, -5}).ValueInDegrees(), -135);
 }
 
-void SignedAngleIsBetweenMinusPiExclusiveAndPiInclusive(Vec a, Vec b) {
-  EXPECT_THAT(Vec::SignedAngleBetween(a, b),
-              AllOf(Gt(-kHalfTurn), Le(kHalfTurn)))
-      << "Where a is: " << testing::PrintToString(a)
-      << "\nAnd b is: " << testing::PrintToString(b);
-}
-FUZZ_TEST(AngleTest, SignedAngleIsBetweenMinusPiExclusiveAndPiInclusive)
-    .WithDomains(NotNanVec(), NotNanVec());
+void VecPairProperties(Vec a, Vec b) {
+  EXPECT_THAT(Vec::AbsoluteAngleBetween({kNan, a.y}, b), IsNanAngle());
+  EXPECT_THAT(Vec::AbsoluteAngleBetween({a.x, kNan}, b), IsNanAngle());
+  EXPECT_THAT(Vec::AbsoluteAngleBetween(a, {kNan, b.y}), IsNanAngle());
+  EXPECT_THAT(Vec::AbsoluteAngleBetween(a, {b.x, kNan}), IsNanAngle());
 
-void SignedAngleBetweenEquivalence(Vec a, Vec b) {
-  EXPECT_THAT(
-      Vec::SignedAngleBetween(a, b),
-      NormalizedAngleNear((b.Direction() - a.Direction()).NormalizedAboutZero(),
-                          0.001f))
-      << "Where a is: " << testing::PrintToString(a)
-      << "\nAnd b is: " << testing::PrintToString(b);
-}
-FUZZ_TEST(VecTest, SignedAngleBetweenEquivalence)
-    .WithDomains(NotNanVec(), NotNanVec());
-
-void SignedAngleBetweenIsNanIfAnyInputIsNan(Vec a, Vec b) {
   EXPECT_THAT(Vec::SignedAngleBetween({kNan, a.y}, b), IsNanAngle());
   EXPECT_THAT(Vec::SignedAngleBetween({a.x, kNan}, b), IsNanAngle());
   EXPECT_THAT(Vec::SignedAngleBetween(a, {kNan, b.y}), IsNanAngle());
   EXPECT_THAT(Vec::SignedAngleBetween(a, {b.x, kNan}), IsNanAngle());
+
+  if (std::isnan(a.x) || std::isnan(a.y) || std::isnan(b.x) ||
+      std::isnan(b.y)) {
+    return;
+  }
+
+  Angle abs_ab = Vec::AbsoluteAngleBetween(a, b);
+  Angle abs_ba = Vec::AbsoluteAngleBetween(b, a);
+  EXPECT_THAT(abs_ab, AllOf(Ge(Angle()), Le(kHalfTurn)))
+      << "Where a is: " << testing::PrintToString(a)
+      << "\n  And b is: " << testing::PrintToString(b);
+  EXPECT_THAT(abs_ab, AngleEq(abs_ba));
+  // Test that the claimed equivalence in the doc comment for
+  // AbsoluteAngleBetween is valid.
+  EXPECT_THAT(
+      abs_ab,
+      AngleNear(Abs((b.Direction() - a.Direction()).NormalizedAboutZero()),
+                0.001f))
+      << "Where a is: " << testing::PrintToString(a)
+      << "\n  And b is: " << testing::PrintToString(b);
+
+  Angle signed_ab = Vec::SignedAngleBetween(a, b);
+  Angle signed_ba = Vec::SignedAngleBetween(b, a);
+  EXPECT_THAT(signed_ab, AllOf(Gt(-kHalfTurn), Le(kHalfTurn)))
+      << "Where a is: " << testing::PrintToString(a)
+      << "\nAnd b is: " << testing::PrintToString(b);
+  EXPECT_THAT(
+      signed_ab,
+      NormalizedAngleNear((b.Direction() - a.Direction()).NormalizedAboutZero(),
+                          0.001f))
+      << "Where a is: " << testing::PrintToString(a)
+      << "\nAnd b is: " << testing::PrintToString(b);
+  EXPECT_THAT(Abs(signed_ab), AngleNear(abs_ab, 0.001f));
+  EXPECT_THAT(signed_ab + signed_ba, NormalizedAngleNear(Angle(), 0.002f));
+
+  float dot_ab = Vec::DotProduct(a, b);
+  float dot_ba = Vec::DotProduct(b, a);
+  if (!std::isnan(dot_ab)) {
+    EXPECT_EQ(dot_ab, dot_ba);
+  }
+  float det_ab = Vec::Determinant(a, b);
+  float det_ba = Vec::Determinant(b, a);
+  if (!std::isnan(det_ab)) {
+    EXPECT_EQ(det_ab, -det_ba);
+  }
 }
-FUZZ_TEST(VecTest, SignedAngleBetweenIsNanIfAnyInputIsNan)
+FUZZ_TEST(VecTest, VecPairProperties)
     .WithDomains(ArbitraryVec(), ArbitraryVec());
 
 TEST(VecTest, Addition) {
