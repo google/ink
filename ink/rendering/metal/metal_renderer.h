@@ -61,33 +61,23 @@ class MetalRenderer {
     uint32_t mapping_mode = 0;  // 4 bytes
     uint32_t blend_mode =
         static_cast<uint32_t>(BrushPaint::BlendMode::kModulate);  // 4 bytes
-    uint32_t tiling_origin = static_cast<uint32_t>(
-        BrushPaint::TextureOrigin::kStrokeSpaceOrigin);  // 4 bytes
-    uint32_t tiling_size_unit = static_cast<uint32_t>(
-        BrushPaint::TextureSizeUnit::kStrokeCoordinates);  // 4 bytes
+    uint32_t stamping_animation_frames = 1;                       // 4 bytes
+    uint32_t stamping_animation_rows = 1;                         // 4 bytes
 
     // =========================================================================
     // 16 bytes total
     // =========================================================================
-    simd_float2 tiling_size = simd_make_float2(0, 0);    // 8 bytes
-    simd_float2 tiling_offset = simd_make_float2(0, 0);  // 8 bytes
+    // Column-major upper-left 2x2 of the CPU-inverted stroke-space-to-UV affine
+    // transform: (m00, m01, m10, m11).
+    simd_float4 stroke_to_uv_linear = simd_make_float4(0, 0, 0, 0);  // 16 bytes
 
     // =========================================================================
     // 16 bytes total
     // =========================================================================
-    float tiling_rotation = 0.0f;             // 4 bytes
-    uint32_t stamping_animation_frames = 1;   // 4 bytes
-    uint32_t stamping_animation_rows = 1;     // 4 bytes
-    uint32_t stamping_animation_columns = 1;  // 4 bytes
-
-    // =========================================================================
-    // *************** Only 4 bytes used total, padding added to make 16 bytes *
-    // =========================================================================
+    simd_float2 stroke_to_uv_offset = simd_make_float2(0, 0);  // 8 bytes
+    uint32_t stamping_animation_columns = 1;                   // 4 bytes
     uint32_t stamping_animation_repeat_mode = static_cast<uint32_t>(
         BrushPaint::AnimationRepeatMode::kRestart);  // 4 bytes
-    uint32_t padding0 = 0;                           // 4 bytes
-    uint32_t padding1 = 0;                           // 4 bytes
-    uint32_t padding2 = 0;                           // 4 bytes
   };
   // LINT.ThenChange(
   //   ../webgpu/StrokeShader.wgsl:texture_layer,
@@ -162,28 +152,18 @@ class MetalRenderer {
     // attribute is not present.
     int32_t surface_uv_and_paint_animation_offset_offset = -1;  // 4 bytes
 
-    // The size of the brush in stroke coordinate space units.
-    float brush_size = 0.0f;  // 4 bytes
-
     // The number of texture layers in the brush, up to `max_texture_layers`.
     uint32_t texture_layer_count = 0;  // 4 bytes
 
-    // =========================================================================
-    // 16 bytes total
-    // =========================================================================
-    // The position of the first input in stroke coordinate space.
-    simd_float2 first_input_pos;  // 8 bytes
-
-    // The position of the last input in stroke coordinate space.
-    simd_float2 last_input_pos;  // 8 bytes
+    // The current progress of the brush paint texture animation in [0, 1).
+    float paint_animation_progress = 0.0f;  // 4 bytes
 
     // =========================================================================
     // *************** Only 4 bytes used total, padding added to make 16 bytes *
     // =========================================================================
-    // The current progress of the brush paint texture animation in [0, 1).
-    float paint_animation_progress = 0.0f;  // 4 bytes
     // Unused in the Metal renderer; only used by the OpenGL renderer.
     uint32_t unused_encode_output_as_srgb = 0;  // 4 bytes
+    uint32_t padding0 = 0;                      // 4 bytes
     uint32_t padding1 = 0;                      // 4 bytes
     uint32_t padding2 = 0;                      // 4 bytes
 
@@ -304,7 +284,9 @@ class MetalRenderer {
   // `render_encoder`: Opaque pointer to `id<MTLRenderCommandEncoder>`.
   // `layers`: Pointer to `Uniforms.layers`.
   // `layer_count`: Pointer to `Uniforms.texture_layer_count`.
-  void FillTextureLayers(const BrushPaint& paint, void* render_encoder,
+  void FillTextureLayers(const BrushPaint& paint, float brush_size,
+                         simd_float2 first_input_pos,
+                         simd_float2 last_input_pos, void* render_encoder,
                          ShaderTextureLayer* layers, uint32_t* layer_count);
 
   // Opaque pointer to `INKMetalRendererState` which handles cleanup of ObjC

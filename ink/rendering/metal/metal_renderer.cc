@@ -46,12 +46,14 @@
 #include "ink/brush/color_function.h"
 #include "ink/color/color.h"
 #include "ink/color/color_space.h"
+#include "ink/geometry/affine_transform.h"
 #include "ink/geometry/mesh.h"
 #include "ink/geometry/mesh_format.h"
 #include "ink/geometry/mutable_mesh.h"
 #include "ink/geometry/partitioned_mesh.h"
 #include "ink/geometry/point.h"
 #include "ink/rendering/common/stroke_attribute_helpers.h"
+#include "ink/rendering/common/tiling_texture_transform.h"
 #include "ink/rendering/metal/metal_renderer_objc_helper.h"
 #include "ink/strokes/in_progress_stroke.h"
 #include "ink/strokes/input/stroke_input.h"
@@ -285,12 +287,10 @@ void MetalRenderer::DrawWithStencilAlreadySet(
       .forward_derivative_and_label_offset =
           request_shader_aa ? forward_offset : -1,
       .surface_uv_and_paint_animation_offset_offset = surface_offset,
-      .brush_size = brush->GetSize(),
-      .first_input_pos = first_input_pos,
-      .last_input_pos = last_input_pos,
       .paint_animation_progress = paint_animation_progress,
   };
-  FillTextureLayers(paint, render_encoder, std::begin(uniforms.layers),
+  FillTextureLayers(paint, brush->GetSize(), first_input_pos, last_input_pos,
+                    render_encoder, std::begin(uniforms.layers),
                     &uniforms.texture_layer_count);
 
   // For InProgressStrokes, the buffers are created each time because the
@@ -456,12 +456,11 @@ void MetalRenderer::DrawWithStencilAlreadySet(
         .forward_derivative_and_label_offset =
             request_shader_aa ? forward_offset : -1,
         .surface_uv_and_paint_animation_offset_offset = surface_offset,
-        .brush_size = stroke.GetBrush().GetSize(),
-        .first_input_pos = first_input_pos,
-        .last_input_pos = last_input_pos,
         .paint_animation_progress = paint_animation_progress,
     };
-    FillTextureLayers(paint, render_encoder, std::begin(uniforms.layers),
+    FillTextureLayers(paint, stroke.GetBrush().GetSize(), first_input_pos,
+                      last_input_pos, render_encoder,
+                      std::begin(uniforms.layers),
                       &uniforms.texture_layer_count);
 
     if (!mesh.HasCachedRenderingData<MeshBuffers>()) {
@@ -524,7 +523,9 @@ simd_float4 MetalRenderer::MakeColorOklabUniform(const Color& color) {
   return simd_make_float4(oklab.ok_L, oklab.ok_a, oklab.ok_b, oklab.alpha);
 }
 
-void MetalRenderer::FillTextureLayers(const BrushPaint& paint,
+void MetalRenderer::FillTextureLayers(const BrushPaint& paint, float brush_size,
+                                      simd_float2 first_input_pos,
+                                      simd_float2 last_input_pos,
                                       void* render_encoder,
                                       ShaderTextureLayer* layers,
                                       uint32_t* layer_count) {
@@ -549,14 +550,17 @@ void MetalRenderer::FillTextureLayers(const BrushPaint& paint,
       client_texture_id = tiling.client_texture_id;
       wrap_x = tiling.wrap_x;
       wrap_y = tiling.wrap_y;
+      AffineTransform stroke_to_uv = ComputeTilingStrokeToUvTransform(
+          tiling, brush_size, Point{first_input_pos.x, first_input_pos.y},
+          Point{last_input_pos.x, last_input_pos.y});
       layer_params = ShaderTextureLayer{
           .mapping_mode = kTextureMappingModeTiling,
           .blend_mode = static_cast<uint32_t>(tiling.blend_mode),
-          .tiling_origin = static_cast<uint32_t>(tiling.origin),
-          .tiling_size_unit = static_cast<uint32_t>(tiling.size_unit),
-          .tiling_size = simd_make_float2(tiling.size.x, tiling.size.y),
-          .tiling_offset = simd_make_float2(tiling.offset.x, tiling.offset.y),
-          .tiling_rotation = tiling.rotation.ValueInRadians(),
+          .stroke_to_uv_linear =
+              simd_make_float4(stroke_to_uv.M00(), stroke_to_uv.M01(),
+                               stroke_to_uv.M10(), stroke_to_uv.M11()),
+          .stroke_to_uv_offset =
+              simd_make_float2(stroke_to_uv.M20(), stroke_to_uv.M21()),
       };
     } else if (std::holds_alternative<BrushPaint::StampingTexture>(layer)) {
       const auto& stamping = std::get<BrushPaint::StampingTexture>(layer);
@@ -566,11 +570,6 @@ void MetalRenderer::FillTextureLayers(const BrushPaint& paint,
       layer_params = ShaderTextureLayer{
           .mapping_mode = kTextureMappingModeStamping,
           .blend_mode = static_cast<uint32_t>(stamping.blend_mode),
-          .tiling_origin = 0,
-          .tiling_size_unit = 0,
-          .tiling_size = simd_make_float2(0, 0),
-          .tiling_offset = simd_make_float2(0, 0),
-          .tiling_rotation = 0.0f,
           .stamping_animation_frames =
               static_cast<uint32_t>(stamping.animation_frames),
           .stamping_animation_rows =

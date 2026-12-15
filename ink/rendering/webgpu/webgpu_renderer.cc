@@ -28,6 +28,7 @@
 #include <vector>
 
 #include "absl/base/nullability.h"
+#include "absl/functional/overload.h"
 #include "absl/log/absl_log.h"
 #include "absl/status/status.h"
 #include "absl/status/status_macros.h"
@@ -49,6 +50,7 @@
 #include "ink/geometry/partitioned_mesh.h"
 #include "ink/geometry/point.h"
 #include "ink/rendering/common/stroke_attribute_helpers.h"
+#include "ink/rendering/common/tiling_texture_transform.h"
 #include "ink/rendering/webgpu/embedded_shaders.h"
 #include "ink/strokes/in_progress_stroke.h"
 #include "ink/strokes/input/stroke_input_batch.h"
@@ -425,7 +427,10 @@ struct TextureLayerParams {
 };
 
 TextureLayerParams TextureToLayoutParams(
-    const BrushPaint::TilingTexture& tiling) {
+    const BrushPaint::TilingTexture& tiling, float brush_size,
+    Point first_input_pos, Point last_input_pos) {
+  AffineTransform stroke_to_uv = ComputeTilingStrokeToUvTransform(
+      tiling, brush_size, first_input_pos, last_input_pos);
   return {
       .client_id = tiling.client_texture_id,
       .wrap_x = tiling.wrap_x,
@@ -433,11 +438,9 @@ TextureLayerParams TextureToLayoutParams(
       .shader_params = {
           .mapping_mode = kTextureMappingModeTiling,
           .blend_mode = static_cast<uint32_t>(tiling.blend_mode),
-          .tiling_origin = static_cast<uint32_t>(tiling.origin),
-          .tiling_size_unit = static_cast<uint32_t>(tiling.size_unit),
-          .tiling_size = {tiling.size.x, tiling.size.y},
-          .tiling_offset = {tiling.offset.x, tiling.offset.y},
-          .tiling_rotation = tiling.rotation.ValueInRadians(),
+          .stroke_to_uv_linear = {stroke_to_uv.M00(), stroke_to_uv.M01(),
+                                  stroke_to_uv.M10(), stroke_to_uv.M11()},
+          .stroke_to_uv_offset = {stroke_to_uv.M20(), stroke_to_uv.M21()},
       },
   };
 }
@@ -451,11 +454,6 @@ TextureLayerParams TextureToLayoutParams(
       .shader_params = {
           .mapping_mode = kTextureMappingModeStamping,
           .blend_mode = static_cast<uint32_t>(stamping.blend_mode),
-          .tiling_origin = 0,
-          .tiling_size_unit = 0,
-          .tiling_size = {0.0f, 0.0f},
-          .tiling_offset = {0.0f, 0.0f},
-          .tiling_rotation = 0.0f,
           .stamping_animation_frames =
               static_cast<uint32_t>(stamping.animation_frames),
           .stamping_animation_rows =
@@ -554,7 +552,8 @@ void WebGpuRenderer::ClearStencilBuffer(
 }
 
 absl::Status WebGpuRenderer::EncodeMeshDraw(
-    const Uniforms& uniforms, const BrushPaint& paint,
+    const Uniforms& uniforms, const BrushPaint& paint, float brush_size,
+    Point first_input_pos, Point last_input_pos,
     const wgpu::Buffer& vertex_buffer, const wgpu::Buffer& index_buffer,
     size_t index_stride, uint32_t index_count,
     wgpu::RenderPassEncoder& render_pass) {
@@ -581,7 +580,16 @@ absl::Status WebGpuRenderer::EncodeMeshDraw(
       }
 
       TextureLayerParams params = std::visit(
-          [](const auto& t) { return TextureToLayoutParams(t); }, layer);
+          absl::Overload{
+              [&](const BrushPaint::TilingTexture& tiling) {
+                return TextureToLayoutParams(tiling, brush_size,
+                                             first_input_pos, last_input_pos);
+              },
+              [](const BrushPaint::StampingTexture& stamping) {
+                return TextureToLayoutParams(stamping);
+              },
+          },
+          layer);
       if (params.client_id.empty()) continue;
       wgpu::Texture tex = texture_store_->GetTexture(params.client_id);
       if (tex == nullptr) {
@@ -724,9 +732,6 @@ absl::Status WebGpuRenderer::Draw(const InProgressStroke& in_progress_stroke,
           .side_derivative_and_label_offset = -1,
           .forward_derivative_and_label_offset = -1,
           .surface_uv_and_paint_animation_offset_offset = surface_offset,
-          .brush_size = brush->GetSize(),
-          .first_input_pos = {first_pos.x, first_pos.y},
-          .last_input_pos = {last_pos.x, last_pos.y},
           .paint_animation_progress = paint_animation_progress,
       };
 
@@ -745,17 +750,18 @@ absl::Status WebGpuRenderer::Draw(const InProgressStroke& in_progress_stroke,
       if (paint.self_overlap == BrushPaint::SelfOverlap::kDiscard) {
         ClearStencilBuffer(render_pass);
         if (request_shader_aa) {
-          ABSL_RETURN_IF_ERROR(EncodeMeshDraw(uniforms, paint, vertex_buffer,
-                                              index_buffer, mesh.IndexStride(),
-                                              index_count, render_pass));
+          ABSL_RETURN_IF_ERROR(
+              EncodeMeshDraw(uniforms, paint, brush->GetSize(), first_pos,
+                             last_pos, vertex_buffer, index_buffer,
+                             mesh.IndexStride(), index_count, render_pass));
         }
       }
 
       uniforms.side_derivative_and_label_offset = side_offset;
       uniforms.forward_derivative_and_label_offset = forward_offset;
-      ABSL_RETURN_IF_ERROR(EncodeMeshDraw(uniforms, paint, vertex_buffer,
-                                          index_buffer, mesh.IndexStride(),
-                                          index_count, render_pass));
+      ABSL_RETURN_IF_ERROR(EncodeMeshDraw(
+          uniforms, paint, brush->GetSize(), first_pos, last_pos, vertex_buffer,
+          index_buffer, mesh.IndexStride(), index_count, render_pass));
       break;
     }
   }
@@ -837,9 +843,6 @@ absl::Status WebGpuRenderer::Draw(const Stroke& stroke,
           .side_derivative_and_label_offset = -1,
           .forward_derivative_and_label_offset = -1,
           .surface_uv_and_paint_animation_offset_offset = surface_offset,
-          .brush_size = brush.GetSize(),
-          .first_input_pos = {first_pos.x, first_pos.y},
-          .last_input_pos = {last_pos.x, last_pos.y},
           .paint_animation_progress = paint_animation_progress,
       };
 
@@ -853,8 +856,8 @@ absl::Status WebGpuRenderer::Draw(const Stroke& stroke,
             uniforms.position_unpacking_transform =
                 GetMeshUnpackingTransform(mesh, attribute_indices.position);
             ABSL_RETURN_IF_ERROR(EncodeMeshDraw(
-                uniforms, paint, buffers.vertex_buffer, buffers.index_buffer,
-                mesh.IndexStride(),
+                uniforms, paint, brush.GetSize(), first_pos, last_pos,
+                buffers.vertex_buffer, buffers.index_buffer, mesh.IndexStride(),
                 static_cast<uint32_t>(mesh.TriangleCount()) * 3, render_pass));
           }
         }
@@ -874,9 +877,9 @@ absl::Status WebGpuRenderer::Draw(const Stroke& stroke,
             GetMeshUnpackingTransform(mesh,
                                       attribute_indices.forward_derivative);
         ABSL_RETURN_IF_ERROR(EncodeMeshDraw(
-            uniforms, paint, buffers.vertex_buffer, buffers.index_buffer,
-            mesh.IndexStride(), static_cast<uint32_t>(mesh.TriangleCount()) * 3,
-            render_pass));
+            uniforms, paint, brush.GetSize(), first_pos, last_pos,
+            buffers.vertex_buffer, buffers.index_buffer, mesh.IndexStride(),
+            static_cast<uint32_t>(mesh.TriangleCount()) * 3, render_pass));
       }
       break;
     }

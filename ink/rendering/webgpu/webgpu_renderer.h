@@ -129,19 +129,13 @@ class WebGpuRenderer {
   struct alignas(16) ShaderTextureLayer {
     uint32_t mapping_mode = 0;
     uint32_t blend_mode = 0;
-    uint32_t tiling_origin = 0;
-    uint32_t tiling_size_unit = 0;
-    std::array<float, 2> tiling_size = {1.0f, 1.0f};
-    std::array<float, 2> tiling_offset = {0.0f, 0.0f};
-    float tiling_rotation = 0.0f;
     uint32_t stamping_animation_frames = 1;
     uint32_t stamping_animation_rows = 1;
+    std::array<float, 4> stroke_to_uv_linear = {0.0f, 0.0f, 0.0f, 0.0f};
+    std::array<float, 2> stroke_to_uv_offset = {0.0f, 0.0f};
     uint32_t stamping_animation_columns = 1;
     uint32_t stamping_animation_repeat_mode =
         static_cast<uint32_t>(BrushPaint::AnimationRepeatMode::kRestart);
-    uint32_t padding0 = 0;
-    uint32_t padding1 = 0;
-    uint32_t padding2 = 0;
   };
   // LINT.ThenChange(
   //   StrokeShader.wgsl:texture_layer,
@@ -164,13 +158,11 @@ class WebGpuRenderer {
     int32_t side_derivative_and_label_offset = -1;
     int32_t forward_derivative_and_label_offset = -1;
     int32_t surface_uv_and_paint_animation_offset_offset = -1;
-    float brush_size = 0.0f;
     uint32_t texture_layer_count = 0;
-    std::array<float, 2> first_input_pos = {0.0f, 0.0f};
-    std::array<float, 2> last_input_pos = {0.0f, 0.0f};
     float paint_animation_progress = 0.0f;
     // Unused in the WebGPU renderer; only used by the OpenGL renderer.
     uint32_t unused_encode_output_as_srgb = 0;
+    uint32_t padding0 = 0;
     uint32_t padding1 = 0;
     uint32_t padding2 = 0;
     std::array<ShaderTextureLayer, 4> layers = {};
@@ -199,6 +191,8 @@ class WebGpuRenderer {
   wgpu::Sampler GetOrCreateSampler(wgpu::AddressMode address_mode_u,
                                    wgpu::AddressMode address_mode_v);
   absl::Status EncodeMeshDraw(const Uniforms& uniforms, const BrushPaint& paint,
+                              float brush_size, Point first_input_pos,
+                              Point last_input_pos,
                               const wgpu::Buffer& vertex_buffer,
                               const wgpu::Buffer& index_buffer,
                               size_t index_stride, uint32_t index_count,

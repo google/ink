@@ -58,21 +58,17 @@ inline constexpr uint32_t kMaxTextureLayers = 4;
 struct alignas(16) ShaderTextureLayer {
   uint32_t mapping_mode = 0;
   uint32_t blend_mode = static_cast<uint32_t>(BrushPaint::BlendMode::kModulate);
-  uint32_t tiling_origin =
-      static_cast<uint32_t>(BrushPaint::TextureOrigin::kStrokeSpaceOrigin);
-  uint32_t tiling_size_unit =
-      static_cast<uint32_t>(BrushPaint::TextureSizeUnit::kBrushSize);
-  std::array<float, 2> tiling_size = {1.0f, 1.0f};
-  std::array<float, 2> tiling_offset = {0.0f, 0.0f};
-  float tiling_rotation = 0.0f;
   uint32_t stamping_animation_frames = 1;
   uint32_t stamping_animation_rows = 1;
+  // Column-major upper-left 2x2 of the CPU-inverted stroke-space-to-UV affine
+  // transform: (m00, m01, m10, m11).
+  std::array<float, 4> stroke_to_uv_linear = {0.0f, 0.0f, 0.0f, 0.0f};
+  // Translation component of the CPU-inverted stroke-space-to-UV affine
+  // transform.
+  std::array<float, 2> stroke_to_uv_offset = {0.0f, 0.0f};
   uint32_t stamping_animation_columns = 1;
   uint32_t stamping_animation_repeat_mode =
       static_cast<uint32_t>(BrushPaint::AnimationRepeatMode::kRestart);
-  uint32_t padding0 = 0;
-  uint32_t padding1 = 0;
-  uint32_t padding2 = 0;
 
   friend bool operator==(const ShaderTextureLayer&,
                          const ShaderTextureLayer&) = default;
@@ -96,8 +92,8 @@ static_assert(std::is_standard_layout_v<ShaderTextureLayer>);
 static_assert(std::is_trivially_copyable_v<ShaderTextureLayer>);
 static_assert(sizeof(ShaderTextureLayer) % 16 == 0);
 static_assert(alignof(ShaderTextureLayer) == 16);
-static_assert(offsetof(ShaderTextureLayer, tiling_size) % 8 == 0);
-static_assert(offsetof(ShaderTextureLayer, tiling_offset) % 8 == 0);
+static_assert(offsetof(ShaderTextureLayer, stroke_to_uv_linear) % 16 == 0);
+static_assert(offsetof(ShaderTextureLayer, stroke_to_uv_offset) % 8 == 0);
 
 // Uniform block matching `struct Uniforms` in `StrokeShader.wgsl`. Grouped into
 // 16-byte chunks for WGSL, MSL, and `std140` uniform buffer layout
@@ -122,13 +118,11 @@ struct alignas(16) Uniforms {
   int32_t side_derivative_and_label_offset = -1;
   int32_t forward_derivative_and_label_offset = -1;
   int32_t surface_uv_and_paint_animation_offset_offset = -1;
-  float brush_size = 0.0f;
   uint32_t texture_layer_count = 0;
-  std::array<float, 2> first_input_pos = {0.0f, 0.0f};
-  std::array<float, 2> last_input_pos = {0.0f, 0.0f};
   float paint_animation_progress = 0.0f;
   // Non-zero when rendering to a non-sRGB framebuffer (used by OpenGL).
   uint32_t encode_output_as_srgb = 0;
+  uint32_t padding0 = 0;
   uint32_t padding1 = 0;
   uint32_t padding2 = 0;
   // LINT.IfChange(texture_layers_array)
@@ -155,8 +149,6 @@ static_assert(offsetof(Uniforms, side_derivative_unpacking_transform) % 16 ==
               0);
 static_assert(offsetof(Uniforms, forward_derivative_unpacking_transform) % 16 ==
               0);
-static_assert(offsetof(Uniforms, first_input_pos) % 8 == 0);
-static_assert(offsetof(Uniforms, last_input_pos) % 8 == 0);
 static_assert(offsetof(Uniforms, layers) % 16 == 0);
 
 // CPU-side texture layer lookup metadata paired with its GPU uniform block.
@@ -245,8 +237,6 @@ struct CoatUniformParams {
   int32_t vertex_stride = 0;
   std::array<float, 16> object_to_ndc_transform = {};
   std::array<float, 4> object_to_canvas_linear = {};
-  Point first_input_pos;
-  Point last_input_pos;
   float paint_animation_progress = 0.0f;
   // True when rendering to a non-sRGB framebuffer (used by OpenGL).
   bool encode_output_as_srgb = false;
@@ -296,11 +286,13 @@ std::array<float, 4> GetMeshUnpackingTransform(const Mesh& mesh,
 // Packs a brush paint texture layer into `TextureLayerParams`. The returned
 // `client_id` borrows from the input texture object.
 TextureLayerParams TextureToLayoutParams(
-    const BrushPaint::TilingTexture& tiling ABSL_ATTRIBUTE_LIFETIME_BOUND);
+    const BrushPaint::TilingTexture& tiling ABSL_ATTRIBUTE_LIFETIME_BOUND,
+    float brush_size, Point first_input_pos, Point last_input_pos);
 TextureLayerParams TextureToLayoutParams(
     const BrushPaint::StampingTexture& stamping ABSL_ATTRIBUTE_LIFETIME_BOUND);
 TextureLayerParams TextureToLayoutParams(
-    const BrushPaint::TextureLayer& layer ABSL_ATTRIBUTE_LIFETIME_BOUND);
+    const BrushPaint::TextureLayer& layer ABSL_ATTRIBUTE_LIFETIME_BOUND,
+    float brush_size, Point first_input_pos, Point last_input_pos);
 
 }  // namespace ink::rendering
 

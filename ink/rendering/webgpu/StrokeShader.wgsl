@@ -53,30 +53,24 @@ struct TextureLayer {
   // ===========================================================================
   mappingMode: u32,
   blendMode: u32,
-  tilingOrigin: u32,
-  tilingSizeUnit: u32,
-
-  // ===========================================================================
-  // 16 bytes total
-  // ===========================================================================
-  tilingSize: vec2<f32>,
-  tilingOffset: vec2<f32>,
-
-  // ===========================================================================
-  // 16 bytes total
-  // ===========================================================================
-  tilingRotation: f32,
   stampingAnimationFrames: u32,
   stampingAnimationRows: u32,
-  stampingAnimationColumns: u32,
 
   // ===========================================================================
-  // ********* Only 4 bytes used, padding added to make 16 bytes total *********
+  // 16 bytes total
   // ===========================================================================
+  // Column-major upper-left 2x2 of the CPU-inverted stroke-space-to-UV affine
+  // transform: (m00, m01, m10, m11).
+  strokeToUvLinear: vec4<f32>,
+
+  // ===========================================================================
+  // 16 bytes total
+  // ===========================================================================
+  // Translation component of the CPU-inverted stroke-space-to-UV affine
+  // transform.
+  strokeToUvOffset: vec2<f32>,
+  stampingAnimationColumns: u32,
   stampingAnimationRepeatMode: u32,
-  padding0: u32,
-  padding1: u32,
-  padding2: u32,
 };
 // LINT.ThenChange(
 //   ../common/wgsl_shader_helpers.h:texture_layer,
@@ -135,24 +129,18 @@ struct Uniforms {
   // ===========================================================================
   forwardDerivativeAndLabelOffset: i32,
   surfaceUvAndPaintAnimationOffsetOffset: i32,
-  brushSize: f32,
   textureLayerCount: u32,
-
-  // ===========================================================================
-  // 16 bytes total
-  // ===========================================================================
-  firstInputPos: vec2<f32>,
-  lastInputPos: vec2<f32>,
-
-  // ===========================================================================
-  // ********* Only 8 bytes used, padding added to make 16 bytes total *********
-  // ===========================================================================
   paintAnimationProgress: f32,
+
+  // ===========================================================================
+  // ********* Only 4 bytes used, padding added to make 16 bytes total *********
+  // ===========================================================================
   // Non-zero when rendering to a non-sRGB framebuffer (e.g., an OpenGL ES 3.0+
   // `GL_RGBA8` default surface) so the fragment shader applies linear-to-sRGB
   // encoding before output. Zero for sRGB render targets (WebGPU, Metal, and
   // OpenGL `GL_SRGB8_ALPHA8` framebuffers).
   encodeOutputAsSrgb: u32,
+  padding0: u32,
   padding1: u32,
   padding2: u32,
 
@@ -179,13 +167,6 @@ struct Uniforms {
 @group(0) @binding(8) var sampler2: sampler;
 @group(0) @binding(9) var sampler3: sampler;
 // LINT.ThenChange(:max_texture_layers)
-
-const TEXTURE_ORIGIN_STROKE_SPACE_ORIGIN: u32 = 0u;
-const TEXTURE_ORIGIN_FIRST_STROKE_INPUT: u32 = 1u;
-const TEXTURE_ORIGIN_LAST_STROKE_INPUT: u32 = 2u;
-
-const TEXTURE_SIZE_UNIT_BRUSH_SIZE: u32 = 0u;
-const TEXTURE_SIZE_UNIT_STROKE_COORDINATES: u32 = 1u;
 
 // LINT.IfChange(texture_mapping_modes)
 const TEXTURE_MAPPING_MODE_TILING: u32 = 0u;
@@ -855,49 +836,13 @@ fn fragmentMain(in: VertexOut) -> @location(0) vec4<f32> {
     var normalizedTextureCoords: vec2<f32>;
     switch(layer.mappingMode) {
       case TEXTURE_MAPPING_MODE_TILING: {
-        var texturePositionStrokeCoordsOffset: vec2<f32>;
-        switch (layer.tilingOrigin) {
-          case TEXTURE_ORIGIN_STROKE_SPACE_ORIGIN: {
-            texturePositionStrokeCoordsOffset = vec2<f32>(0.0, 0.0);
-          }
-          case TEXTURE_ORIGIN_FIRST_STROKE_INPUT: {
-            texturePositionStrokeCoordsOffset = -uniforms.firstInputPos;
-          }
-          case TEXTURE_ORIGIN_LAST_STROKE_INPUT: {
-            texturePositionStrokeCoordsOffset = -uniforms.lastInputPos;
-          }
-          default: {
-            texturePositionStrokeCoordsOffset = vec2<f32>(0.0, 0.0);
-          }
-        }
-        var sizeUnitScale: f32;
-        switch (layer.tilingSizeUnit) {
-          case TEXTURE_SIZE_UNIT_BRUSH_SIZE: {
-            sizeUnitScale = uniforms.brushSize;
-          }
-          case TEXTURE_SIZE_UNIT_STROKE_COORDINATES: {
-            sizeUnitScale = 1.0;
-          }
-          default: {
-            sizeUnitScale = 1.0;
-          }
-        }
-        // Invert the UV -> stroke transform:
-        //   T(origin) * S(scale) * T(pivot) * R(rotation) * T(-pivot) * T(offset)
-        // to map stroke coordinates to normalized texture UV coordinates:
-        //   T(-offset) * T(pivot) * R(-rotation) * T(-pivot) * S(1 / scale) * T(-origin)
-        let scale = layer.tilingSize * sizeUnitScale;
-        let s = sin(layer.tilingRotation);
-        let c = cos(layer.tilingRotation);
-        // Column-major mat2x2(c, -s, s, c) applies R(-rotation).
-        let rotationMat = mat2x2(c, -s, s, c);
-        let scaledCoords =
-          (in.positionInStrokeCoordsAndSurfaceUV.xy +
-           texturePositionStrokeCoordsOffset) /
-          scale;
-        let pivot = vec2<f32>(0.5, 0.5);
+        let strokeToUv = mat2x2<f32>(
+          layer.strokeToUvLinear.xy,
+          layer.strokeToUvLinear.zw
+        );
         normalizedTextureCoords =
-          rotationMat * (scaledCoords - pivot) + pivot - layer.tilingOffset;
+          strokeToUv * in.positionInStrokeCoordsAndSurfaceUV.xy +
+          layer.strokeToUvOffset;
       }
       case TEXTURE_MAPPING_MODE_STAMPING: {
         normalizedTextureCoords = calculateStampingTextureUv(

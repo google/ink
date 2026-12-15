@@ -35,12 +35,39 @@ cc_library(
 )
 
 cc_library(
+    name = "tiling_texture_transform",
+    srcs = ["tiling_texture_transform.cc"],
+    hdrs = ["tiling_texture_transform.h"],
+    deps = [
+        "//ink/brush:brush_paint",
+        "//ink/geometry:affine_transform",
+        "//ink/geometry:point",
+        "//ink/geometry:vec",
+    ],
+)
+
+cc_test(
+    name = "tiling_texture_transform_test",
+    srcs = ["tiling_texture_transform_test.cc"],
+    deps = [
+        ":tiling_texture_transform",
+        "//ink/brush:brush_paint",
+        "//ink/geometry:affine_transform",
+        "//ink/geometry:angle",
+        "//ink/geometry:point",
+        "//ink/geometry:type_matchers",
+        "@googletest//:gtest_main",
+    ],
+)
+
+cc_library(
     name = "wgsl_shader_helpers",
     srcs = ["wgsl_shader_helpers.cc"],
     hdrs = ["wgsl_shader_helpers.h"],
     visibility = ["//ink:__subpackages__"],
     deps = [
         ":stroke_attribute_helpers",
+        ":tiling_texture_transform",
         "//ink/brush",
         "//ink/brush:brush_coat",
         "//ink/brush:brush_paint",
@@ -53,6 +80,7 @@ cc_library(
         "//ink/strokes/internal:stroke_vertex",
         "@abseil-cpp//absl/base:core_headers",
         "@abseil-cpp//absl/base:nullability",
+        "@abseil-cpp//absl/functional:overload",
         "@abseil-cpp//absl/log:absl_log",
         "@abseil-cpp//absl/strings:string_view",
         "@abseil-cpp//absl/types:span",
@@ -75,6 +103,7 @@ cc_test(
         "//ink/geometry:angle",
         "//ink/geometry:mesh",
         "//ink/geometry:mesh_packing_types",
+        "//ink/geometry:point",
         "//ink/geometry:vec",
         "//ink/strokes:stroke",
         "//ink/strokes/input:stroke_input",

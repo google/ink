@@ -20,6 +20,7 @@
 #include <variant>
 
 #include "absl/base/attributes.h"
+#include "absl/functional/overload.h"
 #include "absl/log/absl_log.h"
 #include "ink/brush/brush.h"
 #include "ink/brush/brush_coat.h"
@@ -29,7 +30,9 @@
 #include "ink/geometry/affine_transform.h"
 #include "ink/geometry/mesh.h"
 #include "ink/geometry/mesh_packing_types.h"
+#include "ink/geometry/point.h"
 #include "ink/rendering/common/stroke_attribute_helpers.h"
+#include "ink/rendering/common/tiling_texture_transform.h"
 #include "ink/strokes/internal/stroke_vertex.h"
 
 namespace ink::rendering {
@@ -106,9 +109,6 @@ std::optional<Uniforms> MakeCoatUniforms(const CoatUniformParams& params) {
           offsets.surface_uv_and_paint_animation_offset.has_value()
               ? offsets.surface_uv_and_paint_animation_offset->offset
               : -1,
-      .brush_size = params.brush.GetSize(),
-      .first_input_pos = {params.first_input_pos.x, params.first_input_pos.y},
-      .last_input_pos = {params.last_input_pos.x, params.last_input_pos.y},
       .paint_animation_progress = params.paint_animation_progress,
       .encode_output_as_srgb = params.encode_output_as_srgb ? 1u : 0u,
   };
@@ -181,7 +181,10 @@ std::array<float, 4> GetMeshUnpackingTransform(const Mesh& mesh,
 }
 
 TextureLayerParams TextureToLayoutParams(
-    const BrushPaint::TilingTexture& tiling ABSL_ATTRIBUTE_LIFETIME_BOUND) {
+    const BrushPaint::TilingTexture& tiling ABSL_ATTRIBUTE_LIFETIME_BOUND,
+    float brush_size, Point first_input_pos, Point last_input_pos) {
+  AffineTransform stroke_to_uv = ComputeTilingStrokeToUvTransform(
+      tiling, brush_size, first_input_pos, last_input_pos);
   return {
       .client_id = tiling.client_texture_id,
       .wrap_x = tiling.wrap_x,
@@ -189,11 +192,9 @@ TextureLayerParams TextureToLayoutParams(
       .shader_params = {
           .mapping_mode = kTextureMappingModeTiling,
           .blend_mode = static_cast<uint32_t>(tiling.blend_mode),
-          .tiling_origin = static_cast<uint32_t>(tiling.origin),
-          .tiling_size_unit = static_cast<uint32_t>(tiling.size_unit),
-          .tiling_size = {tiling.size.x, tiling.size.y},
-          .tiling_offset = {tiling.offset.x, tiling.offset.y},
-          .tiling_rotation = tiling.rotation.ValueInRadians(),
+          .stroke_to_uv_linear = {stroke_to_uv.M00(), stroke_to_uv.M01(),
+                                  stroke_to_uv.M10(), stroke_to_uv.M11()},
+          .stroke_to_uv_offset = {stroke_to_uv.M20(), stroke_to_uv.M21()},
       },
   };
 }
@@ -220,10 +221,19 @@ TextureLayerParams TextureToLayoutParams(
 }
 
 TextureLayerParams TextureToLayoutParams(
-    const BrushPaint::TextureLayer& layer ABSL_ATTRIBUTE_LIFETIME_BOUND) {
-  return std::visit(
-      [](const auto& texture) { return TextureToLayoutParams(texture); },
-      layer);
+    const BrushPaint::TextureLayer& layer ABSL_ATTRIBUTE_LIFETIME_BOUND,
+    float brush_size, Point first_input_pos, Point last_input_pos) {
+  return std::visit(absl::Overload{
+                        [&](const BrushPaint::TilingTexture& tiling) {
+                          return TextureToLayoutParams(tiling, brush_size,
+                                                       first_input_pos,
+                                                       last_input_pos);
+                        },
+                        [](const BrushPaint::StampingTexture& stamping) {
+                          return TextureToLayoutParams(stamping);
+                        },
+                    },
+                    layer);
 }
 
 }  // namespace ink::rendering

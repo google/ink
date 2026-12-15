@@ -216,8 +216,8 @@ GlUint OpenGlRenderer::RendererGlResources::GetOrCreateCachedMeshVao(
 }
 
 void OpenGlRenderer::RendererGlResources::BindTexturesAndUploadUniforms(
-    ScopedGlState& gl_state, const Uniforms& uniforms,
-    const BrushPaint& paint) {
+    ScopedGlState& gl_state, const Uniforms& uniforms, const BrushPaint& paint,
+    float brush_size, Point first_input_pos, Point last_input_pos) {
   Uniforms final_uniforms = uniforms;
   std::array<GlUint, kMaxTextureLayers> tex_ids;
   tex_ids.fill(placeholder_texture_);
@@ -231,7 +231,8 @@ void OpenGlRenderer::RendererGlResources::BindTexturesAndUploadUniforms(
         ABSL_LOG(WARNING) << "Exceeded maximum number of texture layers.";
         break;
       }
-      TextureLayerParams params = TextureToLayoutParams(layer);
+      TextureLayerParams params = TextureToLayoutParams(
+          layer, brush_size, first_input_pos, last_input_pos);
       if (params.client_id.empty()) continue;
       GlUint tex = GetOrLoadTexture(gl_state, params.client_id);
       if (tex == 0) {
@@ -408,17 +409,17 @@ void OpenGlRenderer::ConfigureStencilForPaint(ScopedGlState& gl_state,
   }
 }
 
-absl::Status OpenGlRenderer::DrawMesh(ScopedGlState& gl_state,
-                                      const Uniforms& uniforms,
-                                      const BrushPaint& paint, GlUint vao,
-                                      size_t index_stride,
-                                      uint32_t index_count) {
+absl::Status OpenGlRenderer::DrawMesh(
+    ScopedGlState& gl_state, const Uniforms& uniforms, const BrushPaint& paint,
+    float brush_size, Point first_input_pos, Point last_input_pos, GlUint vao,
+    size_t index_stride, uint32_t index_count) {
   if (index_count == 0 || vao == 0) return absl::OkStatus();
   if (index_stride != 2 && index_stride != 4) {
     return absl::InvalidArgumentError(
         absl::StrCat("Unsupported index stride: ", index_stride));
   }
-  resources_->BindTexturesAndUploadUniforms(gl_state, uniforms, paint);
+  resources_->BindTexturesAndUploadUniforms(
+      gl_state, uniforms, paint, brush_size, first_input_pos, last_input_pos);
   GlEnum index_type = (index_stride == 2) ? opengl_internal::kGlUnsignedShort
                                           : opengl_internal::kGlUnsignedInt;
   gl_state.DrawTriangles(vao, static_cast<GlSizei>(index_count), index_type);
@@ -478,8 +479,6 @@ absl::Status OpenGlRenderer::Draw(ScopedGlState& gl_state,
         .vertex_stride = -static_cast<int32_t>(mesh.VertexStride()),
         .object_to_ndc_transform = object_to_ndc_mat,
         .object_to_canvas_linear = object_to_canvas_linear,
-        .first_input_pos = first_pos,
-        .last_input_pos = last_pos,
         .paint_animation_progress = paint_animation_progress,
         .encode_output_as_srgb = encode_srgb,
         .request_shader_aa = request_shader_aa,
@@ -501,7 +500,8 @@ absl::Status OpenGlRenderer::Draw(ScopedGlState& gl_state,
     }
     for (ShaderAntiAliasing pass_shader_aa : plan->ShaderAaPasses()) {
       SetShaderAntiAliasingOffsets(offsets, pass_shader_aa, *uniforms);
-      ABSL_RETURN_IF_ERROR(DrawMesh(gl_state, *uniforms, plan->Paint(), vao,
+      ABSL_RETURN_IF_ERROR(DrawMesh(gl_state, *uniforms, plan->Paint(),
+                                    brush->GetSize(), first_pos, last_pos, vao,
                                     mesh.IndexStride(), index_count));
     }
   }
@@ -567,8 +567,6 @@ absl::Status OpenGlRenderer::Draw(ScopedGlState& gl_state, const Stroke& stroke,
         .vertex_stride = vertex_stride,
         .object_to_ndc_transform = object_to_ndc_mat,
         .object_to_canvas_linear = object_to_canvas_linear,
-        .first_input_pos = first_pos,
-        .last_input_pos = last_pos,
         .paint_animation_progress = paint_animation_progress,
         .encode_output_as_srgb = encode_srgb,
         .request_shader_aa = request_shader_aa,
@@ -587,9 +585,10 @@ absl::Status OpenGlRenderer::Draw(ScopedGlState& gl_state, const Stroke& stroke,
             gl_state, mesh, offsets, static_cast<GlSizei>(vertex_stride));
         SetPackedMeshUnpackingTransforms(mesh, attribute_indices,
                                          pass_shader_aa, *uniforms);
-        ABSL_RETURN_IF_ERROR(DrawMesh(
-            gl_state, *uniforms, plan->Paint(), vao, mesh.IndexStride(),
-            static_cast<uint32_t>(mesh.TriangleCount()) * 3));
+        ABSL_RETURN_IF_ERROR(
+            DrawMesh(gl_state, *uniforms, plan->Paint(), brush.GetSize(),
+                     first_pos, last_pos, vao, mesh.IndexStride(),
+                     static_cast<uint32_t>(mesh.TriangleCount()) * 3));
       }
     }
   }

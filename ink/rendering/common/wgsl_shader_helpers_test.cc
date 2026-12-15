@@ -32,6 +32,7 @@
 #include "ink/geometry/angle.h"
 #include "ink/geometry/mesh.h"
 #include "ink/geometry/mesh_packing_types.h"
+#include "ink/geometry/point.h"
 #include "ink/geometry/vec.h"
 #include "ink/rendering/common/stroke_attribute_helpers.h"
 #include "ink/strokes/input/stroke_input.h"
@@ -47,6 +48,7 @@ using ::absl_testing::IsOk;
 using ::ink::strokes_internal::StrokeVertex;
 using ::testing::ElementsAre;
 using ::testing::Eq;
+using ::testing::FloatNear;
 
 TEST(WgslShaderHelpersTest, MaxTextureLayersMatchesBrushPaint) {
   EXPECT_EQ(kMaxTextureLayers, BrushPaint::MaxTextureLayers());
@@ -84,34 +86,36 @@ TEST(WgslShaderHelpersTest, EvaluateCoatColorAndMakeColorOklabUniform) {
 TEST(WgslShaderHelpersTest, TextureToLayoutParamsPacksTilingAndStamping) {
   BrushPaint::TilingTexture tiling{
       .client_texture_id = "paper",
-      .origin = BrushPaint::TextureOrigin::kFirstStrokeInput,
+      .origin = BrushPaint::TextureOrigin::kLastStrokeInput,
       .size_unit = BrushPaint::TextureSizeUnit::kBrushSize,
       .wrap_x = BrushPaint::TextureWrap::kMirror,
       .wrap_y = BrushPaint::TextureWrap::kClamp,
-      .size = Vec{12.0f, 24.0f},
-      .offset = Vec{0.25f, 0.75f},
-      .rotation = Angle::Radians(1.5f),
+      .size = Vec{0.25f, 0.25f},
+      .offset = Vec{0.25f, 0.0f},
+      .rotation = Angle::Degrees(90.0f),
       .blend_mode = BrushPaint::BlendMode::kSrcOver,
   };
-  TextureLayerParams expected_tiling{
-      .client_id = "paper",
-      .wrap_x = BrushPaint::TextureWrap::kMirror,
-      .wrap_y = BrushPaint::TextureWrap::kClamp,
-      .shader_params = {
-          .mapping_mode = 0u,
-          .blend_mode = static_cast<uint32_t>(BrushPaint::BlendMode::kSrcOver),
-          .tiling_origin = static_cast<uint32_t>(
-              BrushPaint::TextureOrigin::kFirstStrokeInput),
-          .tiling_size_unit =
-              static_cast<uint32_t>(BrushPaint::TextureSizeUnit::kBrushSize),
-          .tiling_size = {12.0f, 24.0f},
-          .tiling_offset = {0.25f, 0.75f},
-          .tiling_rotation = 1.5f,
-      },
-  };
-  EXPECT_EQ(TextureToLayoutParams(tiling), expected_tiling);
-  EXPECT_EQ(TextureToLayoutParams(BrushPaint::TextureLayer{tiling}),
-            expected_tiling);
+  TextureLayerParams tiling_params = TextureToLayoutParams(
+      tiling, /*brush_size=*/24.0f, /*first_input_pos=*/Point{10.0f, 20.0f},
+      /*last_input_pos=*/Point{44.0f, 32.0f});
+  EXPECT_EQ(tiling_params.client_id, "paper");
+  EXPECT_EQ(tiling_params.wrap_x, BrushPaint::TextureWrap::kMirror);
+  EXPECT_EQ(tiling_params.wrap_y, BrushPaint::TextureWrap::kClamp);
+  EXPECT_EQ(tiling_params.shader_params.mapping_mode, 0u);
+  EXPECT_EQ(tiling_params.shader_params.blend_mode,
+            static_cast<uint32_t>(BrushPaint::BlendMode::kSrcOver));
+  constexpr float kTol = 1e-5f;
+  EXPECT_THAT(tiling_params.shader_params.stroke_to_uv_linear,
+              ElementsAre(FloatNear(0.0f, kTol), FloatNear(-1.0f / 6.0f, kTol),
+                          FloatNear(1.0f / 6.0f, kTol), FloatNear(0.0f, kTol)));
+  EXPECT_THAT(tiling_params.shader_params.stroke_to_uv_offset,
+              ElementsAre(FloatNear(-32.0f / 6.0f - 0.25f, kTol),
+                          FloatNear(44.0f / 6.0f + 1.0f, kTol)));
+  EXPECT_EQ(TextureToLayoutParams(BrushPaint::TextureLayer{tiling},
+                                  /*brush_size=*/24.0f,
+                                  /*first_input_pos=*/Point{10.0f, 20.0f},
+                                  /*last_input_pos=*/Point{44.0f, 32.0f}),
+            tiling_params);
 
   BrushPaint::StampingTexture stamping{
       .client_texture_id = "sparkle",
@@ -136,7 +140,10 @@ TEST(WgslShaderHelpersTest, TextureToLayoutParamsPacksTilingAndStamping) {
       },
   };
   EXPECT_EQ(TextureToLayoutParams(stamping), expected_stamping);
-  EXPECT_EQ(TextureToLayoutParams(BrushPaint::TextureLayer{stamping}),
+  EXPECT_EQ(TextureToLayoutParams(BrushPaint::TextureLayer{stamping},
+                                  /*brush_size=*/24.0f,
+                                  /*first_input_pos=*/Point{10.0f, 20.0f},
+                                  /*last_input_pos=*/Point{44.0f, 32.0f}),
             expected_stamping);
 }
 
@@ -251,8 +258,6 @@ TEST(WgslShaderHelpersTest, MakeCoatUniformsValidatesOffsetsAndSetsPassFields) {
       .paint = paint,
       .attribute_offsets = full_offsets,
       .vertex_stride = 20,
-      .first_input_pos = {1.0f, 2.0f},
-      .last_input_pos = {3.0f, 4.0f},
       .paint_animation_progress = 0.5f,
       .encode_output_as_srgb = true,
       .request_shader_aa = true,
@@ -264,9 +269,6 @@ TEST(WgslShaderHelpersTest, MakeCoatUniformsValidatesOffsetsAndSetsPassFields) {
   EXPECT_EQ(uniforms->side_derivative_and_label_offset, -1);
   EXPECT_EQ(uniforms->forward_derivative_and_label_offset, -1);
   EXPECT_EQ(uniforms->surface_uv_and_paint_animation_offset_offset, 16);
-  EXPECT_EQ(uniforms->brush_size, 12.0f);
-  EXPECT_THAT(uniforms->first_input_pos, ElementsAre(1.0f, 2.0f));
-  EXPECT_THAT(uniforms->last_input_pos, ElementsAre(3.0f, 4.0f));
   EXPECT_EQ(uniforms->paint_animation_progress, 0.5f);
   EXPECT_EQ(uniforms->encode_output_as_srgb, 1u);
 
