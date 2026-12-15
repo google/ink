@@ -1223,6 +1223,52 @@ TEST(BrushTipModelerTest, UnstableTargetModifierReplacedWithNull) {
   EXPECT_THAT(modeler.VolatileTipStates().front().width, FloatNear(0.5, 0.01));
 }
 
+TEST(BrushTipModelerTest, NeedsToRestartBeforeUpdateResetsOnStartAndRestart) {
+  BrushTipModeler modeler;
+  BrushTip brush_tip = {
+      .behaviors = {BrushBehavior{{
+          BrushBehavior::SourceNode{
+              .source = BrushBehavior::Source::kTimeSinceStrokeEndInSeconds,
+              .source_value_range = {0, 0.5},
+          },
+          BrushBehavior::TargetNode{
+              .target = BrushBehavior::Target::kSizeMultiplier,
+              .target_modifier_range = {1, 0.5},
+          },
+      }}},
+  };
+  std::vector<ModeledStrokeInput> inputs = {
+      {.elapsed_time = Duration32::Seconds(1.0)}};
+  InputModelerState finished_at_1_1 = {
+      .real_input_metrics = {.elapsed_time = Duration32::Seconds(1.0)},
+      .full_input_metrics = {.elapsed_time = Duration32::Seconds(1.0)},
+      .complete_elapsed_time = Duration32::Seconds(1.1),
+      .stable_input_count = 1,
+      .real_input_count = 1,
+      .inputs_are_finished = true,
+  };
+  InputModelerState finished_at_1_2 = finished_at_1_1;
+  finished_at_1_2.complete_elapsed_time = Duration32::Seconds(1.2);
+
+  // Before any non-empty update, no restart is needed.
+  modeler.StartStroke(&brush_tip, 1);
+  EXPECT_FALSE(modeler.NeedsToRestartBeforeUpdate(finished_at_1_2));
+
+  // After an update mid-animation (0.1s < 0.5s), advancing to 0.2s needs a
+  // restart until `RestartStroke()` clears the recorded timestamp.
+  modeler.UpdateStroke(finished_at_1_1, inputs);
+  ASSERT_TRUE(modeler.NeedsToRestartBeforeUpdate(finished_at_1_2));
+  modeler.RestartStroke();
+  EXPECT_FALSE(modeler.NeedsToRestartBeforeUpdate(finished_at_1_2));
+
+  // Starting a new stroke on the reused modeler also clears the recorded
+  // timestamp so the first update of the new stroke does not trigger a restart.
+  modeler.UpdateStroke(finished_at_1_1, inputs);
+  ASSERT_TRUE(modeler.NeedsToRestartBeforeUpdate(finished_at_1_2));
+  modeler.StartStroke(&brush_tip, 1);
+  EXPECT_FALSE(modeler.NeedsToRestartBeforeUpdate(finished_at_1_2));
+}
+
 class BrushTipModelerSourceParamTest
     : public testing::TestWithParam<BrushBehavior::Source> {};
 

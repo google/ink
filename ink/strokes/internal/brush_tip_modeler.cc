@@ -189,6 +189,13 @@ Duration32 TimeSinceLastInput(const InputModelerState& input_modeler_state) {
          input_modeler_state.full_input_metrics.elapsed_time;
 }
 
+Duration32 EffectiveTimeSinceStrokeEnd(
+    const InputModelerState& input_modeler_state) {
+  return input_modeler_state.inputs_are_finished
+             ? TimeSinceLastInput(input_modeler_state)
+             : Duration32::Zero();
+}
+
 }  // namespace
 
 void BrushTipModeler::StartStroke(const BrushTip* absl_nonnull brush_tip,
@@ -209,6 +216,7 @@ void BrushTipModeler::StartStroke(const BrushTip* absl_nonnull brush_tip,
   // These fields will be updated as the stroke progresses.
   input_index_for_next_fixed_state_ = 0;
   last_fixed_modeled_tip_state_metrics_.reset();
+  last_time_since_stroke_end_.reset();
   saved_tip_states_.clear();
   new_fixed_tip_state_count_ = 0;
 
@@ -417,6 +425,8 @@ void BrushTipModeler::UpdateStroke(
 
   saved_tip_states_.clear();
   if (inputs.empty()) return;
+  last_time_since_stroke_end_ =
+      EffectiveTimeSinceStrokeEnd(input_modeler_state);
 
   InputMetrics max_fixed_metrics =
       CalculateMaxFixedInputMetrics(input_modeler_state, inputs);
@@ -491,6 +501,7 @@ void BrushTipModeler::RestartStroke() {
 
   input_index_for_next_fixed_state_ = 0;
   last_fixed_modeled_tip_state_metrics_.reset();
+  last_time_since_stroke_end_.reset();
   saved_tip_states_.clear();
   new_fixed_tip_state_count_ = 0;
 
@@ -520,11 +531,13 @@ bool BrushTipModeler::HasUnfinishedTimeBehaviors(
                   time_since_stroke_end_behavior_upper_bound_);
 }
 
-bool BrushTipModeler::NeedsToRestartBeforeNextUpdate(
+bool BrushTipModeler::NeedsToRestartBeforeUpdate(
     const InputModelerState& input_modeler_state) const {
-  return input_modeler_state.inputs_are_finished &&
-         TimeSinceLastInput(input_modeler_state) <
-             time_since_stroke_end_behavior_upper_bound_;
+  if (!last_time_since_stroke_end_.has_value()) return false;
+  return *last_time_since_stroke_end_ <
+             time_since_stroke_end_behavior_upper_bound_ &&
+         EffectiveTimeSinceStrokeEnd(input_modeler_state) >
+             *last_time_since_stroke_end_;
 }
 
 InputMetrics BrushTipModeler::CalculateMaxFixedInputMetrics(

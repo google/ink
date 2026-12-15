@@ -29,8 +29,10 @@
 #include "absl/strings/string_view.h"
 #include "absl/types/span.h"
 #include "ink/brush/brush.h"
+#include "ink/brush/brush_behavior.h"
 #include "ink/brush/brush_family.h"
 #include "ink/brush/brush_paint.h"
+#include "ink/brush/brush_tip.h"
 #include "ink/brush/type_matchers.h"
 #include "ink/color/color.h"
 #include "ink/geometry/angle.h"
@@ -889,6 +891,209 @@ TEST(InProgressStrokeTest, CopyToStrokeOmitUnneededAttributes) {
   EXPECT_THAT(
       finished_stroke.GetShape().Bounds(),
       EnvelopeNear(Rect::FromTwoPoints({-0.875, 0.125}, {4.868, 3.875}), 0.01));
+}
+
+Brush CreateTestBrushWithBehavior(BrushBehavior behavior,
+                                  float brush_size = 8.0f) {
+  absl::StatusOr<BrushFamily> family =
+      BrushFamily::Create(BrushTip{.behaviors = {std::move(behavior)}}, {});
+  ABSL_CHECK_OK(family);
+  absl::StatusOr<Brush> brush =
+      Brush::Create(*family, Color::Black(), brush_size, /*epsilon=*/0.01f);
+  ABSL_CHECK_OK(brush);
+  return *brush;
+}
+
+TEST(InProgressStrokeTest, FinishInputsNeedsUpdateLifecycle) {
+  InProgressStroke stroke;
+  stroke.FinishInputs();
+  EXPECT_FALSE(stroke.NeedsUpdate());
+
+  stroke.Start(CreateCircularTestBrush());
+  EXPECT_FALSE(stroke.NeedsUpdate());
+  stroke.Clear();
+  stroke.FinishInputs();
+  EXPECT_FALSE(stroke.NeedsUpdate());
+
+  // Finishing an empty started stroke marks an update as needed until
+  // `UpdateShape` succeeds.
+  stroke.Start(CreateCircularTestBrush());
+  ASSERT_THAT(stroke.UpdateShape(Duration32::Seconds(0.1)), IsOk());
+  ASSERT_FALSE(stroke.NeedsUpdate());
+  ASSERT_FALSE(stroke.ChangesWithTime());
+
+  stroke.FinishInputs();
+  EXPECT_TRUE(stroke.NeedsUpdate());
+  EXPECT_FALSE(stroke.ChangesWithTime());
+
+  // A failing `UpdateShape` leaves the finish pending.
+  EXPECT_THAT(stroke.UpdateShape(Duration32::Seconds(0.05)),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_TRUE(stroke.NeedsUpdate());
+
+  ASSERT_THAT(stroke.UpdateShape(Duration32::Seconds(0.1)), IsOk());
+  EXPECT_FALSE(stroke.NeedsUpdate());
+
+  // Calling `FinishInputs` again is idempotent and does not request another
+  // update.
+  stroke.FinishInputs();
+  EXPECT_FALSE(stroke.NeedsUpdate());
+}
+
+TEST(InProgressStrokeTest,
+     FinishInputsAfterUpdateClearsPreviouslyProcessedPredictedInputs) {
+  Brush brush = CreateCircularTestBrush();
+  absl::StatusOr<StrokeInputBatch> real_inputs = StrokeInputBatch::Create({
+      {.position = {0, 0}, .elapsed_time = Duration32::Seconds(0.0)},
+      {.position = {10, 0}, .elapsed_time = Duration32::Seconds(0.1)},
+  });
+  ASSERT_THAT(real_inputs, IsOk());
+  absl::StatusOr<StrokeInputBatch> predicted_inputs = StrokeInputBatch::Create({
+      {.position = {30, 0}, .elapsed_time = Duration32::Seconds(0.2)},
+  });
+  ASSERT_THAT(predicted_inputs, IsOk());
+
+  InProgressStroke stroke;
+  stroke.Start(brush);
+  ASSERT_THAT(stroke.EnqueueInputs(*real_inputs, *predicted_inputs), IsOk());
+  ASSERT_THAT(stroke.UpdateShape(Duration32::Seconds(0.1)), IsOk());
+  ASSERT_EQ(stroke.PredictedInputCount(), 1);
+  ASSERT_FALSE(stroke.NeedsUpdate());
+  ASSERT_TRUE(stroke.GetMeshBounds(0).AsRect().has_value());
+  ASSERT_GT(stroke.GetMeshBounds(0).AsRect()->XMax(), 25.0f);
+
+  stroke.FinishInputs();
+  EXPECT_TRUE(stroke.NeedsUpdate());
+  ASSERT_THAT(stroke.UpdateShape(Duration32::Seconds(0.1)), IsOk());
+  EXPECT_FALSE(stroke.NeedsUpdate());
+  EXPECT_EQ(stroke.RealInputCount(), 2);
+  EXPECT_EQ(stroke.PredictedInputCount(), 0);
+  EXPECT_EQ(stroke.InputCount(), 2);
+  ASSERT_TRUE(stroke.GetMeshBounds(0).AsRect().has_value());
+  EXPECT_LT(stroke.GetMeshBounds(0).AsRect()->XMax(), 15.0f);
+
+  // Should match explicitly clearing the prediction with an empty enqueue
+  // before finishing.
+  InProgressStroke cleared_with_empty_enqueue;
+  cleared_with_empty_enqueue.Start(brush);
+  ASSERT_THAT(
+      cleared_with_empty_enqueue.EnqueueInputs(*real_inputs, *predicted_inputs),
+      IsOk());
+  ASSERT_THAT(cleared_with_empty_enqueue.UpdateShape(Duration32::Seconds(0.1)),
+              IsOk());
+  ASSERT_THAT(cleared_with_empty_enqueue.EnqueueInputs({}, {}), IsOk());
+  cleared_with_empty_enqueue.FinishInputs();
+  ASSERT_THAT(cleared_with_empty_enqueue.UpdateShape(Duration32::Seconds(0.1)),
+              IsOk());
+  EXPECT_THAT(stroke.CopyToStroke().GetShape(),
+              PartitionedMeshDeepEq(
+                  cleared_with_empty_enqueue.CopyToStroke().GetShape()));
+}
+
+TEST(InProgressStrokeTest,
+     FinishInputsAfterUpdateAppliesTimeFromInputToStrokeEndBehavior) {
+  Brush brush = CreateTestBrushWithBehavior(BrushBehavior{{
+      BrushBehavior::SourceNode{
+          .source = BrushBehavior::Source::kTimeFromInputToStrokeEndInSeconds,
+          .source_out_of_range_behavior = BrushBehavior::OutOfRange::kRepeat,
+          .source_value_range = {0.0f, 0.5f},
+      },
+      BrushBehavior::TargetNode{
+          .target = BrushBehavior::Target::kSizeMultiplier,
+          .target_modifier_range = {0.5f, 1.5f},
+      },
+  }});
+  absl::StatusOr<StrokeInputBatch> inputs = StrokeInputBatch::Create({
+      {.position = {0, 0}, .elapsed_time = Duration32::Seconds(0.0)},
+      {.position = {30, 0}, .elapsed_time = Duration32::Seconds(0.4)},
+      {.position = {60, 0}, .elapsed_time = Duration32::Seconds(0.8)},
+  });
+  ASSERT_THAT(inputs, IsOk());
+
+  InProgressStroke stroke;
+  stroke.Start(brush);
+  ASSERT_THAT(stroke.EnqueueInputs(*inputs, {}), IsOk());
+  ASSERT_THAT(stroke.UpdateShape(Duration32::Seconds(1.1)), IsOk());
+  ASSERT_FALSE(stroke.ChangesWithTime());
+  Stroke unfinished_copy = stroke.CopyToStroke();
+
+  stroke.FinishInputs();
+  EXPECT_TRUE(stroke.NeedsUpdate());
+  ASSERT_THAT(stroke.UpdateShape(Duration32::Seconds(1.1)), IsOk());
+  EXPECT_FALSE(stroke.NeedsUpdate());
+
+  InProgressStroke expected;
+  expected.Start(brush);
+  ASSERT_THAT(expected.EnqueueInputs(*inputs, {}), IsOk());
+  expected.FinishInputs();
+  ASSERT_THAT(expected.UpdateShape(Duration32::Seconds(1.1)), IsOk());
+
+  EXPECT_THAT(stroke.CopyToStroke().GetShape(),
+              PartitionedMeshDeepEq(expected.CopyToStroke().GetShape()));
+  EXPECT_THAT(stroke.CopyToStroke().GetShape(),
+              Not(PartitionedMeshDeepEq(unfinished_copy.GetShape())));
+}
+
+TEST(InProgressStrokeTest,
+     FinishInputsAfterPausePastTimeSinceStrokeEndUpdatesEntireStroke) {
+  Brush brush = CreateTestBrushWithBehavior(BrushBehavior{{
+      BrushBehavior::SourceNode{
+          .source = BrushBehavior::Source::kTimeSinceStrokeEndInSeconds,
+          .source_out_of_range_behavior = BrushBehavior::OutOfRange::kClamp,
+          .source_value_range = {0.0f, 0.5f},
+      },
+      BrushBehavior::TargetNode{
+          .target = BrushBehavior::Target::kSizeMultiplier,
+          .target_modifier_range = {1.0f, 0.5f},
+      },
+  }});
+  absl::StatusOr<StrokeInputBatch> inputs = StrokeInputBatch::Create({
+      {.position = {0, 0}, .elapsed_time = Duration32::Seconds(0.0)},
+      {.position = {20, 0}, .elapsed_time = Duration32::Seconds(1.0)},
+      {.position = {20, 20}, .elapsed_time = Duration32::Seconds(2.0)},
+  });
+  ASSERT_THAT(inputs, IsOk());
+
+  InProgressStroke expected;
+  expected.Start(brush);
+  ASSERT_THAT(expected.EnqueueInputs(*inputs, {}), IsOk());
+  expected.FinishInputs();
+  ASSERT_THAT(expected.UpdateShape(Duration32::Seconds(2.6)), IsOk());
+  Stroke expected_stroke = expected.CopyToStroke();
+
+  // Case 1: `UpdateShape` already advanced past the behavior upper bound
+  // before `FinishInputs` was called, so `ChangesWithTime()` is false.
+  InProgressStroke paused_before_finish;
+  paused_before_finish.Start(brush);
+  ASSERT_THAT(paused_before_finish.EnqueueInputs(*inputs, {}), IsOk());
+  ASSERT_THAT(paused_before_finish.UpdateShape(Duration32::Seconds(2.0)),
+              IsOk());
+  ASSERT_THAT(paused_before_finish.UpdateShape(Duration32::Seconds(2.6)),
+              IsOk());
+  ASSERT_FALSE(paused_before_finish.ChangesWithTime());
+  Stroke unfinished_stroke = paused_before_finish.CopyToStroke();
+
+  paused_before_finish.FinishInputs();
+  EXPECT_TRUE(paused_before_finish.NeedsUpdate());
+  ASSERT_THAT(paused_before_finish.UpdateShape(Duration32::Seconds(2.6)),
+              IsOk());
+  EXPECT_FALSE(paused_before_finish.NeedsUpdate());
+  EXPECT_THAT(paused_before_finish.CopyToStroke().GetShape(),
+              PartitionedMeshDeepEq(expected_stroke.GetShape()));
+  EXPECT_THAT(paused_before_finish.CopyToStroke().GetShape(),
+              Not(PartitionedMeshDeepEq(unfinished_stroke.GetShape())));
+
+  // Case 2: `FinishInputs` is called after `UpdateShape` at the last input,
+  // then `UpdateShape` jumps directly to infinity (e.g. forced completion).
+  InProgressStroke jumped_to_infinite;
+  jumped_to_infinite.Start(brush);
+  ASSERT_THAT(jumped_to_infinite.EnqueueInputs(*inputs, {}), IsOk());
+  ASSERT_THAT(jumped_to_infinite.UpdateShape(Duration32::Seconds(2.0)), IsOk());
+  jumped_to_infinite.FinishInputs();
+  ASSERT_THAT(jumped_to_infinite.UpdateShape(Duration32::Infinite()), IsOk());
+  EXPECT_FALSE(jumped_to_infinite.NeedsUpdate());
+  EXPECT_THAT(jumped_to_infinite.CopyToStroke().GetShape(),
+              PartitionedMeshDeepEq(expected_stroke.GetShape()));
 }
 
 }  // namespace

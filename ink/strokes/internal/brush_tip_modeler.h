@@ -95,8 +95,8 @@ class BrushTipModeler {
   // states and resetting all stateful behaviors.
   //
   // This should be called just before calling `UpdateStroke()` if and only if
-  // `NeedsToRestartBeforeNextUpdate()` returned true just after the previous
-  // call to `UpdateStroke()`.  The `StrokeShapeBuilder` class handles this
+  // `NeedsToRestartBeforeUpdate()` returns true for the upcoming
+  // `InputModelerState`. The `StrokeShapeBuilder` class handles this
   // automatically.
   //
   // CHECK-fails if `StartStroke()` hasn't been called at least once since this
@@ -109,11 +109,12 @@ class BrushTipModeler {
   bool HasUnfinishedTimeBehaviors(
       const InputModelerState& input_modeler_state) const;
 
-  /// Returns true for a given input modeler state if `RestartStroke()` should
-  /// be called just prior to calling `UpdateStroke()` with the *next* input
-  /// modeler state, due to the brush tip having e.g. `kTimeSinceStrokeEnd`
-  /// behaviors.
-  bool NeedsToRestartBeforeNextUpdate(
+  // Returns true if `RestartStroke()` should be called just prior to calling
+  // `UpdateStroke()` with `input_modeler_state`, because the effective
+  // `kTimeSinceStrokeEndInSeconds` value has advanced past the value used by
+  // the previous non-empty `UpdateStroke()` while still within a behavior's
+  // active range.
+  bool NeedsToRestartBeforeUpdate(
       const InputModelerState& input_modeler_state) const;
 
   // Returns tip states that have become fixed as a result of the most recent
@@ -189,6 +190,11 @@ class BrushTipModeler {
   // tip state.  If emitting particles, these values will generally be different
   // from those in `*last_fixed_input_`.
   std::optional<InputMetrics> last_fixed_modeled_tip_state_metrics_;
+  // The effective `kTimeSinceStrokeEndInSeconds` value (`Duration32::Zero()`
+  // while inputs are unfinished, or time since the last modeled input once
+  // finished) seen on the most recent non-empty `UpdateStroke()` since
+  // `StartStroke()` or `RestartStroke()`.
+  std::optional<Duration32> last_time_since_stroke_end_;
 
   std::vector<BrushTipState> saved_tip_states_;
   // The number of `BrushTipState` at the start of `saved_tip_states_` that are

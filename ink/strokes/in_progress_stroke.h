@@ -172,8 +172,8 @@ class InProgressStroke {
   //     active (which can be true even after inputs are finished), returns
   //     true.
   //   * If there are no active animation behaviors, but there are pending
-  //     inputs from an `EnqueueInputs()` call that have not yet been consumed
-  //     by a call to `UpdateShape()`, returns true.
+  //     inputs from an `EnqueueInputs()` call or a `FinishInputs()` call that
+  //     have not yet been consumed by a call to `UpdateShape()`, returns true.
   //   * Otherwise, returns false.
   //
   // Once `InputsAreFinished()` returns true and this method returns false, the
@@ -307,6 +307,10 @@ class InProgressStroke {
   // Whether `UpdateShape` might be needed due to a prior call to
   // `EnqueueInputs`.
   bool HasQueuedInputs() const;
+
+  // Whether `FinishInputs()` has been called since `Start()`, and has not yet
+  // been propagated to `input_modeler_` by a call to `UpdateShape()`.
+  bool HasPendingFinishInputs() const;
 
   std::optional<Brush> brush_;
   // Real and predicted inputs that have been queued by calls to

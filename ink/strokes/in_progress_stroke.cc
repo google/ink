@@ -126,6 +126,11 @@ bool InProgressStroke::HasQueuedInputs() const {
          (queued_inputs_since_last_update_shape_ && PredictedInputCount() > 0);
 }
 
+bool InProgressStroke::HasPendingFinishInputs() const {
+  return brush_.has_value() && inputs_are_finished_ &&
+         !input_modeler_.GetState().inputs_are_finished;
+}
+
 absl::Status InProgressStroke::UpdateShape(Duration32 current_elapsed_time) {
   return UpdateShapeInternal(current_elapsed_time,
                              /*first_changed_index_offsets=*/nullptr);
@@ -147,7 +152,7 @@ absl::Status InProgressStroke::UpdateShapeInternal(
   if (first_changed_index_offsets != nullptr) {
     first_changed_index_offsets->clear();
   }
-  if (HasQueuedInputs()) {
+  if (HasQueuedInputs() || HasPendingFinishInputs()) {
     // Erase any old predicted inputs.
     processed_inputs_.Erase(real_input_count_);
   } else if (!ChangesWithTime()) {
@@ -192,7 +197,7 @@ absl::Status InProgressStroke::UpdateShapeInternal(
 }
 
 bool InProgressStroke::NeedsUpdate() const {
-  return HasQueuedInputs() || ChangesWithTime();
+  return HasQueuedInputs() || HasPendingFinishInputs() || ChangesWithTime();
 }
 
 bool InProgressStroke::ChangesWithTime() const {

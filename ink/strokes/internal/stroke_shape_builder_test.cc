@@ -248,6 +248,121 @@ TEST(StrokeShapeBuilderTest, RestartsStrokeForTimeSinceStrokeEndBehavior) {
                                 brush_epsilon * 2)));
 }
 
+TEST(StrokeShapeBuilderTest,
+     RestartsStrokeWhenFinishedMidTimeSinceStrokeEndBehavior) {
+  BrushCoat brush_coat = {BrushTip{
+      .behaviors = {BrushBehavior{{
+          BrushBehavior::SourceNode{
+              .source = BrushBehavior::Source::kTimeSinceStrokeEndInSeconds,
+              .source_value_range = {0, 0.5}},
+          BrushBehavior::TargetNode{
+              .target = BrushBehavior::Target::kSizeMultiplier,
+              .target_modifier_range = {1, 0.5}},
+      }}}}};
+
+  StrokeInputModeler input_modeler;
+  StrokeShapeBuilder builder;
+  float brush_size = 8;
+  float brush_epsilon = 0.01;
+  input_modeler.StartStroke(BrushFamily::DefaultInputModel(), brush_epsilon);
+  builder.StartStroke(brush_coat, brush_size, brush_epsilon);
+
+  absl::StatusOr<StrokeInputBatch> inputs = StrokeInputBatch::Create(
+      {{.position = {0, 0}, .elapsed_time = Duration32::Millis(0)},
+       {.position = {20, 0}, .elapsed_time = Duration32::Millis(1000)},
+       {.position = {20, 20}, .elapsed_time = Duration32::Millis(2000)}});
+  ASSERT_THAT(inputs, IsOk());
+  input_modeler.ExtendStroke(*inputs, {}, Duration32::Millis(2000));
+  builder.ExtendStroke(input_modeler);
+  ASSERT_THAT(builder.GetMeshBounds().AsRect(),
+              Optional(RectNear(Rect::FromTwoPoints({-4, -4}, {24, 24}),
+                                brush_epsilon * 2)));
+
+  // Finish the stroke when elapsed time is already 250ms past the last input.
+  // The entire stroke must restart immediately so fixed tip states shrink from
+  // size 8 to 6.
+  input_modeler.ExtendStroke({}, {}, Duration32::Millis(2250));
+  input_modeler.FinishStrokeInputs();
+  StrokeShapeUpdate update = builder.ExtendStroke(input_modeler);
+  EXPECT_EQ(update.first_index_offset, 0u);
+  EXPECT_THAT(update.region.AsRect(),
+              Optional(RectNear(Rect::FromTwoPoints({-4, -4}, {24, 24}),
+                                brush_epsilon * 2)));
+  EXPECT_THAT(builder.GetMeshBounds().AsRect(),
+              Optional(RectNear(Rect::FromTwoPoints({-3, -3}, {23, 23}),
+                                brush_epsilon * 2)));
+
+  // Repeating an update at the same elapsed time should not restart the whole
+  // stroke again (the initial endcap is not re-included in the update).
+  update = builder.ExtendStroke(input_modeler);
+  EXPECT_NE(update.first_index_offset, 0u);
+  if (std::optional<Rect> rect = update.region.AsRect(); rect.has_value()) {
+    EXPECT_GT(rect->XMin(), 0.0f);
+  }
+  EXPECT_THAT(builder.GetMeshBounds().AsRect(),
+              Optional(RectNear(Rect::FromTwoPoints({-3, -3}, {23, 23}),
+                                brush_epsilon * 2)));
+}
+
+TEST(StrokeShapeBuilderTest,
+     RestartsStrokeWhenFinishedPastTimeSinceStrokeEndBehavior) {
+  BrushCoat brush_coat = {BrushTip{
+      .behaviors = {BrushBehavior{{
+          BrushBehavior::SourceNode{
+              .source = BrushBehavior::Source::kTimeSinceStrokeEndInSeconds,
+              .source_value_range = {0, 0.5}},
+          BrushBehavior::TargetNode{
+              .target = BrushBehavior::Target::kSizeMultiplier,
+              .target_modifier_range = {1, 0.5}},
+      }}}}};
+
+  StrokeInputModeler input_modeler;
+  StrokeShapeBuilder builder;
+  float brush_size = 8;
+  float brush_epsilon = 0.01;
+  input_modeler.StartStroke(BrushFamily::DefaultInputModel(), brush_epsilon);
+  builder.StartStroke(brush_coat, brush_size, brush_epsilon);
+
+  absl::StatusOr<StrokeInputBatch> inputs = StrokeInputBatch::Create(
+      {{.position = {0, 0}, .elapsed_time = Duration32::Millis(0)},
+       {.position = {20, 0}, .elapsed_time = Duration32::Millis(1000)},
+       {.position = {20, 20}, .elapsed_time = Duration32::Millis(2000)}});
+  ASSERT_THAT(inputs, IsOk());
+  input_modeler.ExtendStroke(*inputs, {}, Duration32::Millis(2000));
+  builder.ExtendStroke(input_modeler);
+
+  // Advance past the 500ms behavior upper bound while inputs are still open;
+  // size stays at 8.
+  input_modeler.ExtendStroke({}, {}, Duration32::Millis(2600));
+  builder.ExtendStroke(input_modeler);
+  ASSERT_THAT(builder.GetMeshBounds().AsRect(),
+              Optional(RectNear(Rect::FromTwoPoints({-4, -4}, {24, 24}),
+                                brush_epsilon * 2)));
+
+  // Finish the stroke at 2600ms. Even though elapsed time is already past the
+  // behavior upper bound, the builder must restart once to shrink from 8 to 4.
+  input_modeler.FinishStrokeInputs();
+  StrokeShapeUpdate update = builder.ExtendStroke(input_modeler);
+  EXPECT_EQ(update.first_index_offset, 0u);
+  EXPECT_THAT(update.region.AsRect(),
+              Optional(RectNear(Rect::FromTwoPoints({-4, -4}, {24, 24}),
+                                brush_epsilon * 2)));
+  EXPECT_THAT(builder.GetMeshBounds().AsRect(),
+              Optional(RectNear(Rect::FromTwoPoints({-2, -2}, {22, 22}),
+                                brush_epsilon * 2)));
+
+  // Further time advances past the upper bound should not restart again.
+  input_modeler.ExtendStroke({}, {}, Duration32::Millis(3000));
+  update = builder.ExtendStroke(input_modeler);
+  EXPECT_NE(update.first_index_offset, 0u);
+  if (std::optional<Rect> rect = update.region.AsRect(); rect.has_value()) {
+    EXPECT_GT(rect->XMin(), 0.0f);
+  }
+  EXPECT_THAT(builder.GetMeshBounds().AsRect(),
+              Optional(RectNear(Rect::FromTwoPoints({-2, -2}, {22, 22}),
+                                brush_epsilon * 2)));
+}
+
 TEST(StrokeShapeBuilderTest, NonTexturedNonParticleBrushDoesNotHaveSurfaceUvs) {
   StrokeInputModeler input_modeler;
   StrokeShapeBuilder builder;
