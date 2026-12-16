@@ -46,8 +46,7 @@ inline constexpr uint32_t kMaxTextureLayers = 4;
 // LINT.ThenChange(
 //   ../../brush/brush_paint.cc:max_texture_layers,
 //   ../opengl/scoped_gl_state.h:max_texture_layers,
-//   ../webgpu/StrokeShader.wgsl:max_texture_layers,
-//   ../webgpu/webgpu_renderer.h:max_texture_layers
+//   ../webgpu/StrokeShader.wgsl:max_texture_layers
 // )
 
 // Per-layer texture metadata matching `struct TextureLayer` in
@@ -72,10 +71,7 @@ struct alignas(16) ShaderTextureLayer {
   friend bool operator==(const ShaderTextureLayer&,
                          const ShaderTextureLayer&) = default;
 };
-// LINT.ThenChange(
-//   ../webgpu/StrokeShader.wgsl:texture_layer,
-//   ../webgpu/webgpu_renderer.h:texture_layer
-// )
+// LINT.ThenChange(../webgpu/StrokeShader.wgsl:texture_layer)
 
 // `ShaderTextureLayer` and `Uniforms` are uploaded as raw bytes to GPU uniform
 // buffers, where WGSL uniform-address-space, Metal MSL, and GLSL `std140`
@@ -127,10 +123,7 @@ struct alignas(16) Uniforms {
   std::array<ShaderTextureLayer, kMaxTextureLayers> layers = {};
   // LINT.ThenChange(:max_texture_layers)
 };
-// LINT.ThenChange(
-//   ../webgpu/StrokeShader.wgsl:uniforms,
-//   ../webgpu/webgpu_renderer.h:uniforms
-// )
+// LINT.ThenChange(../webgpu/StrokeShader.wgsl:uniforms)
 
 // Verify WGSL, MSL, and GLSL `std140` uniform-buffer layout invariants for
 // `Uniforms` (see the alignment rules above the `ShaderTextureLayer` checks).

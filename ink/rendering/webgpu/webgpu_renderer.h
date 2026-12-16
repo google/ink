@@ -34,6 +34,8 @@
 #include "ink/brush/brush_paint.h"
 #include "ink/color/color.h"
 #include "ink/geometry/affine_transform.h"
+#include "ink/geometry/point.h"
+#include "ink/rendering/common/wgsl_shader_helpers.h"
 #include "ink/strokes/in_progress_stroke.h"
 #include "ink/strokes/stroke.h"
 
@@ -123,54 +125,6 @@ class WebGpuRenderer {
   wgpu::TextureFormat GetColorFormat() const { return color_format_; }
   std::optional<int> GetSampleCount() const { return sample_count_; }
 
-  // Per-layer texture metadata matching `struct TextureLayer` in
-  // `StrokeShader.wgsl`.
-  // LINT.IfChange(texture_layer)
-  struct alignas(16) ShaderTextureLayer {
-    uint32_t mapping_mode = 0;
-    uint32_t blend_mode = 0;
-    uint32_t stamping_animation_frames = 1;
-    uint32_t stamping_animation_rows = 1;
-    std::array<float, 4> stroke_to_uv_linear = {0.0f, 0.0f, 0.0f, 0.0f};
-    std::array<float, 2> stroke_to_uv_offset = {0.0f, 0.0f};
-    uint32_t stamping_animation_columns = 1;
-    uint32_t stamping_animation_repeat_mode =
-        static_cast<uint32_t>(BrushPaint::AnimationRepeatMode::kRestart);
-  };
-  // LINT.ThenChange(
-  //   StrokeShader.wgsl:texture_layer,
-  //   ../common/wgsl_shader_helpers.h:texture_layer
-  // )
-
-  // Uniform block matching `struct Uniforms` in `StrokeShader.wgsl`.
-  // LINT.IfChange(uniforms)
-  struct alignas(16) Uniforms {
-    std::array<float, 16> object_to_ndc_transform = {};
-    std::array<float, 4> object_to_canvas_linear = {};
-    std::array<float, 4> color_oklab = {};
-    std::array<float, 4> position_unpacking_transform = {};
-    std::array<float, 4> side_derivative_unpacking_transform = {};
-    std::array<float, 4> forward_derivative_unpacking_transform = {};
-    int32_t vertex_stride = 0;
-    uint32_t position_and_opacity_shift_offset = 0;
-    int32_t hcl_shift_offset = -1;
-    int32_t side_derivative_and_label_offset = -1;
-    int32_t forward_derivative_and_label_offset = -1;
-    int32_t surface_uv_and_paint_animation_offset_offset = -1;
-    uint32_t texture_layer_count = 0;
-    float paint_animation_progress = 0.0f;
-    // Unused in the WebGPU renderer; only used by the OpenGL renderer.
-    uint32_t unused_encode_output_as_srgb = 0;
-    uint32_t padding0 = 0;
-    uint32_t padding1 = 0;
-    uint32_t padding2 = 0;
-    std::array<ShaderTextureLayer, 4> layers = {};
-  };
-  // LINT.ThenChange(
-  //   StrokeShader.wgsl:uniforms,
-  //   ../common/wgsl_shader_helpers.h:uniforms
-  // )
-
  private:
   WebGpuRenderer(
       wgpu::Device device,
@@ -196,10 +150,6 @@ class WebGpuRenderer {
                               size_t index_stride, uint32_t index_count,
                               wgpu::RenderPassEncoder& render_pass);
   absl::Status EnsureActiveRenderPass(absl::string_view caller) const;
-
-  // LINT.IfChange(max_texture_layers)
-  static constexpr uint32_t kMaxTextureLayers = 4;
-  // LINT.ThenChange(StrokeShader.wgsl:max_texture_layers)
 
   wgpu::Device device_;
   absl_nullable std::shared_ptr<const WebGpuTextureStore> texture_store_;

@@ -72,10 +72,7 @@ struct TextureLayer {
   stampingAnimationColumns: u32,
   stampingAnimationRepeatMode: u32,
 };
-// LINT.ThenChange(
-//   ../common/wgsl_shader_helpers.h:texture_layer,
-//   webgpu_renderer.h:texture_layer
-// )
+// LINT.ThenChange(../common/wgsl_shader_helpers.h:texture_layer)
 
 // LINT.IfChange(max_texture_layers)
 const MAX_TEXTURE_LAYERS = 4u;
@@ -83,7 +80,6 @@ const MAX_TEXTURE_LAYERS = 4u;
 //   :texture_layer_bindings,
 //   ../common/wgsl_shader_helpers.h:max_texture_layers,
 //   ../opengl/scoped_gl_state.h:max_texture_layers,
-//   webgpu_renderer.h:max_texture_layers,
 //   ../../brush/brush_paint.cc:max_texture_layers
 // )
 
@@ -147,10 +143,7 @@ struct Uniforms {
   // ===========================================================================
   layers: array<TextureLayer, MAX_TEXTURE_LAYERS>,
 }
-// LINT.ThenChange(
-//   ../common/wgsl_shader_helpers.h:uniforms,
-//   webgpu_renderer.h:uniforms
-// )
+// LINT.ThenChange(../common/wgsl_shader_helpers.h:uniforms)
 
 @group(0) @binding(0) var<uniform> uniforms: Uniforms;
 @group(0) @binding(1) var<storage, read> vertices: array<f32>;
@@ -168,10 +161,7 @@ struct Uniforms {
 // LINT.IfChange(texture_mapping_modes)
 const TEXTURE_MAPPING_MODE_TILING: u32 = 0u;
 const TEXTURE_MAPPING_MODE_STAMPING: u32 = 1u;
-// LINT.ThenChange(
-//   ../common/wgsl_shader_helpers.cc:texture_mapping_modes,
-//   webgpu_renderer.cc:texture_mapping_modes
-// )
+// LINT.ThenChange(../common/wgsl_shader_helpers.cc:texture_mapping_modes)
 
 const ANIMATION_REPEAT_MODE_RESTART: u32 = 0u;
 const ANIMATION_REPEAT_MODE_REVERSE: u32 = 1u;

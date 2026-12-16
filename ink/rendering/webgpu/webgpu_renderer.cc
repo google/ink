@@ -24,11 +24,9 @@
 #include <memory>
 #include <optional>
 #include <utility>
-#include <variant>
 #include <vector>
 
 #include "absl/base/nullability.h"
-#include "absl/functional/overload.h"
 #include "absl/log/absl_log.h"
 #include "absl/status/status.h"
 #include "absl/status/status_macros.h"
@@ -40,17 +38,15 @@
 #include "ink/brush/brush.h"
 #include "ink/brush/brush_coat.h"
 #include "ink/brush/brush_paint.h"
-#include "ink/brush/color_function.h"
 #include "ink/color/color.h"
 #include "ink/geometry/affine_transform.h"
 #include "ink/geometry/mesh.h"
 #include "ink/geometry/mesh_format.h"
-#include "ink/geometry/mesh_packing_types.h"
 #include "ink/geometry/mutable_mesh.h"
 #include "ink/geometry/partitioned_mesh.h"
 #include "ink/geometry/point.h"
 #include "ink/rendering/common/stroke_attribute_helpers.h"
-#include "ink/rendering/common/tiling_texture_transform.h"
+#include "ink/rendering/common/wgsl_shader_helpers.h"
 #include "ink/rendering/webgpu/embedded_shaders.h"
 #include "ink/strokes/in_progress_stroke.h"
 #include "ink/strokes/input/stroke_input_batch.h"
@@ -62,47 +58,6 @@ namespace ink::rendering::webgpu {
 namespace {
 
 using ::ink::strokes_internal::StrokeVertex;
-
-// LINT.IfChange(texture_mapping_modes)
-constexpr uint32_t kTextureMappingModeTiling = 0;
-constexpr uint32_t kTextureMappingModeStamping = 1;
-// LINT.ThenChange(StrokeShader.wgsl:texture_mapping_modes)
-
-std::array<float, 16> AffineTransformToMat4(const AffineTransform& t) {
-  return {
-      t.M00(), t.M01(), 0.0f, 0.0f,  // Column 0
-      t.M10(), t.M11(), 0.0f, 0.0f,  // Column 1
-      0.0f,    0.0f,    1.0f, 0.0f,  // Column 2
-      t.M20(), t.M21(), 0.0f, 1.0f,  // Column 3
-  };
-}
-
-std::array<float, 4> AffineTransformLinearToVec4(const AffineTransform& t) {
-  return {t.M00(), t.M01(), t.M10(), t.M11()};
-}
-
-Color EvaluateCoatColor(const Brush& brush, const BrushPaint& paint) {
-  return ColorFunction::ApplyAll(paint.color_functions, brush.GetColor());
-}
-
-std::array<float, 4> MakeColorOklabUniform(const Color& color) {
-  Color::OklabFloat oklab = color.AsOklab();
-  return {oklab.ok_L, oklab.ok_a, oklab.ok_b, oklab.alpha};
-}
-
-std::array<float, 4> GetMeshUnpackingTransform(const Mesh& mesh,
-                                               int attribute_index) {
-  if (attribute_index < 0) return {0.0f, 0.0f, 0.0f, 0.0f};
-  const MeshAttributeCodingParams& params =
-      mesh.VertexAttributeUnpackingParams(attribute_index);
-  if (params.components.Size() < 2) return {0.0f, 0.0f, 0.0f, 0.0f};
-  return {
-      params.components[0].offset,
-      params.components[0].scale,
-      params.components[1].offset,
-      params.components[1].scale,
-  };
-}
 
 wgpu::AddressMode ToWgpuAddressMode(BrushPaint::TextureWrap wrap) {
   switch (wrap) {
@@ -419,53 +374,6 @@ absl::StatusOr<WebGpuRenderer> WebGpuRenderer::Create(
 }
 
 namespace {
-struct TextureLayerParams {
-  absl::string_view client_id;
-  BrushPaint::TextureWrap wrap_x = BrushPaint::TextureWrap::kRepeat;
-  BrushPaint::TextureWrap wrap_y = BrushPaint::TextureWrap::kRepeat;
-  WebGpuRenderer::ShaderTextureLayer shader_params{};
-};
-
-TextureLayerParams TextureToLayoutParams(
-    const BrushPaint::TilingTexture& tiling, float brush_size,
-    Point first_input_pos, Point last_input_pos) {
-  AffineTransform stroke_to_uv = ComputeTilingStrokeToUvTransform(
-      tiling, brush_size, first_input_pos, last_input_pos);
-  return {
-      .client_id = tiling.client_texture_id,
-      .wrap_x = tiling.wrap_x,
-      .wrap_y = tiling.wrap_y,
-      .shader_params = {
-          .mapping_mode = kTextureMappingModeTiling,
-          .blend_mode = static_cast<uint32_t>(tiling.blend_mode),
-          .stroke_to_uv_linear = {stroke_to_uv.M00(), stroke_to_uv.M01(),
-                                  stroke_to_uv.M10(), stroke_to_uv.M11()},
-          .stroke_to_uv_offset = {stroke_to_uv.M20(), stroke_to_uv.M21()},
-      },
-  };
-}
-
-TextureLayerParams TextureToLayoutParams(
-    const BrushPaint::StampingTexture& stamping) {
-  return {
-      .client_id = stamping.client_texture_id,
-      .wrap_x = BrushPaint::TextureWrap::kClamp,
-      .wrap_y = BrushPaint::TextureWrap::kClamp,
-      .shader_params = {
-          .mapping_mode = kTextureMappingModeStamping,
-          .blend_mode = static_cast<uint32_t>(stamping.blend_mode),
-          .stamping_animation_frames =
-              static_cast<uint32_t>(stamping.animation_frames),
-          .stamping_animation_rows =
-              static_cast<uint32_t>(stamping.animation_rows),
-          .stamping_animation_columns =
-              static_cast<uint32_t>(stamping.animation_columns),
-          .stamping_animation_repeat_mode =
-              static_cast<uint32_t>(stamping.animation_repeat_mode),
-      },
-  };
-}
-
 struct CachedMeshBuffers {
   wgpu::Device device;
   wgpu::Buffer vertex_buffer;
@@ -579,17 +487,8 @@ absl::Status WebGpuRenderer::EncodeMeshDraw(
         break;
       }
 
-      TextureLayerParams params = std::visit(
-          absl::Overload{
-              [&](const BrushPaint::TilingTexture& tiling) {
-                return TextureToLayoutParams(tiling, brush_size,
-                                             first_input_pos, last_input_pos);
-              },
-              [](const BrushPaint::StampingTexture& stamping) {
-                return TextureToLayoutParams(stamping);
-              },
-          },
-          layer);
+      TextureLayerParams params = TextureToLayoutParams(
+          layer, brush_size, first_input_pos, last_input_pos);
       if (params.client_id.empty()) continue;
       wgpu::Texture tex = texture_store_->GetTexture(params.client_id);
       if (tex == nullptr) {
@@ -675,6 +574,13 @@ absl::Status WebGpuRenderer::Draw(const InProgressStroke& in_progress_stroke,
   const StrokeInputBatch& inputs = in_progress_stroke.GetInputs();
   Point first_pos = inputs.Get(0).position;
   Point last_pos = inputs.Get(in_progress_stroke.InputCount() - 1).position;
+  bool supports_discard =
+      depth_stencil_format_ != wgpu::TextureFormat::Undefined;
+  bool request_shader_aa = !sample_count_.has_value();
+  std::array<float, 16> object_to_ndc_mat =
+      AffineTransformToMat4(canvas_to_ndc * object_to_canvas);
+  std::array<float, 4> object_to_canvas_linear =
+      AffineTransformLinearToVec4(object_to_canvas);
 
   uint32_t coat_count = in_progress_stroke.BrushCoatCount();
   absl::Span<const BrushCoat> coats = brush->GetCoats();
@@ -684,85 +590,52 @@ absl::Status WebGpuRenderer::Draw(const InProgressStroke& in_progress_stroke,
     const MutableMesh& mesh = in_progress_stroke.GetMesh(coat_index);
     if (mesh.TriangleCount() == 0 || mesh.VertexCount() == 0) continue;
 
-    const MeshFormat& format = in_progress_stroke.GetMeshFormat(coat_index);
-    StrokeVertex::FormatAttributeIndices attribute_indices =
-        StrokeVertex::kFullFormatAttributeIndices;
+    absl::Span<const std::byte> raw_vertex_data = mesh.RawVertexData();
+    absl::Span<const std::byte> raw_index_data = mesh.RawIndexData();
+    if (raw_vertex_data.empty() || raw_index_data.empty()) continue;
+
+    std::optional<CoatDrawPlan> plan = CoatDrawPlan::Create(
+        coats[coat_index], {.supports_self_overlap_discard = supports_discard,
+                            .request_shader_aa = request_shader_aa});
+    if (!plan.has_value()) continue;
+
     StrokeAttributeTypesAndOffsets offsets =
-        GetInProgressStrokeAttributeTypesAndOffsets(format, attribute_indices);
-    if (offsets.position_and_opacity_shift.offset < 0) continue;
+        GetInProgressStrokeAttributeTypesAndOffsets(
+            in_progress_stroke.GetMeshFormat(coat_index),
+            StrokeVertex::kFullFormatAttributeIndices);
+    float paint_animation_progress =
+        CalculateCurrentAnimationPhaseForBrushPaint(
+            animator_clock_state, brush->GetFamily(), plan->Paint(),
+            inputs.GetBasePaintAnimationPhase());
+    std::optional<Uniforms> uniforms = MakeCoatUniforms({
+        .brush = *brush,
+        .paint = plan->Paint(),
+        .attribute_offsets = offsets,
+        .vertex_stride = -static_cast<int32_t>(mesh.VertexStride()),
+        .object_to_ndc_transform = object_to_ndc_mat,
+        .object_to_canvas_linear = object_to_canvas_linear,
+        .paint_animation_progress = paint_animation_progress,
+        .request_shader_aa = request_shader_aa,
+    });
+    if (!uniforms.has_value()) continue;
 
-    for (const BrushPaint& paint : coats[coat_index].paint_preferences) {
-      if (paint.self_overlap == BrushPaint::SelfOverlap::kDiscard &&
-          depth_stencil_format_ == wgpu::TextureFormat::Undefined) {
-        continue;
-      }
+    wgpu::Buffer vertex_buffer = CreateAndUploadBuffer(
+        device_, wgpu::BufferUsage::Storage, raw_vertex_data.data(),
+        raw_vertex_data.size(), /*min_size=*/16);
+    wgpu::Buffer index_buffer = CreateAndUploadBuffer(
+        device_, wgpu::BufferUsage::Index, raw_index_data.data(),
+        raw_index_data.size(), /*min_size=*/4);
+    uint32_t index_count = static_cast<uint32_t>(mesh.TriangleCount()) * 3;
 
-      bool request_shader_aa = !sample_count_.has_value();
-      uint32_t position_offset =
-          static_cast<uint32_t>(offsets.position_and_opacity_shift.offset);
-      int32_t hcl_offset =
-          offsets.hcl_shift.has_value() ? offsets.hcl_shift->offset : -1;
-      int32_t side_offset =
-          request_shader_aa ? offsets.side_derivative_and_label.offset : -1;
-      int32_t forward_offset =
-          request_shader_aa ? offsets.forward_derivative_and_label.offset : -1;
-      int32_t surface_offset =
-          offsets.surface_uv_and_paint_animation_offset.has_value()
-              ? offsets.surface_uv_and_paint_animation_offset->offset
-              : -1;
-
-      Color coat_color = EvaluateCoatColor(*brush, paint);
-      float paint_animation_progress =
-          CalculateCurrentAnimationPhaseForBrushPaint(
-              animator_clock_state, brush->GetFamily(), paint,
-              inputs.GetBasePaintAnimationPhase());
-      Uniforms uniforms{
-          .object_to_ndc_transform =
-              AffineTransformToMat4(canvas_to_ndc * object_to_canvas),
-          .object_to_canvas_linear =
-              AffineTransformLinearToVec4(object_to_canvas),
-          .color_oklab = MakeColorOklabUniform(coat_color),
-          .position_unpacking_transform = {0.0f, 0.0f, 0.0f, 0.0f},
-          .side_derivative_unpacking_transform = {0.0f, 0.0f, 0.0f, 0.0f},
-          .forward_derivative_unpacking_transform = {0.0f, 0.0f, 0.0f, 0.0f},
-          .vertex_stride = -static_cast<int32_t>(mesh.VertexStride()),
-          .position_and_opacity_shift_offset = position_offset,
-          .hcl_shift_offset = hcl_offset,
-          // Not set until after stencil pass.
-          .side_derivative_and_label_offset = -1,
-          .forward_derivative_and_label_offset = -1,
-          .surface_uv_and_paint_animation_offset_offset = surface_offset,
-          .paint_animation_progress = paint_animation_progress,
-      };
-
-      absl::Span<const std::byte> raw_vertex_data = mesh.RawVertexData();
-      absl::Span<const std::byte> raw_index_data = mesh.RawIndexData();
-      if (raw_vertex_data.empty() || raw_index_data.empty()) continue;
-
-      wgpu::Buffer vertex_buffer = CreateAndUploadBuffer(
-          device_, wgpu::BufferUsage::Storage, raw_vertex_data.data(),
-          raw_vertex_data.size(), /*min_size=*/16);
-      wgpu::Buffer index_buffer = CreateAndUploadBuffer(
-          device_, wgpu::BufferUsage::Index, raw_index_data.data(),
-          raw_index_data.size(), /*min_size=*/4);
-      uint32_t index_count = static_cast<uint32_t>(mesh.TriangleCount()) * 3;
-
-      if (paint.self_overlap == BrushPaint::SelfOverlap::kDiscard) {
-        ClearStencilBuffer(render_pass);
-        if (request_shader_aa) {
-          ABSL_RETURN_IF_ERROR(
-              EncodeMeshDraw(uniforms, paint, brush->GetSize(), first_pos,
-                             last_pos, vertex_buffer, index_buffer,
-                             mesh.IndexStride(), index_count, render_pass));
-        }
-      }
-
-      uniforms.side_derivative_and_label_offset = side_offset;
-      uniforms.forward_derivative_and_label_offset = forward_offset;
-      ABSL_RETURN_IF_ERROR(EncodeMeshDraw(
-          uniforms, paint, brush->GetSize(), first_pos, last_pos, vertex_buffer,
-          index_buffer, mesh.IndexStride(), index_count, render_pass));
-      break;
+    if (plan->UseDiscardStencil()) {
+      ClearStencilBuffer(render_pass);
+    }
+    for (ShaderAntiAliasing pass_shader_aa : plan->ShaderAaPasses()) {
+      SetShaderAntiAliasingOffsets(offsets, pass_shader_aa, *uniforms);
+      ABSL_RETURN_IF_ERROR(
+          EncodeMeshDraw(*uniforms, plan->Paint(), brush->GetSize(), first_pos,
+                         last_pos, vertex_buffer, index_buffer,
+                         mesh.IndexStride(), index_count, render_pass));
     }
   }
   return absl::OkStatus();
@@ -788,6 +661,13 @@ absl::Status WebGpuRenderer::Draw(const Stroke& stroke,
   const StrokeInputBatch& inputs = stroke.GetInputs();
   Point first_pos = inputs.Get(0).position;
   Point last_pos = inputs.Get(inputs.Size() - 1).position;
+  bool supports_discard =
+      depth_stencil_format_ != wgpu::TextureFormat::Undefined;
+  bool request_shader_aa = !sample_count_.has_value();
+  std::array<float, 16> object_to_ndc_mat =
+      AffineTransformToMat4(canvas_to_ndc * object_to_canvas);
+  std::array<float, 4> object_to_canvas_linear =
+      AffineTransformLinearToVec4(object_to_canvas);
 
   for (uint32_t coat_index = 0; coat_index < group_count; ++coat_index) {
     if (coat_index >= coats.size()) break;
@@ -800,88 +680,43 @@ absl::Status WebGpuRenderer::Draw(const Stroke& stroke,
     ABSL_ASSIGN_OR_RETURN(
         StrokeAttributeTypesAndOffsets offsets,
         GetValidatedStrokeAttributeTypesAndOffsets(format, attribute_indices));
-    if (offsets.position_and_opacity_shift.offset < 0) continue;
+    std::optional<CoatDrawPlan> plan = CoatDrawPlan::Create(
+        coats[coat_index], {.supports_self_overlap_discard = supports_discard,
+                            .request_shader_aa = request_shader_aa});
+    if (!plan.has_value()) continue;
 
-    for (const BrushPaint& paint : coats[coat_index].paint_preferences) {
-      if (paint.self_overlap == BrushPaint::SelfOverlap::kDiscard &&
-          depth_stencil_format_ == wgpu::TextureFormat::Undefined) {
-        continue;
-      }
+    float paint_animation_progress =
+        CalculateCurrentAnimationPhaseForBrushPaint(
+            animator_clock_state, brush.GetFamily(), plan->Paint(),
+            inputs.GetBasePaintAnimationPhase());
+    std::optional<Uniforms> uniforms = MakeCoatUniforms({
+        .brush = brush,
+        .paint = plan->Paint(),
+        .attribute_offsets = offsets,
+        .vertex_stride = static_cast<int32_t>(format.PackedVertexStride()),
+        .object_to_ndc_transform = object_to_ndc_mat,
+        .object_to_canvas_linear = object_to_canvas_linear,
+        .paint_animation_progress = paint_animation_progress,
+        .request_shader_aa = request_shader_aa,
+    });
+    if (!uniforms.has_value()) continue;
 
-      bool request_shader_aa = !sample_count_.has_value();
-      uint32_t position_offset =
-          static_cast<uint32_t>(offsets.position_and_opacity_shift.offset);
-      int32_t hcl_offset =
-          offsets.hcl_shift.has_value() ? offsets.hcl_shift->offset : -1;
-      int32_t side_offset =
-          request_shader_aa ? offsets.side_derivative_and_label.offset : -1;
-      int32_t forward_offset =
-          request_shader_aa ? offsets.forward_derivative_and_label.offset : -1;
-      int32_t surface_offset =
-          offsets.surface_uv_and_paint_animation_offset.has_value()
-              ? offsets.surface_uv_and_paint_animation_offset->offset
-              : -1;
-
-      int32_t vertex_stride = static_cast<int32_t>(format.PackedVertexStride());
-      Color coat_color = EvaluateCoatColor(brush, paint);
-      std::array<float, 4> color_oklab = MakeColorOklabUniform(coat_color);
-      float paint_animation_progress =
-          CalculateCurrentAnimationPhaseForBrushPaint(
-              animator_clock_state, brush.GetFamily(), paint,
-              inputs.GetBasePaintAnimationPhase());
-
-      Uniforms uniforms{
-          .object_to_ndc_transform =
-              AffineTransformToMat4(canvas_to_ndc * object_to_canvas),
-          .object_to_canvas_linear =
-              AffineTransformLinearToVec4(object_to_canvas),
-          .color_oklab = color_oklab,
-          .vertex_stride = vertex_stride,
-          .position_and_opacity_shift_offset = position_offset,
-          .hcl_shift_offset = hcl_offset,
-          // Not set until after stencil pass.
-          .side_derivative_and_label_offset = -1,
-          .forward_derivative_and_label_offset = -1,
-          .surface_uv_and_paint_animation_offset_offset = surface_offset,
-          .paint_animation_progress = paint_animation_progress,
-      };
-
-      if (paint.self_overlap == BrushPaint::SelfOverlap::kDiscard) {
-        ClearStencilBuffer(render_pass);
-        if (request_shader_aa) {
-          for (const Mesh& mesh : meshes) {
-            if (mesh.TriangleCount() == 0 || mesh.VertexCount() == 0) continue;
-            const CachedMeshBuffers& buffers =
-                GetOrCreateMeshBuffers(device_, mesh);
-            uniforms.position_unpacking_transform =
-                GetMeshUnpackingTransform(mesh, attribute_indices.position);
-            ABSL_RETURN_IF_ERROR(EncodeMeshDraw(
-                uniforms, paint, brush.GetSize(), first_pos, last_pos,
-                buffers.vertex_buffer, buffers.index_buffer, mesh.IndexStride(),
-                static_cast<uint32_t>(mesh.TriangleCount()) * 3, render_pass));
-          }
-        }
-      }
-
-      uniforms.side_derivative_and_label_offset = side_offset;
-      uniforms.forward_derivative_and_label_offset = forward_offset;
+    if (plan->UseDiscardStencil()) {
+      ClearStencilBuffer(render_pass);
+    }
+    for (ShaderAntiAliasing pass_shader_aa : plan->ShaderAaPasses()) {
+      SetShaderAntiAliasingOffsets(offsets, pass_shader_aa, *uniforms);
       for (const Mesh& mesh : meshes) {
         if (mesh.TriangleCount() == 0 || mesh.VertexCount() == 0) continue;
         const CachedMeshBuffers& buffers =
             GetOrCreateMeshBuffers(device_, mesh);
-        uniforms.position_unpacking_transform =
-            GetMeshUnpackingTransform(mesh, attribute_indices.position);
-        uniforms.side_derivative_unpacking_transform =
-            GetMeshUnpackingTransform(mesh, attribute_indices.side_derivative);
-        uniforms.forward_derivative_unpacking_transform =
-            GetMeshUnpackingTransform(mesh,
-                                      attribute_indices.forward_derivative);
+        SetPackedMeshUnpackingTransforms(mesh, attribute_indices,
+                                         pass_shader_aa, *uniforms);
         ABSL_RETURN_IF_ERROR(EncodeMeshDraw(
-            uniforms, paint, brush.GetSize(), first_pos, last_pos,
+            *uniforms, plan->Paint(), brush.GetSize(), first_pos, last_pos,
             buffers.vertex_buffer, buffers.index_buffer, mesh.IndexStride(),
             static_cast<uint32_t>(mesh.TriangleCount()) * 3, render_pass));
       }
-      break;
     }
   }
   return absl::OkStatus();
