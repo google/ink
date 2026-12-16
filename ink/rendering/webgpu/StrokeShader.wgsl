@@ -74,7 +74,6 @@ struct TextureLayer {
 };
 // LINT.ThenChange(
 //   ../common/wgsl_shader_helpers.h:texture_layer,
-//   ../metal/metal_renderer.h:texture_layer,
 //   webgpu_renderer.h:texture_layer
 // )
 
@@ -83,7 +82,6 @@ const MAX_TEXTURE_LAYERS = 4u;
 // LINT.ThenChange(
 //   :texture_layer_bindings,
 //   ../common/wgsl_shader_helpers.h:max_texture_layers,
-//   ../metal/metal_renderer.h:max_texture_layers,
 //   ../opengl/scoped_gl_state.h:max_texture_layers,
 //   webgpu_renderer.h:max_texture_layers,
 //   ../../brush/brush_paint.cc:max_texture_layers
@@ -151,7 +149,6 @@ struct Uniforms {
 }
 // LINT.ThenChange(
 //   ../common/wgsl_shader_helpers.h:uniforms,
-//   ../metal/metal_renderer.h:uniforms,
 //   webgpu_renderer.h:uniforms
 // )
 
@@ -173,7 +170,6 @@ const TEXTURE_MAPPING_MODE_TILING: u32 = 0u;
 const TEXTURE_MAPPING_MODE_STAMPING: u32 = 1u;
 // LINT.ThenChange(
 //   ../common/wgsl_shader_helpers.cc:texture_mapping_modes,
-//   ../metal/metal_renderer.cc:texture_mapping_modes,
 //   webgpu_renderer.cc:texture_mapping_modes
 // )
 

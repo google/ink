@@ -45,7 +45,6 @@ namespace ink::rendering {
 inline constexpr uint32_t kMaxTextureLayers = 4;
 // LINT.ThenChange(
 //   ../../brush/brush_paint.cc:max_texture_layers,
-//   ../metal/metal_renderer.h:max_texture_layers,
 //   ../opengl/scoped_gl_state.h:max_texture_layers,
 //   ../webgpu/StrokeShader.wgsl:max_texture_layers,
 //   ../webgpu/webgpu_renderer.h:max_texture_layers
@@ -74,7 +73,6 @@ struct alignas(16) ShaderTextureLayer {
                          const ShaderTextureLayer&) = default;
 };
 // LINT.ThenChange(
-//   ../metal/metal_renderer.h:texture_layer,
 //   ../webgpu/StrokeShader.wgsl:texture_layer,
 //   ../webgpu/webgpu_renderer.h:texture_layer
 // )
@@ -130,7 +128,6 @@ struct alignas(16) Uniforms {
   // LINT.ThenChange(:max_texture_layers)
 };
 // LINT.ThenChange(
-//   ../metal/metal_renderer.h:uniforms,
 //   ../webgpu/StrokeShader.wgsl:uniforms,
 //   ../webgpu/webgpu_renderer.h:uniforms
 // )

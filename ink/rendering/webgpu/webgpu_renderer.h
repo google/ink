@@ -139,7 +139,6 @@ class WebGpuRenderer {
   };
   // LINT.ThenChange(
   //   StrokeShader.wgsl:texture_layer,
-  //   ../metal/metal_renderer.h:texture_layer,
   //   ../common/wgsl_shader_helpers.h:texture_layer
   // )
 
@@ -169,7 +168,6 @@ class WebGpuRenderer {
   };
   // LINT.ThenChange(
   //   StrokeShader.wgsl:uniforms,
-  //   ../metal/metal_renderer.h:uniforms,
   //   ../common/wgsl_shader_helpers.h:uniforms
   // )
 

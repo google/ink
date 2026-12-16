@@ -42,7 +42,6 @@ namespace {
 constexpr uint32_t kTextureMappingModeTiling = 0;
 constexpr uint32_t kTextureMappingModeStamping = 1;
 // LINT.ThenChange(
-//   ../metal/metal_renderer.cc:texture_mapping_modes,
 //   ../webgpu/StrokeShader.wgsl:texture_mapping_modes,
 //   ../webgpu/webgpu_renderer.cc:texture_mapping_modes
 // )
