@@ -230,18 +230,26 @@ struct BrushPaint {
     std::string client_texture_id;
 
     // The number of animation frames in this texture. Must be between 1 and
-    // 2^24 (inclusive). If 1 (the default), then animation is effectively
-    // disabled. If greater than 1, then the texture image is treated as a grid
-    // of frame images, with dimensions `animation_rows` x `animation_columns`,
-    // indexed in row-major order.
+    // 2^24 (inclusive), though this upper bound is far above what is practical.
+    // If 1 (the default), then animation is effectively disabled. If greater
+    // than 1, then the texture image is treated as a grid of frame images, with
+    // dimensions `animation_rows` * `animation_columns`, indexed in row-major
+    // order. Must be at most the number of frames in the grid, and there may be
+    // unused frame cells in the final row.
     int animation_frames = 1;
 
     // The number of rows in the grid of frame images. See `animation_frames`
     // for more details. Must be between 1 and 2^12 (inclusive).
+    //
+    // When constructing an animation texture image, avoid making it too large
+    // in any one dimension by choosing values for `animation_rows` and
+    // `animation_columns` that are close to each other, but just large enough
+    // such that `animation_frames <= animation_rows * animation_columns`.
     int animation_rows = 1;
 
     // The number of columns in the grid of frame images. See `animation_frames`
-    // for more details. Must be between 1 and 2^12 (inclusive).
+    // and `animation_rows` for more details. Must be between 1 and 2^12
+    // (inclusive).
     int animation_columns = 1;
 
     // The duration of one complete animation loop for this texture (either
@@ -250,8 +258,8 @@ struct BrushPaint {
     // is `kReverse`), or zero to disable automatic looping animations (in which
     // case the current animation frame will be controlled solely by any
     // `kPaintAnimationProgressOffset` behavior targets). If nonzero, this
-    // duration must be a whole number of milliseconds, and no greater than 2^24
-    // ms (about 4.66 hours).
+    // duration must be a positive whole number of milliseconds, and no greater
+    // than 2^24 ms (about 4.66 hours).
     //
     // Note that this duration is ignored if `animation_frames` is 1 (its
     // default value), because that indicates that animation is disabled.
