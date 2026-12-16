@@ -219,6 +219,23 @@ void AppendInputToFloatVector(const StrokeInput& input,
   }
 }
 
+// Appends `src[start_offset, end_offset)` to `dst`, avoiding aliasing UB when
+// `&dst == &src` (`std::vector::insert` forbids source iterators into the
+// destination container even when no reallocation occurs).
+void AppendFloats(const std::vector<float>& src, size_t start_offset,
+                  size_t end_offset, std::vector<float>& dst) {
+  if (&dst == &src) {
+    const size_t old_size = dst.size();
+    // Use `resize` rather than `reserve` to preserve amortized exponential
+    // growth.
+    dst.resize(old_size + (end_offset - start_offset));
+    std::copy(dst.begin() + start_offset, dst.begin() + end_offset,
+              dst.begin() + old_size);
+    return;
+  }
+  dst.insert(dst.end(), src.begin() + start_offset, src.begin() + end_offset);
+}
+
 }  // namespace
 
 absl::Status StrokeInputBatch::Set(int i, const StrokeInput& input) {
@@ -366,8 +383,10 @@ absl::Status StrokeInputBatch::Append(const StrokeInputBatch& inputs) {
 
   std::vector<float>& data = data_.MutableValue();
   const std::vector<float>& append_data = inputs.data_.Value();
-  data.insert(data.end(), append_data.begin(), append_data.end());
-  size_ += inputs.Size();
+  AppendFloats(append_data, 0, append_data.size(), data);
+  // Use `inputs.size_` instead of `inputs.Size()` so self-append does not trip
+  // `DebugCheckSizeAndFormatAreConsistent()` before `size_` is updated.
+  size_ += inputs.size_;
 
   return absl::OkStatus();
 }
@@ -392,9 +411,9 @@ absl::Status StrokeInputBatch::Append(const StrokeInputBatch& inputs,
 
   std::vector<float>& data = data_.MutableValue();
   const std::vector<float>& append_data = inputs.data_.Value();
-  int stride = inputs.FloatsPerInput();
-  data.insert(data.end(), append_data.begin() + start_index * stride,
-              append_data.begin() + end_index * stride);
+  size_t stride = static_cast<size_t>(inputs.FloatsPerInput());
+  AppendFloats(append_data, static_cast<size_t>(start_index) * stride,
+               static_cast<size_t>(end_index) * stride, data);
   size_ += end_index - start_index;
 
   return absl::OkStatus();

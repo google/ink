@@ -1366,6 +1366,59 @@ TEST(StrokeInputBatchTest, AppendBatch) {
   EXPECT_THAT(batch, StrokeInputBatchIsArray(input_vector));
 }
 
+TEST(StrokeInputBatchTest, AppendSelfEmpty) {
+  StrokeInputBatch batch;
+  EXPECT_THAT(batch.Append(batch), IsOk());
+  EXPECT_TRUE(batch.IsEmpty());
+}
+
+TEST(StrokeInputBatchTest, AppendSelf) {
+  StrokeInput first = MakeValidTestInput();
+  StrokeInput second = first;
+  second.position.x += 5;
+
+  absl::StatusOr<StrokeInputBatch> batch = StrokeInputBatch::Create(
+      {first, second}, /*noise_seed=*/42, /*base_paint_animation_phase=*/0.25f);
+  ASSERT_THAT(batch, IsOk());
+
+  // `Create` reserves exact capacity, so appending itself forces reallocation.
+  EXPECT_THAT(batch->Append(*batch), IsOk());
+  EXPECT_THAT(*batch, StrokeInputBatchIsArray({first, second, first, second}));
+  EXPECT_EQ(batch->GetNoiseSeed(), 42u);
+  EXPECT_EQ(batch->GetBasePaintAnimationPhase(), 0.25f);
+
+  // Appending to itself while sharing copy-on-write storage leaves the copy
+  // unchanged.
+  StrokeInputBatch shared_copy = *batch;
+  EXPECT_THAT(batch->Append(*batch), IsOk());
+  EXPECT_THAT(shared_copy,
+              StrokeInputBatchIsArray({first, second, first, second}));
+  EXPECT_THAT(*batch, StrokeInputBatchIsArray({first, second, first, second,
+                                               first, second, first, second}));
+}
+
+TEST(StrokeInputBatchTest, AppendSelfInvalid) {
+  {
+    StrokeInput input = MakeValidTestInput();
+    absl::StatusOr<StrokeInputBatch> batch = StrokeInputBatch::Create({input});
+    ASSERT_THAT(batch, IsOk());
+    EXPECT_THAT(
+        batch->Append(*batch),
+        StatusIs(absl::StatusCode::kInvalidArgument, HasSubstr("duplicate")));
+    EXPECT_THAT(*batch, StrokeInputBatchIsArray({input}));
+  }
+  {
+    std::vector<StrokeInput> inputs = MakeValidTestInputSequence();
+    absl::StatusOr<StrokeInputBatch> batch =
+        StrokeInputBatch::Create({inputs[0], inputs[1]});
+    ASSERT_THAT(batch, IsOk());
+    EXPECT_THAT(batch->Append(*batch),
+                StatusIs(absl::StatusCode::kInvalidArgument,
+                         HasSubstr("non-decreasing `elapsed_time`")));
+    EXPECT_THAT(*batch, StrokeInputBatchIsArray({inputs[0], inputs[1]}));
+  }
+}
+
 TEST(StrokeInputBatchTest, AppendIncompatibleBatch) {
   std::vector<StrokeInput> input_vector =
       MakeValidTestInputSequence(StrokeInput::ToolType::kTouch);
@@ -1801,6 +1854,54 @@ TEST(StrokeInputBatchTest, AppendFullRange) {
   StrokeInputBatch batch;
   EXPECT_THAT(batch.Append(*source_batch, 0, source_batch->Size()), IsOk());
   EXPECT_THAT(batch, StrokeInputBatchEq(*source_batch));
+}
+
+TEST(StrokeInputBatchTest, AppendSelfRange) {
+  StrokeInputBatch empty;
+  EXPECT_THAT(empty.Append(empty, 0, 0), IsOk());
+  EXPECT_TRUE(empty.IsEmpty());
+
+  StrokeInput earlier = MakeValidTestInput();
+  StrokeInput first_same_time = earlier;
+  first_same_time.elapsed_time = earlier.elapsed_time + Duration32::Seconds(1);
+  StrokeInput second_same_time = first_same_time;
+  second_same_time.position.x += 5;
+
+  {
+    absl::StatusOr<StrokeInputBatch> batch =
+        StrokeInputBatch::Create({earlier, first_same_time, second_same_time});
+    ASSERT_THAT(batch, IsOk());
+    EXPECT_THAT(batch->Append(*batch, 1, 2), IsOk());
+    EXPECT_THAT(*batch,
+                StrokeInputBatchIsArray({earlier, first_same_time,
+                                         second_same_time, first_same_time}));
+    EXPECT_THAT(batch->Append(*batch, 2, 2), IsOk());
+    EXPECT_THAT(*batch,
+                StrokeInputBatchIsArray({earlier, first_same_time,
+                                         second_same_time, first_same_time}));
+  }
+  {
+    absl::StatusOr<StrokeInputBatch> batch =
+        StrokeInputBatch::Create({earlier, first_same_time, second_same_time});
+    ASSERT_THAT(batch, IsOk());
+    EXPECT_THAT(batch->Append(*batch, 1, 3), IsOk());
+    EXPECT_THAT(*batch, StrokeInputBatchIsArray(
+                            {earlier, first_same_time, second_same_time,
+                             first_same_time, second_same_time}));
+  }
+  {
+    absl::StatusOr<StrokeInputBatch> batch =
+        StrokeInputBatch::Create({earlier, first_same_time, second_same_time});
+    ASSERT_THAT(batch, IsOk());
+    EXPECT_THAT(batch->Append(*batch, 0, 2),
+                StatusIs(absl::StatusCode::kInvalidArgument,
+                         HasSubstr("non-decreasing `elapsed_time`")));
+    EXPECT_THAT(
+        batch->Append(*batch, 2, 3),
+        StatusIs(absl::StatusCode::kInvalidArgument, HasSubstr("duplicate")));
+    EXPECT_THAT(*batch, StrokeInputBatchIsArray(
+                            {earlier, first_same_time, second_same_time}));
+  }
 }
 
 TEST(StrokeInputBatchTest, AppendRangeWithoutOptionalAttributes) {
