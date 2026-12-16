@@ -43,7 +43,6 @@ Brush MakeBrush(const BrushFamily& family, float brush_size,
 }
 
 void BenchmarkTestCases(Benchmark* b) {
-  std::vector<int> brush_sizes;
   int num_test_files = kSmallRecordedTestInputFiles.size();
   std::vector<stock_brushes::StockBrushesTestParam> stock_brushes_test_params =
       stock_brushes::GetParams();

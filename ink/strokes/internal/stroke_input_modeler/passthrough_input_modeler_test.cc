@@ -98,7 +98,6 @@ std::vector<StrokeInputBatch> MakeStylusInputBatchSequence() {
 }
 
 TEST(PassthroughInputModelerTest, ModeledInputsMatchRawInputs) {
-  std::vector<StrokeInputBatch> input_batches = MakeStylusInputBatchSequence();
   StrokeInputBatch synthetic_real_inputs;
   for (const StrokeInputBatch& input_batch : MakeStylusInputBatchSequence()) {
     ASSERT_THAT(synthetic_real_inputs.Append(input_batch), IsOk());
