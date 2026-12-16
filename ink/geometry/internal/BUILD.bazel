@@ -208,7 +208,6 @@ cc_library(
         "//ink/geometry:point",
         "//ink/geometry:rect",
         "//ink/geometry:segment",
-        "@abseil-cpp//absl/log:absl_check",
         "@abseil-cpp//absl/types:span",
     ],
 )

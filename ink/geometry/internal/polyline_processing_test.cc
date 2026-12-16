@@ -1197,5 +1197,46 @@ TEST(PolylineProcessingFuzzTest,
                                  Point{-3.40282347e+38f, 0.379977018f}});
 }
 
+TEST(PolylineProcessingTest,
+     CreateClosedShapeHandlesNearCoincidentEndSegmentForFirstPoint) {
+  std::vector<Point> result =
+      CreateClosedShape({{0, 0}, {10, 0}, {0, 1e-25f}, {0, 0}});
+  EXPECT_THAT(result, testing::ElementsAre(Point{0, 0}, Point{10, 0},
+                                           Point{0, 1e-25f}, Point{0, 0}));
+}
+
+TEST(PolylineProcessingTest,
+     CreateClosedShapeHandlesNearCoincidentStartSegmentForLastPoint) {
+  std::vector<Point> result =
+      CreateClosedShape({{0, 0}, {0, 1e-25f}, {10, 0}, {0, 0}});
+  EXPECT_THAT(result, testing::ElementsAre(Point{0, 0}, Point{0, 1e-25f},
+                                           Point{10, 0}, Point{0, 0}));
+}
+
+TEST(PolylineProcessingTest,
+     FindBestEndpointConnectionsPicksCloserEndpointOnDegenerateSegment) {
+  // For `closer_to_end`, `segments[3]` ({0, 2e-25} -> {0, 1e-25}) is strictly
+  // closer to `first_point` ({0, 0}) than `segments[2]`, picking t = 1.
+  PolylineData closer_to_end = CreatePolylineAndFindBestConnections(
+      {{0, 0}, {10, 0}, {10, 10}, {0, 2e-25f}, {0, 1e-25f}});
+  ASSERT_TRUE(closer_to_end.connect_first);
+  EXPECT_EQ(closer_to_end.new_first_point, (Point{0, 1e-25f}));
+
+  // For `closer_to_start`, `segments[0]` ({0, 1e-25} -> {0, 2e-25}) is strictly
+  // closer to `last_point` ({0, 0}) than `segments[1]`, picking t = 0.
+  PolylineData closer_to_start = CreatePolylineAndFindBestConnections(
+      {{0, 1e-25f}, {0, 2e-25f}, {10, 10}, {10, 0}, {0, 0}});
+  ASSERT_TRUE(closer_to_start.connect_last);
+  EXPECT_EQ(closer_to_start.new_last_point, (Point{0, 1e-25f}));
+}
+
+TEST(PolylineProcessingTest,
+     CreateClosedShapeHandlesExtremeScaleProjectionOverflow) {
+  std::vector<Point> result = CreateClosedShape(
+      {{0, 0}, {1e38f, 0}, {1e38f, 1e38f}, {-3e38f, 0}, {3e38f, 0}});
+  EXPECT_FALSE(result.empty());
+  EXPECT_THAT(result, testing::Each(IsFinitePoint()));
+}
+
 }  // namespace
 }  // namespace ink::geometry_internal

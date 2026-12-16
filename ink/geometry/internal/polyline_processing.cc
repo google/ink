@@ -22,7 +22,6 @@
 #include <utility>
 #include <vector>
 
-#include "absl/log/absl_check.h"
 #include "absl/types/span.h"
 #include "ink/geometry/distance.h"
 #include "ink/geometry/envelope.h"
@@ -39,6 +38,24 @@ const float kTotalWalkDistanceToMinWalkDistanceRatio = 0.3f;
 const float kMaxStraightLineDistanceToMaxConnectionDistanceRatio = 0.1f;
 const float kMinConnectionRatio = 2.0f;
 const float kMinTrimmingRatio = 1.8f;
+
+// Projects `point` onto `segment` clamped to [0, 1], falling back to the closer
+// endpoint when `Segment::Project` returns nullopt (near-coincident endpoints
+// whose squared length underflows to 0) or NaN (extreme-scale coordinates whose
+// dot product and squared length overflow).
+//
+// TODO(b/597802348): Revisit whether `Segment::Project` should handle
+// `MagnitudeSquared()` underflow in `double` for distinct finite endpoints
+// (rather than returning nullopt) and replace or remove this helper, since
+// snapping to the closer endpoint is not a true projection.
+float ClampedProjection(Segment segment, Point point) {
+  std::optional<float> projection = segment.Project(point);
+  if (projection.has_value() && !std::isnan(*projection)) {
+    return std::clamp(*projection, 0.0f, 1.0f);
+  }
+  return Distance(point, segment.start) <= Distance(point, segment.end) ? 0.0f
+                                                                        : 1.0f;
+}
 }  // namespace
 
 float WalkDistance(PolylineData& polyline, int index, float fractional_index,
@@ -218,16 +235,16 @@ bool EndpointIsConnectable(PolylineData& polyline, float index,
   float walk_distance =
       WalkDistance(polyline, index, fractional_index, walk_backwards);
   if ((walk_distance < polyline.min_walk_distance) ||
-      (walk_distance / straight_line_distance <
-       polyline.min_connection_ratio)) {
+      (walk_distance <
+       polyline.min_connection_ratio * straight_line_distance)) {
     return false;
   };
   if (polyline.has_intersection) {
     float walk_distance_to_intersection =
         walk_backwards ? polyline.last_intersection.walk_distance
                        : polyline.first_intersection.walk_distance;
-    if (walk_distance_to_intersection / straight_line_distance <
-        polyline.min_trimming_ratio) {
+    if (walk_distance_to_intersection <
+        polyline.min_trimming_ratio * straight_line_distance) {
       return false;
     }
   }
@@ -316,12 +333,8 @@ void FindBestEndpointConnections(
         if (distance < polyline.max_connection_distance &&
             distance < best_first_point_connection_length &&
             current_segment.index > 1) {
-          std::optional<float> connection_projection =
-              current_segment.segment.Project(first_point);
-          ABSL_CHECK(connection_projection.has_value());
-
           float clamped_projection =
-              std::clamp(*connection_projection, 0.0f, 1.0f);
+              ClampedProjection(current_segment.segment, first_point);
 
           if (EndpointIsConnectable(polyline, current_segment.index,
                                     clamped_projection, distance, false)) {
@@ -357,11 +370,8 @@ void FindBestEndpointConnections(
             distance < best_last_point_connection_length &&
             current_segment.index <
                 static_cast<int>(polyline.segments.size()) - 2) {
-          std::optional<float> connection_projection =
-              current_segment.segment.Project(last_point);
-          ABSL_CHECK(connection_projection.has_value());
           float clamped_projection =
-              std::clamp(*connection_projection, 0.0f, 1.0f);
+              ClampedProjection(current_segment.segment, last_point);
 
           if (EndpointIsConnectable(polyline, current_segment.index,
                                     clamped_projection, distance, true)) {
