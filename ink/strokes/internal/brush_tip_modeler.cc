@@ -37,6 +37,7 @@
 #include "ink/strokes/internal/modeled_stroke_input.h"
 #include "ink/strokes/internal/noise_generator.h"
 #include "ink/types/duration.h"
+#include "ink/types/physical_distance.h"
 
 namespace ink::strokes_internal {
 namespace {
@@ -179,6 +180,7 @@ bool SourceDependsOnNextModeledInput(BrushBehavior::Source source) {
     case BrushBehavior::Source::
         kAccelerationLateralInCentimetersPerSecondSquared:
     case BrushBehavior::Source::kDistanceRemainingAsFractionOfStrokeLength:
+    case BrushBehavior::Source::kDistanceRemainingInCentimeters:
       break;
   }
   return false;
@@ -222,6 +224,7 @@ void BrushTipModeler::StartStroke(const BrushTip* absl_nonnull brush_tip,
 
   // These fields will be updated by the `AppendBehaviorNode()` loop below.
   distance_remaining_behavior_upper_bound_ = 0;
+  physical_distance_remaining_behavior_upper_bound_ = PhysicalDistance::Zero();
   time_remaining_behavior_upper_bound_ = Duration32::Zero();
   distance_fraction_behavior_upper_bound_ = 0;
   time_since_input_behavior_upper_bound_ = Duration32::Zero();
@@ -261,6 +264,11 @@ void BrushTipModeler::AppendBehaviorNode(
       distance_remaining_behavior_upper_bound_ =
           std::max(distance_remaining_behavior_upper_bound_,
                    brush_size_ * SourceValueUpperBound(node));
+      break;
+    case BrushBehavior::Source::kDistanceRemainingInCentimeters:
+      physical_distance_remaining_behavior_upper_bound_ =
+          std::max(physical_distance_remaining_behavior_upper_bound_,
+                   PhysicalDistance::Centimeters(SourceValueUpperBound(node)));
       break;
     case BrushBehavior::Source::kDistanceRemainingAsFractionOfStrokeLength:
       distance_fraction_behavior_upper_bound_ = std::max(
@@ -552,13 +560,26 @@ InputMetrics BrushTipModeler::CalculateMaxFixedInputMetrics(
   // count on the last stable properties to be non-decreasing.
   const ModeledStrokeInput& last_stable_input =
       inputs[input_modeler_state.stable_input_count - 1];
+  float physical_distance_remaining_upper_bound = 0;
+  if (physical_distance_remaining_behavior_upper_bound_ >
+          PhysicalDistance::Zero() &&
+      input_modeler_state.stroke_unit_length.has_value()) {
+    ABSL_DCHECK(input_modeler_state.stroke_unit_length->IsFinite());
+    ABSL_DCHECK_GT(*input_modeler_state.stroke_unit_length,
+                   PhysicalDistance::Zero());
+    physical_distance_remaining_upper_bound =
+        physical_distance_remaining_behavior_upper_bound_ /
+        *input_modeler_state.stroke_unit_length;
+  }
   return {
       .traveled_distance =
           last_stable_input.traveled_distance -
-          std::max(
+          std::max({
               distance_remaining_behavior_upper_bound_,
+              physical_distance_remaining_upper_bound,
               distance_fraction_behavior_upper_bound_ *
-                  input_modeler_state.full_input_metrics.traveled_distance),
+                  input_modeler_state.full_input_metrics.traveled_distance,
+          }),
       .elapsed_time = last_stable_input.elapsed_time -
                       std::max(time_remaining_behavior_upper_bound_,
                                time_since_input_behavior_upper_bound_),

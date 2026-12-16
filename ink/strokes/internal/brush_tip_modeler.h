@@ -29,6 +29,7 @@
 #include "ink/strokes/internal/brush_tip_state.h"
 #include "ink/strokes/internal/modeled_stroke_input.h"
 #include "ink/types/duration.h"
+#include "ink/types/physical_distance.h"
 
 namespace ink::strokes_internal {
 
@@ -211,6 +212,8 @@ class BrushTipModeler {
   // Cached values from `brush_tip_` that give the upper bounds on source value
   // ranges for certain behavior sources that require special handling.
   float distance_remaining_behavior_upper_bound_ = 0;  // stroke units
+  PhysicalDistance physical_distance_remaining_behavior_upper_bound_ =
+      PhysicalDistance::Zero();
   Duration32 time_remaining_behavior_upper_bound_ = Duration32::Zero();
   Duration32 time_since_input_behavior_upper_bound_ = Duration32::Zero();
   float distance_fraction_behavior_upper_bound_ = 0;

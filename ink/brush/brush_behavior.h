@@ -251,9 +251,10 @@ struct BrushBehavior {
     // the input path, as a fraction of the current total length of the stroke.
     // This value changes for each input as inputs are added.
     kDistanceRemainingAsFractionOfStrokeLength,
-    // TODO: b/336565152 - Add kDistanceRemainingInCentimeters (this will
-    // require some refactoring for the code that calculates
-    // BrushTipModeler::distance_remaining_behavior_upper_bound_).
+    // The distance left to be traveled from a given modeled input to the
+    // current last modeled input of the stroke in centimeters. This value
+    // changes for each input as the stroke is drawn.
+    kDistanceRemainingInCentimeters,
   };
 
   // List of tip properties that can be modified by a `BrushBehavior`.

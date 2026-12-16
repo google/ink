@@ -92,6 +92,7 @@ bool IsValidBehaviorSource(BrushBehavior::Source source) {
     case BrushBehavior::Source::
         kAccelerationLateralInCentimetersPerSecondSquared:
     case BrushBehavior::Source::kDistanceRemainingAsFractionOfStrokeLength:
+    case BrushBehavior::Source::kDistanceRemainingInCentimeters:
       return true;
   }
   return false;
@@ -153,6 +154,7 @@ absl::Status ValidateSourceAndOutOfRangeCombination(
     case BrushBehavior::Source::
         kAccelerationLateralInCentimetersPerSecondSquared:
     case BrushBehavior::Source::kDistanceRemainingAsFractionOfStrokeLength:
+    case BrushBehavior::Source::kDistanceRemainingInCentimeters:
       break;
   }
   return absl::OkStatus();
@@ -505,6 +507,7 @@ Version CalculateMinimumRequiredVersion(BrushBehavior::Source source) {
       return Version::k2();
     case BrushBehavior::Source::kBarrelTwistInRadians:
     case BrushBehavior::Source::kBarrelTwistAboutZeroInRadians:
+    case BrushBehavior::Source::kDistanceRemainingInCentimeters:
       return Version::kDevelopment();
   }
   return Version::kDevelopment();
@@ -767,6 +770,8 @@ std::string ToFormattedString(BrushBehavior::Source source) {
       return "kAccelerationLateralInCentimetersPerSecondSquared";
     case BrushBehavior::Source::kDistanceRemainingAsFractionOfStrokeLength:
       return "kDistanceRemainingAsFractionOfStrokeLength";
+    case BrushBehavior::Source::kDistanceRemainingInCentimeters:
+      return "kDistanceRemainingInCentimeters";
   }
   return absl::StrCat("Source(", static_cast<int>(source), ")");
 }

@@ -242,6 +242,8 @@ proto::BrushBehavior::Source EncodeBrushBehaviorSource(
     case BrushBehavior::Source::kDistanceRemainingAsFractionOfStrokeLength:
       return proto::BrushBehavior::
           SOURCE_DISTANCE_REMAINING_AS_FRACTION_OF_STROKE_LENGTH;
+    case BrushBehavior::Source::kDistanceRemainingInCentimeters:
+      return proto::BrushBehavior::SOURCE_DISTANCE_REMAINING_IN_CENTIMETERS;
   }
   // NOLINTEND(whitespace/line_length)
   return proto::BrushBehavior::SOURCE_UNSPECIFIED;
@@ -359,6 +361,8 @@ absl::StatusOr<BrushBehavior::Source> DecodeBrushBehaviorSource(
       return BrushBehavior::Source::kTimeSinceStrokeEndInSeconds;
     case proto::BrushBehavior::SOURCE_TIME_FROM_INPUT_TO_STROKE_END_IN_SECONDS:
       return BrushBehavior::Source::kTimeFromInputToStrokeEndInSeconds;
+    case proto::BrushBehavior::SOURCE_DISTANCE_REMAINING_IN_CENTIMETERS:
+      return BrushBehavior::Source::kDistanceRemainingInCentimeters;
     default:
       return absl::InvalidArgumentError(absl::StrCat(
           "invalid ink.proto.BrushBehavior.Source value: ", source_proto));

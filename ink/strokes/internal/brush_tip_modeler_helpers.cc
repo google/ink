@@ -249,6 +249,11 @@ std::optional<float> GetSourceValue(
                  ? 0.0f
                  : 1.0f - input.traveled_distance / stroke_length;
     }
+    case BrushBehavior::Source::kDistanceRemainingInCentimeters:
+      if (!input_modeler_state.stroke_unit_length.has_value()) break;
+      return (input_modeler_state.full_input_metrics.traveled_distance -
+              input.traveled_distance) *
+             input_modeler_state.stroke_unit_length->ToCentimeters();
   }
   return std::nullopt;
 }

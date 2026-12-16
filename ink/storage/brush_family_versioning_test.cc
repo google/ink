@@ -1201,6 +1201,34 @@ TEST(BrushFamilyVersioningTest,
               StatusIs(absl::StatusCode::kInvalidArgument));
   EXPECT_THAT(DecodeBrushFamily(animated_proto, Version::kDevelopment()),
               IsOkAndHolds(BrushFamilyEq(*animated_stamping_family)));
+
+  absl::StatusOr<BrushFamily> distance_remaining_cm_family =
+      BrushFamily::Create(
+          BrushTip{.behaviors = {BrushBehavior{{
+                       BrushBehavior::SourceNode{
+                           .source = BrushBehavior::Source::
+                               kDistanceRemainingInCentimeters,
+                           .source_out_of_range_behavior =
+                               BrushBehavior::OutOfRange::kClamp,
+                           .source_value_range = {0, 2},
+                       },
+                       BrushBehavior::TargetNode{
+                           .target = BrushBehavior::Target::kSizeMultiplier,
+                           .target_modifier_range = {0, 1},
+                       },
+                   }}}},
+          BrushPaint{});
+  ASSERT_THAT(distance_remaining_cm_family, IsOk());
+
+  proto::BrushFamily distance_remaining_cm_proto;
+  EncodeBrushFamily(*distance_remaining_cm_family, distance_remaining_cm_proto);
+  EXPECT_EQ(distance_remaining_cm_proto.min_version(),
+            Version::kDevelopment().value());
+  EXPECT_THAT(DecodeBrushFamily(distance_remaining_cm_proto),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_THAT(
+      DecodeBrushFamily(distance_remaining_cm_proto, Version::kDevelopment()),
+      IsOkAndHolds(BrushFamilyEq(*distance_remaining_cm_family)));
 }
 
 }  // namespace

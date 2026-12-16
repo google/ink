@@ -207,6 +207,7 @@ Domain<BrushBehavior::Source> ArbitraryBrushBehaviorSource() {
       BrushBehavior::Source::kAccelerationForwardInCentimetersPerSecondSquared,
       BrushBehavior::Source::kAccelerationLateralInCentimetersPerSecondSquared,
       BrushBehavior::Source::kDistanceRemainingAsFractionOfStrokeLength,
+      BrushBehavior::Source::kDistanceRemainingInCentimeters,
   });
 }
 // LINT.ThenChange(brush_behavior.h:source)

@@ -854,6 +854,26 @@ TEST_F(ProcessBehaviorNodeTest,
   EXPECT_THAT(stack_, ElementsAre(0.0f));
 }
 
+TEST_F(ProcessBehaviorNodeTest, SourceNodeDistanceRemainingInCentimeters) {
+  BrushBehavior::SourceNode source_node = {
+      .source = BrushBehavior::Source::kDistanceRemainingInCentimeters,
+      .source_value_range = {0, 10},
+  };
+
+  input_modeler_state_.stroke_unit_length = PhysicalDistance::Centimeters(0.5f);
+  current_input_.traveled_distance = 4.0f;
+  input_modeler_state_.full_input_metrics.traveled_distance = 12.0f;
+  ProcessBehaviorNode(source_node, context_);
+  EXPECT_THAT(stack_, ElementsAre(FloatNear(0.4f, 1e-5)));
+
+  // If `stroke_unit_length` is indeterminate, the source node emits a null
+  // value.
+  stack_.clear();
+  input_modeler_state_.stroke_unit_length = std::nullopt;
+  ProcessBehaviorNode(source_node, context_);
+  EXPECT_THAT(stack_, ElementsAre(NullNodeValueMatcher()));
+}
+
 TEST_F(ProcessBehaviorNodeTest, SourceNodeOutOfRangeClamp) {
   BrushBehavior::SourceNode source_node = {
       .source = BrushBehavior::Source::kNormalizedPressure,

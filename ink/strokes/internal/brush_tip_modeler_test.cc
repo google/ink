@@ -15,6 +15,7 @@
 #include "ink/strokes/internal/brush_tip_modeler.h"
 
 #include <limits>
+#include <optional>
 #include <vector>
 
 #include "gmock/gmock.h"
@@ -36,6 +37,7 @@
 #include "ink/strokes/internal/stroke_input_modeler.h"
 #include "ink/strokes/internal/type_matchers.h"
 #include "ink/types/duration.h"
+#include "ink/types/physical_distance.h"
 
 namespace ink::strokes_internal {
 namespace {
@@ -671,6 +673,163 @@ TEST(BrushTipModelerTest, TipWithMultipleDistanceRemainingBehaviors) {
   //     result in volatile tip states because they are unstable.
   EXPECT_EQ(modeler.NewFixedTipStates().size(), 2);
   EXPECT_EQ(modeler.VolatileTipStates().size(), 6);
+}
+
+TEST(BrushTipModelerTest, TipWithDistanceRemainingInCentimetersBehavior) {
+  BrushTipModeler modeler;
+  BrushTip brush_tip = {
+      .behaviors = {BrushBehavior{{
+          BrushBehavior::SourceNode{
+              .source = BrushBehavior::Source::kDistanceRemainingInCentimeters,
+              .source_out_of_range_behavior = BrushBehavior::OutOfRange::kClamp,
+              .source_value_range = {0, 2},
+          },
+          BrushBehavior::TargetNode{
+              .target = BrushBehavior::Target::kWidthMultiplier,
+              .target_modifier_range = {0.5, 1.5},
+          },
+      }}}};
+  BrushBehavior::SourceNode& source_node =
+      std::get<BrushBehavior::SourceNode>(brush_tip.behaviors[0].nodes[0]);
+
+  std::vector<ModeledStrokeInput> inputs = {
+      {.position = {0, 0}, .traveled_distance = 0},
+      {.position = {0, 2}, .traveled_distance = 2},
+      {.position = {0, 4}, .traveled_distance = 4},
+      {.position = {0, 6}, .traveled_distance = 6},
+      {.position = {0, 8}, .traveled_distance = 8},  // Last stable input
+      {.position = {0, 10}, .traveled_distance = 10},
+      {.position = {0, 12}, .traveled_distance = 12},
+  };
+  InputModelerState state = {
+      .stroke_unit_length = PhysicalDistance::Centimeters(0.5f),
+      .full_input_metrics = {.traveled_distance = 12},
+      .stable_input_count = 5,
+  };
+
+  // 2 cm / 0.5 cm per stroke unit = 4 stroke units (independent of brush size),
+  // so stable inputs at traveled distance <= 4 (0, 2, 4) are fixed and inputs
+  // at 6, 8, 10, 12 are volatile.
+  modeler.StartStroke(&brush_tip, /*brush_size=*/10);
+  modeler.UpdateStroke(state, inputs);
+  EXPECT_EQ(modeler.NewFixedTipStates().size(), 3);
+  EXPECT_EQ(modeler.VolatileTipStates().size(), 4);
+
+  // Reversed clamped range uses the larger endpoint (2 cm).
+  source_node.source_value_range = {2, 0};
+  modeler.StartStroke(&brush_tip, /*brush_size=*/10);
+  modeler.UpdateStroke(state, inputs);
+  EXPECT_EQ(modeler.NewFixedTipStates().size(), 3);
+  EXPECT_EQ(modeler.VolatileTipStates().size(), 4);
+
+  // All-negative clamped range leaves the upper bound at 0.
+  source_node.source_value_range = {-3, -1};
+  modeler.StartStroke(&brush_tip, /*brush_size=*/10);
+  modeler.UpdateStroke(state, inputs);
+  EXPECT_EQ(modeler.NewFixedTipStates().size(), 5);
+  EXPECT_EQ(modeler.VolatileTipStates().size(), 2);
+
+  // Unbounded out-of-range behaviors keep all tip states volatile when
+  // `stroke_unit_length` is present.
+  source_node.source_value_range = {0, 2};
+  for (BrushBehavior::OutOfRange out_of_range :
+       {BrushBehavior::OutOfRange::kRepeat,
+        BrushBehavior::OutOfRange::kMirror}) {
+    source_node.source_out_of_range_behavior = out_of_range;
+    modeler.StartStroke(&brush_tip, /*brush_size=*/10);
+    modeler.UpdateStroke(state, inputs);
+    EXPECT_TRUE(modeler.NewFixedTipStates().empty());
+    EXPECT_EQ(modeler.VolatileTipStates().size(), 7);
+  }
+
+  // Without `stroke_unit_length`, the physical distance upper bound contributes
+  // 0 even for non-clamped out-of-range behaviors.
+  InputModelerState state_without_unit_length = state;
+  state_without_unit_length.stroke_unit_length = std::nullopt;
+  for (BrushBehavior::OutOfRange out_of_range :
+       {BrushBehavior::OutOfRange::kClamp, BrushBehavior::OutOfRange::kRepeat,
+        BrushBehavior::OutOfRange::kMirror}) {
+    source_node.source_out_of_range_behavior = out_of_range;
+    modeler.StartStroke(&brush_tip, /*brush_size=*/10);
+    modeler.UpdateStroke(state_without_unit_length, inputs);
+    EXPECT_EQ(modeler.NewFixedTipStates().size(), 5);
+    EXPECT_EQ(modeler.VolatileTipStates().size(), 2);
+  }
+
+  // `StartStroke()` resets the cached physical distance upper bound.
+  BrushTip no_behaviors;
+  modeler.StartStroke(&no_behaviors, /*brush_size=*/10);
+  modeler.UpdateStroke(state, inputs);
+  EXPECT_EQ(modeler.NewFixedTipStates().size(), 5);
+  EXPECT_EQ(modeler.VolatileTipStates().size(), 2);
+}
+
+TEST(BrushTipModelerTest, TipWithCombinedDistanceRemainingBehaviors) {
+  BrushTipModeler modeler;
+  BrushTip brush_tip = {
+      .behaviors = {
+          BrushBehavior{{
+              BrushBehavior::SourceNode{
+                  .source = BrushBehavior::Source::
+                      kDistanceRemainingInMultiplesOfBrushSize,
+                  .source_value_range = {0, 1},
+              },
+              BrushBehavior::TargetNode{
+                  .target = BrushBehavior::Target::kWidthMultiplier,
+                  .target_modifier_range = {0.5, 1.5},
+              },
+          }},
+          BrushBehavior{{
+              BrushBehavior::SourceNode{
+                  .source =
+                      BrushBehavior::Source::kDistanceRemainingInCentimeters,
+                  .source_value_range = {0, 2},
+              },
+              BrushBehavior::TargetNode{
+                  .target = BrushBehavior::Target::kHeightMultiplier,
+                  .target_modifier_range = {0.5, 1.5},
+              },
+          }},
+          BrushBehavior{{
+              BrushBehavior::SourceNode{
+                  .source = BrushBehavior::Source::
+                      kDistanceRemainingAsFractionOfStrokeLength,
+                  .source_value_range = {0, 0.25},
+              },
+              BrushBehavior::TargetNode{
+                  .target = BrushBehavior::Target::kOpacityMultiplier,
+                  .target_modifier_range = {0.5, 1.0},
+              },
+          }},
+      }};
+  std::vector<ModeledStrokeInput> inputs = {
+      {.position = {0, 0}, .traveled_distance = 0},
+      {.position = {0, 2}, .traveled_distance = 2},
+      {.position = {0, 4}, .traveled_distance = 4},
+      {.position = {0, 6}, .traveled_distance = 6},
+      {.position = {0, 8}, .traveled_distance = 8},  // Last stable input
+      {.position = {0, 10}, .traveled_distance = 10},
+      {.position = {0, 12}, .traveled_distance = 12},
+  };
+  InputModelerState state = {
+      .stroke_unit_length = PhysicalDistance::Centimeters(0.5f),
+      .full_input_metrics = {.traveled_distance = 12},
+      .stable_input_count = 5,
+  };
+
+  // Bounds in stroke units: size-relative = 2, centimeters = 4, fraction = 3.
+  // Max is 4, so inputs at 0, 2, 4 are fixed and 6, 8, 10, 12 are volatile.
+  modeler.StartStroke(&brush_tip, /*brush_size=*/2);
+  modeler.UpdateStroke(state, inputs);
+  EXPECT_EQ(modeler.NewFixedTipStates().size(), 3);
+  EXPECT_EQ(modeler.VolatileTipStates().size(), 4);
+
+  // With larger `brush_size = 6`, size-relative = 6 wins over centimeters = 4
+  // and fraction = 3, so only inputs at 0 and 2 are fixed.
+  modeler.StartStroke(&brush_tip, /*brush_size=*/6);
+  modeler.UpdateStroke(state, inputs);
+  EXPECT_EQ(modeler.NewFixedTipStates().size(), 2);
+  EXPECT_EQ(modeler.VolatileTipStates().size(), 5);
 }
 
 TEST(BrushTipModelerTest, StartStrokeWithDistanceRemainingBehaviorsOver) {
