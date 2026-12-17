@@ -50,10 +50,12 @@ namespace ink::strokes_internal {
 class StrokeShapeBuilder {
  public:
   StrokeShapeBuilder();
+  // Not copyable or movable because `tip_extruder_` stores a pointer to `mesh_`
+  // across calls.
   StrokeShapeBuilder(const StrokeShapeBuilder&) = delete;
   StrokeShapeBuilder& operator=(const StrokeShapeBuilder&) = delete;
-  StrokeShapeBuilder(StrokeShapeBuilder&&) = default;
-  StrokeShapeBuilder& operator=(StrokeShapeBuilder&&) = default;
+  StrokeShapeBuilder(StrokeShapeBuilder&&) = delete;
+  StrokeShapeBuilder& operator=(StrokeShapeBuilder&&) = delete;
   ~StrokeShapeBuilder() = default;
 
   // Clears any ongoing stroke geometry and starts a new stroke with the given

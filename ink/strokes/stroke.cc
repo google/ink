@@ -15,10 +15,12 @@
 #include "ink/strokes/stroke.h"
 
 #include <cstddef>
+#include <memory>
 #include <utility>
 #include <vector>
 
 #include "absl/algorithm/container.h"
+#include "absl/base/nullability.h"
 #include "absl/log/absl_check.h"
 #include "absl/log/absl_log.h"
 #include "absl/status/status.h"
@@ -140,7 +142,7 @@ namespace {
 // `thread_local` variable creation in `RegenerateShape()` below.
 struct ShapeGenerationResources {
   StrokeInputModeler input_modeler;
-  std::vector<StrokeShapeBuilder> builders;
+  std::vector<absl_nonnull std::unique_ptr<StrokeShapeBuilder>> builders;
   std::vector<StrokeVertex::CustomPackingArray> custom_packing_arrays;
   std::vector<PartitionedMesh::MutableMeshGroup> mesh_groups;
 };
@@ -166,8 +168,8 @@ void Stroke::RegenerateShape() {
   // If necessary, expand the thread-local builders vector to the number of
   // brush coats. In order to cache all the allocations within, we never shrink
   // this vector.
-  if (shape_gen.builders.size() < num_coats) {
-    shape_gen.builders.resize(num_coats);
+  while (shape_gen.builders.size() < num_coats) {
+    shape_gen.builders.push_back(std::make_unique<StrokeShapeBuilder>());
   }
   shape_gen.custom_packing_arrays.clear();
   shape_gen.custom_packing_arrays.reserve(num_coats);
@@ -189,7 +191,7 @@ void Stroke::RegenerateShape() {
   shape_gen.input_modeler.FinishStrokeInputs();
 
   for (size_t i = 0; i < num_coats; ++i) {
-    StrokeShapeBuilder& builder = shape_gen.builders[i];
+    StrokeShapeBuilder& builder = *shape_gen.builders[i];
     builder.StartStroke(coats[i], brush_.GetSize(), brush_.GetEpsilon(),
                         inputs_.GetNoiseSeed());
     builder.ExtendStroke(shape_gen.input_modeler);

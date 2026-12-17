@@ -30,6 +30,7 @@
 #include "absl/types/span.h"
 #include "ink/brush/brush.h"
 #include "ink/brush/brush_behavior.h"
+#include "ink/brush/brush_coat.h"
 #include "ink/brush/brush_family.h"
 #include "ink/brush/brush_paint.h"
 #include "ink/brush/brush_tip.h"
@@ -192,37 +193,126 @@ TEST(InProgressStrokeTest, DefaultConstructed) {
   EXPECT_FALSE(stroke.ChangesWithTime());
 }
 
-TEST(InProgressStrokeTest, MoveConstructedAndAssigned) {
-  Brush brush = CreateRectangularTestBrush();
-  InProgressStroke stroke;
-  stroke.Start(brush);
-  absl::StatusOr<StrokeInputBatch> inputs = StrokeInputBatch::Create({
-      {.position = {1, 2}},
-      {.position = {3, 4}},
-  });
-  absl::StatusOr<StrokeInputBatch> predicted_inputs = StrokeInputBatch::Create({
-      {.position = {5, 6}},
-  });
-  ASSERT_THAT(inputs, IsOk());
-  ASSERT_THAT(predicted_inputs, IsOk());
-  ASSERT_THAT(stroke.EnqueueInputs(*inputs, *predicted_inputs), IsOk());
-  ASSERT_THAT(stroke.UpdateShape(Duration32::Zero()), IsOk());
-  EXPECT_EQ(stroke.InputCount(), 3);
-  EXPECT_EQ(stroke.RealInputCount(), 2);
-  EXPECT_EQ(stroke.PredictedInputCount(), 1);
-
-  // `stroke` is in an indeterminate state and should not be used after move.
-  InProgressStroke stroke2(std::move(stroke));
-  EXPECT_EQ(stroke2.InputCount(), 3);
-  EXPECT_EQ(stroke2.RealInputCount(), 2);
-  EXPECT_EQ(stroke2.PredictedInputCount(), 1);
-
-  // `stroke2` is in an indeterminate state and should not be used after move.
-  InProgressStroke stroke3 = std::move(stroke2);
-  EXPECT_EQ(stroke3.InputCount(), 3);
-  EXPECT_EQ(stroke3.RealInputCount(), 2);
-  EXPECT_EQ(stroke3.PredictedInputCount(), 1);
+Brush CreateTwoCoatTestBrush() {
+  absl::StatusOr<BrushFamily> family = BrushFamily::Create(
+      {BrushCoat{.tip = {.scale = {0.5, 0.7}}},
+       BrushCoat{.tip = {.scale = {1.0, 1.0}, .corner_rounding = 1}}},
+      BrushFamily::DefaultInputModel());
+  ABSL_CHECK_OK(family);
+  absl::StatusOr<Brush> brush = Brush::Create(*family, Color(), 10, 0.01);
+  ABSL_CHECK_OK(brush);
+  return *brush;
 }
+
+struct MoveTestCase {
+  std::string name;
+  Brush (*create_brush)();
+};
+
+class InProgressStrokeMoveTest : public ::testing::TestWithParam<MoveTestCase> {
+};
+
+// Regression test for b/597837814.
+TEST_P(InProgressStrokeMoveTest, MoveConstructedAndAssigned) {
+  const Brush brush = GetParam().create_brush();
+  absl::StatusOr<StrokeInputBatch> batch1 = StrokeInputBatch::Create({
+      {.position = {1, 2}, .elapsed_time = Duration32::Millis(10)},
+      {.position = {3, 4}, .elapsed_time = Duration32::Millis(20)},
+  });
+  absl::StatusOr<StrokeInputBatch> predicted1 = StrokeInputBatch::Create({
+      {.position = {5, 6}, .elapsed_time = Duration32::Millis(30)},
+  });
+  absl::StatusOr<StrokeInputBatch> batch2 = StrokeInputBatch::Create({
+      {.position = {6, 7}, .elapsed_time = Duration32::Millis(30)},
+  });
+  absl::StatusOr<StrokeInputBatch> batch3 = StrokeInputBatch::Create({
+      {.position = {9, 10}, .elapsed_time = Duration32::Millis(40)},
+  });
+  absl::StatusOr<StrokeInputBatch> batch4 = StrokeInputBatch::Create({
+      {.position = {12, 13}, .elapsed_time = Duration32::Millis(50)},
+  });
+  ASSERT_THAT(batch1, IsOk());
+  ASSERT_THAT(predicted1, IsOk());
+  ASSERT_THAT(batch2, IsOk());
+  ASSERT_THAT(batch3, IsOk());
+  ASSERT_THAT(batch4, IsOk());
+
+  InProgressStroke expected;
+  expected.Start(brush);
+  ASSERT_THAT(expected.EnqueueInputs(*batch1, *predicted1), IsOk());
+  ASSERT_THAT(expected.UpdateShape(Duration32::Millis(20)), IsOk());
+  ASSERT_THAT(expected.EnqueueInputs(*batch2, {}), IsOk());
+  ASSERT_THAT(expected.UpdateShape(Duration32::Millis(30)), IsOk());
+  ASSERT_THAT(expected.EnqueueInputs(*batch3, {}), IsOk());
+  ASSERT_THAT(expected.UpdateShape(Duration32::Millis(40)), IsOk());
+  ASSERT_THAT(expected.EnqueueInputs(*batch4, {}), IsOk());
+  expected.FinishInputs();
+  ASSERT_THAT(expected.UpdateShape(Duration32::Millis(50)), IsOk());
+
+  // Move-construct and update after the source goes out of scope.
+  std::optional<InProgressStroke> move_constructed;
+  {
+    InProgressStroke source;
+    source.Start(brush);
+    ASSERT_THAT(source.EnqueueInputs(*batch1, *predicted1), IsOk());
+    ASSERT_THAT(source.UpdateShape(Duration32::Millis(20)), IsOk());
+    EXPECT_EQ(source.InputCount(), 3);
+    EXPECT_EQ(source.RealInputCount(), 2);
+    EXPECT_EQ(source.PredictedInputCount(), 1);
+    move_constructed.emplace(std::move(source));
+  }
+  EXPECT_EQ(move_constructed->InputCount(), 3);
+  EXPECT_EQ(move_constructed->RealInputCount(), 2);
+  EXPECT_EQ(move_constructed->PredictedInputCount(), 1);
+  ASSERT_THAT(move_constructed->EnqueueInputs(*batch2, {}), IsOk());
+  ASSERT_THAT(move_constructed->UpdateShape(Duration32::Millis(30)), IsOk());
+
+  // Move-assign onto a default-constructed stroke, then destroy the source.
+  InProgressStroke move_assigned_empty;
+  move_assigned_empty = std::move(*move_constructed);
+  move_constructed.reset();
+  ASSERT_THAT(move_assigned_empty.EnqueueInputs(*batch3, {}), IsOk());
+  ASSERT_THAT(move_assigned_empty.UpdateShape(Duration32::Millis(40)), IsOk());
+
+  // Move-assign onto an already-started stroke, then destroy the source.
+  InProgressStroke move_assigned_started;
+  move_assigned_started.Start(brush);
+  {
+    InProgressStroke temp = std::move(move_assigned_empty);
+    move_assigned_started = std::move(temp);
+  }
+  ASSERT_THAT(move_assigned_started.EnqueueInputs(*batch4, {}), IsOk());
+  move_assigned_started.FinishInputs();
+  ASSERT_THAT(move_assigned_started.UpdateShape(Duration32::Millis(50)),
+              IsOk());
+
+  EXPECT_EQ(move_assigned_started.InputCount(), 5);
+  EXPECT_EQ(move_assigned_started.RealInputCount(), 5);
+  EXPECT_EQ(move_assigned_started.PredictedInputCount(), 0);
+  EXPECT_THAT(move_assigned_started.GetInputs(),
+              StrokeInputBatchEq(expected.GetInputs()));
+  ASSERT_EQ(move_assigned_started.BrushCoatCount(), expected.BrushCoatCount());
+  for (uint32_t i = 0; i < expected.BrushCoatCount(); ++i) {
+    EXPECT_THAT(move_assigned_started.GetMesh(i).RawVertexData(),
+                ElementsAreArray(expected.GetMesh(i).RawVertexData()));
+    EXPECT_THAT(move_assigned_started.GetMesh(i).RawIndexData(),
+                ElementsAreArray(expected.GetMesh(i).RawIndexData()));
+    EXPECT_THAT(move_assigned_started.GetMeshBounds(i),
+                EnvelopeEq(expected.GetMeshBounds(i)));
+    EXPECT_THAT(move_assigned_started.GetCoatOutlines(i),
+                ElementsAreArray(expected.GetCoatOutlines(i)));
+  }
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    BrushCoats, InProgressStrokeMoveTest,
+    ::testing::ValuesIn<MoveTestCase>({
+        {"SingleCoat", &CreateRectangularTestBrush},
+        {"TwoCoat", &CreateTwoCoatTestBrush},
+    }),
+    [](const ::testing::TestParamInfo<MoveTestCase>& info) {
+      return info.param.name;
+    });
 
 TEST(InProgressStrokeTest, StartAfterConstruction) {
   InProgressStroke stroke;

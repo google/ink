@@ -15,6 +15,7 @@
 #include "ink/strokes/in_progress_stroke.h"
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <utility>
 
@@ -37,6 +38,7 @@
 #include "ink/strokes/input/stroke_input_batch.h"
 #include "ink/strokes/internal/modeled_stroke_input.h"
 #include "ink/strokes/internal/stroke_input_modeler.h"
+#include "ink/strokes/internal/stroke_shape_builder.h"
 #include "ink/strokes/internal/stroke_shape_update.h"
 #include "ink/strokes/internal/stroke_vertex.h"
 #include "ink/strokes/stroke.h"
@@ -72,15 +74,16 @@ void InProgressStroke::Start(const Brush& brush, uint32_t noise_seed,
   uint32_t num_coats = coats.size();
   // If necessary, expand the builders vector to the number of brush coats. In
   // order to cache all the allocations within, we never shrink this vector.
-  if (shape_builders_.size() < num_coats) {
-    shape_builders_.resize(num_coats);
+  while (shape_builders_.size() < num_coats) {
+    shape_builders_.push_back(
+        std::make_unique<strokes_internal::StrokeShapeBuilder>());
   }
 
   input_modeler_.StartStroke(brush_->GetFamily().GetInputModel(),
                              brush_->GetEpsilon());
   for (uint32_t i = 0; i < num_coats; ++i) {
-    shape_builders_[i].StartStroke(coats[i], brush_->GetSize(),
-                                   brush_->GetEpsilon(), noise_seed);
+    shape_builders_[i]->StartStroke(coats[i], brush_->GetSize(),
+                                    brush_->GetEpsilon(), noise_seed);
   }
 }
 
@@ -180,7 +183,7 @@ absl::Status InProgressStroke::UpdateShapeInternal(
     first_changed_index_offsets->reserve(num_coats);
   }
   for (uint32_t i = 0; i < num_coats; ++i) {
-    StrokeShapeUpdate update = shape_builders_[i].ExtendStroke(input_modeler_);
+    StrokeShapeUpdate update = shape_builders_[i]->ExtendStroke(input_modeler_);
 
     updated_region_.Add(update.region);
     if (first_changed_index_offsets != nullptr) {
@@ -205,7 +208,7 @@ bool InProgressStroke::ChangesWithTime() const {
       input_modeler_.GetState();
   uint32_t num_coats = BrushCoatCount();
   for (uint32_t coat_index = 0; coat_index < num_coats; ++coat_index) {
-    if (shape_builders_[coat_index].HasUnfinishedTimeBehaviors(
+    if (shape_builders_[coat_index]->HasUnfinishedTimeBehaviors(
             input_modeler_state)) {
       return true;
     }

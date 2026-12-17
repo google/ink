@@ -17,6 +17,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 
 #include "absl/base/nullability.h"
@@ -335,10 +336,14 @@ class InProgressStroke {
   Duration32 current_elapsed_time_ = Duration32::Zero();
   // A single input modeler for the stroke, which is used for all brush coats.
   strokes_internal::StrokeInputModeler input_modeler_;
-  // A vector with at least one `StrokeShapeBuilder` for each `BrushCoat` in the
-  // current brush (and potentially more; in order to cache allocations, we
-  // never shrink this vector).
-  absl::InlinedVector<strokes_internal::StrokeShapeBuilder, 1> shape_builders_;
+  // A vector of non-null `StrokeShapeBuilder`s with at least one entry for each
+  // `BrushCoat` in the current brush (and potentially more; in order to cache
+  // allocations, we never shrink this vector). Each builder is heap-allocated
+  // because `StrokeShapeBuilder` is non-movable while `InProgressStroke` is
+  // movable.
+  absl::InlinedVector<
+      absl_nonnull std::unique_ptr<strokes_internal::StrokeShapeBuilder>, 1>
+      shape_builders_;
   // The region updated by `UpdateShape()` since the last call to `Start()` or
   // `ResetUpdatedRegion()`.
   Envelope updated_region_;
@@ -374,24 +379,24 @@ inline const StrokeInputBatch& InProgressStroke::GetInputs() const {
 inline const MeshFormat& InProgressStroke::GetMeshFormat(
     uint32_t coat_index) const {
   ABSL_CHECK_LT(coat_index, BrushCoatCount());
-  return shape_builders_[coat_index].GetMeshFormat();
+  return shape_builders_[coat_index]->GetMeshFormat();
 }
 
 inline const MutableMesh& InProgressStroke::GetMesh(uint32_t coat_index) const {
   ABSL_CHECK_LT(coat_index, BrushCoatCount());
-  return shape_builders_[coat_index].GetMesh();
+  return shape_builders_[coat_index]->GetMesh();
 }
 
 inline const Envelope& InProgressStroke::GetMeshBounds(
     uint32_t coat_index) const {
   ABSL_CHECK_LT(coat_index, BrushCoatCount());
-  return shape_builders_[coat_index].GetMeshBounds();
+  return shape_builders_[coat_index]->GetMeshBounds();
 }
 
 inline absl::Span<const absl::Span<const uint32_t>>
 InProgressStroke::GetCoatOutlines(uint32_t coat_index) const {
   ABSL_CHECK_LT(coat_index, BrushCoatCount());
-  return shape_builders_[coat_index].GetOutlines();
+  return shape_builders_[coat_index]->GetOutlines();
 }
 
 inline const Envelope& InProgressStroke::GetUpdatedRegion() const {
