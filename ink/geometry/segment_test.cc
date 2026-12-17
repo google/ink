@@ -14,6 +14,7 @@
 
 #include "ink/geometry/segment.h"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <optional>
@@ -25,12 +26,22 @@
 #include "ink/geometry/fuzz_domains.h"
 #include "ink/geometry/point.h"
 #include "ink/geometry/type_matchers.h"
+#include "ink/geometry/vec.h"
 
 namespace ink {
 namespace {
 
 using ::testing::FloatEq;
+using ::testing::FloatNear;
 using ::testing::Optional;
+
+float MaxAbsCoord(Point point) {
+  return std::max(std::abs(point.x), std::abs(point.y));
+}
+
+float MaxAbsCoord(Segment segment) {
+  return std::max(MaxAbsCoord(segment.start), MaxAbsCoord(segment.end));
+}
 
 TEST(SegmentTest, Stringify) {
   EXPECT_EQ(absl::StrCat(Segment()), "Segment[(0, 0) -> (0, 0)]");
@@ -126,12 +137,6 @@ TEST(SegmentTest, Midpoint) {
   EXPECT_THAT((Segment{{1, -5}, {1, -5}}).Midpoint(), PointEq({1, -5}));
 }
 
-// Tests that Segment::Midpoint() will not result in float overflow.
-void MidpointIsFinite(Segment segment) {
-  EXPECT_THAT(segment.Midpoint(), IsFinitePoint());
-}
-FUZZ_TEST(SegmentTest, MidpointIsFinite).WithDomains(FiniteSegment());
-
 TEST(SegmentTest, Lerp) {
   Segment test_segment = Segment{{6, 3}, {8, -5}};
 
@@ -146,21 +151,36 @@ TEST(SegmentTest, Lerp) {
   EXPECT_THAT(test_segment.Lerp(1.3), PointEq({8.6, -7.4}));
 }
 
-void LerpZeroIsStart(Segment segment) {
+// Tests Segment interpolation, length, and midpoint invariants on finite
+// segments (including no float overflow for ratios in [0, 1]).
+void SegmentInterpolationProperties(Segment segment, float ratio) {
+  EXPECT_THAT(segment.Midpoint(), IsFinitePoint());
   EXPECT_THAT(segment.Lerp(0.f), PointEq(segment.start));
-}
-FUZZ_TEST(SegmentTest, LerpZeroIsStart).WithDomains(FiniteSegment());
-
-void LerpOneIsEnd(Segment segment) {
   EXPECT_THAT(segment.Lerp(1.f), PointEq(segment.end));
-}
-FUZZ_TEST(SegmentTest, LerpOneIsEnd).WithDomains(FiniteSegment());
-
-// Tests that Segment::Lerp() will not result in float overflow for [0, 1].
-void LerpZeroToOneIsFinite(Segment segment, float ratio) {
+  EXPECT_EQ(segment.Lerp(0.5f), segment.Midpoint());
   EXPECT_THAT(segment.Lerp(ratio), IsFinitePoint());
+  float length = segment.Length();
+  EXPECT_GE(length, 0.f);
+  EXPECT_EQ(length, segment.Vector().Magnitude());
+
+  if (segment.Vector().MagnitudeSquared() == 0.f) {
+    EXPECT_EQ(segment.Project(segment.start), std::nullopt);
+    return;
+  }
+  EXPECT_THAT(segment.Project(segment.start), Optional(0.f));
+  EXPECT_THAT(segment.Project(segment.end), Optional(1.f));
+
+  // Keep coordinates below float overflow so `Length()` stays finite, and skip
+  // segments that are tiny relative to coordinate magnitude (where `Lerp()`
+  // rounding dominates) or near `sqrt(FLT_MIN)` (where `MagnitudeSquared()` in
+  // `Project()` becomes subnormal).
+  float max_coord = MaxAbsCoord(segment);
+  if (max_coord <= 1e37f && length > 1e-4f * max_coord + 1e-18f) {
+    EXPECT_THAT(segment.Project(segment.Lerp(ratio)),
+                Optional(FloatNear(ratio, 1e-3f)));
+  }
 }
-FUZZ_TEST(SegmentTest, LerpZeroToOneIsFinite)
+FUZZ_TEST(SegmentTest, SegmentInterpolationProperties)
     .WithDomains(FiniteSegment(), fuzztest::InRange(0.f, 1.f));
 
 TEST(SegmentTest, Project) {
@@ -242,13 +262,30 @@ TEST(SegmentTest, ProjectExtremeScaleAvoidsIntermediateOverflow) {
               Optional(-kInf));
 }
 
-void ProjectIsNotNanForFiniteInputs(Segment segment, Point point) {
+void SegmentProjectProperties(Segment segment, Point point) {
   std::optional<float> projection = segment.Project(point);
-  if (projection.has_value()) {
-    EXPECT_FALSE(std::isnan(*projection));
+  if (segment.Vector().MagnitudeSquared() == 0.f) {
+    EXPECT_EQ(projection, std::nullopt);
+    return;
+  }
+  ASSERT_TRUE(projection.has_value());
+  EXPECT_FALSE(std::isnan(*projection));
+
+  // Check orthogonality across coordinates where `Length()` stays finite and
+  // `MagnitudeSquared()` stays above subnormals. Compute the dot product in
+  // double so this also covers `Segment::Project()`'s double fallback path.
+  double max_coord = std::max(MaxAbsCoord(segment), MaxAbsCoord(point));
+  double length = segment.Length();
+  if (max_coord <= 1e37 && length >= 1e-18 && std::isfinite(*projection)) {
+    Point projected = segment.Lerp(*projection);
+    double rx = static_cast<double>(projected.x) - point.x;
+    double ry = static_cast<double>(projected.y) - point.y;
+    double dx = static_cast<double>(segment.end.x) - segment.start.x;
+    double dy = static_cast<double>(segment.end.y) - segment.start.y;
+    EXPECT_NEAR(rx * dx + ry * dy, 0.0, 1e-5 * max_coord * length);
   }
 }
-FUZZ_TEST(SegmentTest, ProjectIsNotNanForFiniteInputs)
+FUZZ_TEST(SegmentTest, SegmentProjectProperties)
     .WithDomains(FiniteSegment(), FinitePoint());
 
 }  // namespace

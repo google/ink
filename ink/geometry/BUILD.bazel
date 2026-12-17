@@ -273,12 +273,12 @@ cc_library(
 cc_test(
     name = "segment_test",
     srcs = ["segment_test.cc"],
-    shard_count = 2,
     deps = [
         ":fuzz_domains",
         ":point",
         ":segment",
         ":type_matchers",
+        ":vec",
         "@abseil-cpp//absl/strings",
         "@fuzztest//fuzztest",
         "@fuzztest//fuzztest:fuzztest_gtest_main",
