@@ -14,7 +14,6 @@
 
 #include "ink/geometry/internal/polyline_processing.h"
 
-#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <limits>
@@ -38,24 +37,6 @@ const float kTotalWalkDistanceToMinWalkDistanceRatio = 0.3f;
 const float kMaxStraightLineDistanceToMaxConnectionDistanceRatio = 0.1f;
 const float kMinConnectionRatio = 2.0f;
 const float kMinTrimmingRatio = 1.8f;
-
-// Projects `point` onto `segment` clamped to [0, 1], falling back to the closer
-// endpoint when `Segment::Project` returns nullopt (near-coincident endpoints
-// whose squared length underflows to 0) or NaN (extreme-scale coordinates whose
-// dot product and squared length overflow).
-//
-// TODO(b/597802348): Revisit whether `Segment::Project` should handle
-// `MagnitudeSquared()` underflow in `double` for distinct finite endpoints
-// (rather than returning nullopt) and replace or remove this helper, since
-// snapping to the closer endpoint is not a true projection.
-float ClampedProjection(Segment segment, Point point) {
-  std::optional<float> projection = segment.Project(point);
-  if (projection.has_value() && !std::isnan(*projection)) {
-    return std::clamp(*projection, 0.0f, 1.0f);
-  }
-  return Distance(point, segment.start) <= Distance(point, segment.end) ? 0.0f
-                                                                        : 1.0f;
-}
 }  // namespace
 
 float WalkDistance(PolylineData& polyline, int index, float fractional_index,
@@ -334,7 +315,7 @@ void FindBestEndpointConnections(
             distance < best_first_point_connection_length &&
             current_segment.index > 1) {
           float clamped_projection =
-              ClampedProjection(current_segment.segment, first_point);
+              current_segment.segment.ClampedProjection(first_point);
 
           if (EndpointIsConnectable(polyline, current_segment.index,
                                     clamped_projection, distance, false)) {
@@ -371,7 +352,7 @@ void FindBestEndpointConnections(
             current_segment.index <
                 static_cast<int>(polyline.segments.size()) - 2) {
           float clamped_projection =
-              ClampedProjection(current_segment.segment, last_point);
+              current_segment.segment.ClampedProjection(last_point);
 
           if (EndpointIsConnectable(polyline, current_segment.index,
                                     clamped_projection, distance, true)) {

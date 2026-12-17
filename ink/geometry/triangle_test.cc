@@ -14,6 +14,8 @@
 
 #include "ink/geometry/triangle.h"
 
+#include <limits>
+
 #include "gtest/gtest.h"
 #include "fuzztest/fuzztest.h"
 #include "absl/strings/str_cat.h"
@@ -140,6 +142,32 @@ TEST(TriangleTest, SegmentLikeTriangleContains) {
   EXPECT_FALSE(t.Contains({1, 2}));
   EXPECT_FALSE(t.Contains({-1, 0}));
   EXPECT_FALSE(t.Contains({11, 6}));
+}
+
+TEST(TriangleTest, CollinearTriangleWithTinyEdgeContains) {
+  constexpr float kDenormMin = std::numeric_limits<float>::denorm_min();
+  constexpr float kLowest = std::numeric_limits<float>::lowest();
+
+  // First edge is subnormal while the third corner is far away, so projecting
+  // onto `{p0, p1}` overflows `p2`'s ratio to `+inf` and must fall back to
+  // `{p1, p2}`.
+  Triangle tiny_first_edge{{0, 0}, {kDenormMin, 0}, {1, 0}};
+  EXPECT_TRUE(tiny_first_edge.Contains({0, 0}));
+  EXPECT_TRUE(tiny_first_edge.Contains({kDenormMin, 0}));
+  EXPECT_TRUE(tiny_first_edge.Contains({0.5f, 0}));
+  EXPECT_TRUE(tiny_first_edge.Contains({1, 0}));
+  EXPECT_FALSE(tiny_first_edge.Contains({2, 0}));
+  EXPECT_FALSE(tiny_first_edge.Contains({-kDenormMin, 0}));
+
+  // Second edge is subnormal while the first edge keeps `p2`'s ratio finite.
+  // A far query point whose projection onto `{p0, p1}` overflows to `-inf`
+  // must stay outside rather than falling back to `{p1, p2}`.
+  Triangle tiny_second_edge{{-0.4f, 0}, {0, 0}, {-kDenormMin, 0}};
+  EXPECT_FALSE(tiny_second_edge.Contains({kLowest, 0}));
+
+  // Subnormal nonzero squared length avoids snapping an outside point onto 1.0.
+  EXPECT_FALSE(
+      (Triangle{{0, 0}, {4e-23f, 0}, {4e-23f, 0}}).Contains({4.5e-23f, 0}));
 }
 
 TEST(TriangleTest, PointLikeTriangleContains) {

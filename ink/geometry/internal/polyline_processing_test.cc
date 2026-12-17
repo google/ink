@@ -1231,6 +1231,19 @@ TEST(PolylineProcessingTest,
 }
 
 TEST(PolylineProcessingTest,
+     FindBestEndpointConnectionsProjectsOntoInteriorOfNearCoincidentSegment) {
+  PolylineData first_interior = CreatePolylineAndFindBestConnections(
+      {{1e-24f, 0.5e-23f}, {10, 0}, {10, 10}, {0, 1e-23f}, {0, 0}});
+  ASSERT_TRUE(first_interior.connect_first);
+  EXPECT_EQ(first_interior.new_first_point, (Point{0, 0.5e-23f}));
+
+  PolylineData last_interior = CreatePolylineAndFindBestConnections(
+      {{0, 0}, {0, 1e-23f}, {10, 10}, {10, 0}, {1e-24f, 0.5e-23f}});
+  ASSERT_TRUE(last_interior.connect_last);
+  EXPECT_EQ(last_interior.new_last_point, (Point{0, 0.5e-23f}));
+}
+
+TEST(PolylineProcessingTest,
      CreateClosedShapeHandlesExtremeScaleProjectionOverflow) {
   std::vector<Point> result = CreateClosedShape(
       {{0, 0}, {1e38f, 0}, {1e38f, 1e38f}, {-3e38f, 0}, {3e38f, 0}});

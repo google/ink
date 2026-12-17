@@ -15,6 +15,7 @@
 #include "ink/geometry/triangle.h"
 
 #include <algorithm>
+#include <cmath>
 #include <optional>
 #include <string>
 
@@ -42,40 +43,37 @@ bool Triangle::Contains(Point point) const {
     // triangle. Note that, since we're projecting to one of the edges of the
     // triangle, we know that the corners on either side of that edge are at
     // parameters 0 and 1, and so we only need to project the third corner.
-    std::optional<float> third_corner_projection;
-    std::optional<float> test_point_projection;
-
-    // We have to choose a non-degenerate edge to project to, try the first
-    // if the endpoints are not the same.
-    if (p0 != p1) {
-      Segment seg{p0, p1};
-      third_corner_projection = seg.Project(p2);
-      test_point_projection = seg.Project(point);
-    }
-
-    if ((!third_corner_projection.has_value() ||
-         !test_point_projection.has_value()) &&
-        p1 != p2) {
-      // The first segment was degenerate, try the second. Note that this can
-      // occur when the segments endpoints are not equal, but close enough that
-      // the projection can't be found without underflowing.
-      Segment seg{p1, p2};
-      third_corner_projection = seg.Project(p0);
-      test_point_projection = seg.Project(point);
-    }
-
-    if (!third_corner_projection.has_value() ||
-        !test_point_projection.has_value()) {
+    if (p0 == p1 && p1 == p2) {
       // The triangle is point-like, so the test point is only contained if it's
       // equal to the corners. There's no need to construct a `Segment` to do
       // the comparison.
       return point == p0;
     }
 
-    float lower_bound = std::min(0.f, *third_corner_projection);
-    float upper_bound = std::max(1.f, *third_corner_projection);
-    return lower_bound <= *test_point_projection &&
-           *test_point_projection <= upper_bound;
+    Segment first_edge{p0, p1};
+    std::optional<float> third_corner_projection = first_edge.Project(p2);
+    std::optional<float> test_point_projection;
+    if (third_corner_projection.has_value() &&
+        std::isfinite(*third_corner_projection)) {
+      test_point_projection = first_edge.Project(point);
+    } else {
+      // Either `p0 == p1` (with `p1 != p2` because the corners are not all
+      // equal), or `{p0, p1}` is so short relative to `p2` that `p2`'s
+      // projection overflowed to infinity (which also implies `p1 != p2`). Try
+      // `{p1, p2}` instead, which keeps `p0`'s projection finite for finite
+      // collinear vertices. Only fall back on missing or non-finite
+      // `third_corner_projection` (not the query point's projection), because a
+      // non-finite query projection against a finite interval is guaranteed to
+      // lie outside the triangle.
+      Segment second_edge{p1, p2};
+      third_corner_projection = second_edge.Project(p0);
+      test_point_projection = second_edge.Project(point);
+    }
+
+    float lower_bound = std::min(0.f, third_corner_projection.value_or(0.f));
+    float upper_bound = std::max(1.f, third_corner_projection.value_or(0.f));
+    return lower_bound <= test_point_projection.value_or(0.f) &&
+           test_point_projection.value_or(0.f) <= upper_bound;
   }
 
   float d2 = Vec::Determinant(point - p2, p0 - p2);

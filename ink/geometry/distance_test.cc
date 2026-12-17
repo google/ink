@@ -129,12 +129,14 @@ TEST(DistanceTest, PointToSegmentDegenerateSegment) {
       Distance(Point{-5.0f, -9.0f}, Segment{{-5.0f, -9.0f}, {-5.0f, -9.0f}}),
       0.0f);
 
-  // Segment endpoints not equal, but small enough distance that projection
-  // can't be computed. Gets min distance from endpoints in those cases.
+  // Segment endpoints are distinct but close enough that squared length
+  // underflows in float; projection falls back to double and stays accurate.
   ASSERT_NE((Point{0, 0}), (Point{0, 1e-23}));
   EXPECT_FLOAT_EQ(Distance(Point{-1, 0}, Segment{{0, 0}, {0, 1e-23}}), 1.0f);
   EXPECT_FLOAT_EQ(Distance(Point{0, 0}, Segment{{0, 0}, {0, 1e-23}}), 0.0f);
   EXPECT_FLOAT_EQ(Distance(Point{0, 1e-23}, Segment{{0, 0}, {0, 1e-23}}), 0.0f);
+  EXPECT_FLOAT_EQ(
+      Distance(Point{1e-23f, 0.5e-23f}, Segment{{0, 0}, {0, 1e-23}}), 1e-23f);
 }
 
 TEST(DistanceTest, PointToSegmentExtremeScale) {

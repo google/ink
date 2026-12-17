@@ -29,23 +29,20 @@ std::optional<float> Segment::Project(Point point) const {
   if (start == end) {
     return std::nullopt;
   }
-  // Sometimes start is not exactly equal to the end, but close enough that the
-  // magnitude-squared still is not positive due to floating-point
-  // loss-of-precision.
   Vec segment_vector = Vector();
   float magnitude_squared = segment_vector.MagnitudeSquared();
-  if (magnitude_squared <= 0) {
-    return std::nullopt;
-  }
-  if (std::isfinite(magnitude_squared)) {
+  if (std::isnormal(magnitude_squared)) {
     float dot = Vec::DotProduct(point - start, segment_vector);
-    if (std::isfinite(dot)) {
+    if (std::isnormal(dot)) {
       return dot / magnitude_squared;
     }
   }
-  // Recompute in double when intermediate float arithmetic overflows so
-  // finite inputs do not yield NaN (from inf / inf or inf - inf) or spurious
-  // zero or infinity results.
+  // Recompute in double when intermediate float arithmetic is zero, subnormal,
+  // or non-finite so finite inputs with distinct endpoints do not fail, lose
+  // precision (or sign on dot-product underflow to zero), or yield NaN (from
+  // inf / inf or inf - inf) or spurious zero/infinity results. Every pair of
+  // distinct finite floats has `dx * dx + dy * dy` strictly positive and normal
+  // in double (at least 2^-298), and products remain far below `double` max.
   double dx = static_cast<double>(end.x) - static_cast<double>(start.x);
   double dy = static_cast<double>(end.y) - static_cast<double>(start.y);
   double px = static_cast<double>(point.x) - static_cast<double>(start.x);

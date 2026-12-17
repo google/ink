@@ -16,7 +16,6 @@
 #define INK_GEOMETRY_DISTANCE_H_
 
 #include <algorithm>
-#include <optional>
 
 #include "ink/geometry/intersects.h"
 #include "ink/geometry/point.h"
@@ -69,28 +68,7 @@ float Distance(const Quad& a, const Quad& b);
 
 inline float Distance(Point a, Point b) { return (a - b).Magnitude(); }
 inline float Distance(Point point, const Segment& segment) {
-  // Reroute to a simpler function when the segment is point-like.
-  if (segment.start == segment.end) {
-    return Distance(segment.start, point);
-  }
-
-  std::optional<float> point_projection = segment.Project(point);
-  if (!point_projection.has_value()) {
-    // If we can't determine the projection (which can happen for very small
-    // segments where the endpoints are not equal but computation of magnitude
-    // squared underflows), just take the min distance from the endpoints.
-    return std::min(Distance(segment.start, point),
-                    Distance(segment.end, point));
-  }
-  if (*point_projection >= 1.0f) {
-    return Distance(point, segment.end);
-  }
-  if (*point_projection <= 0.0f) {
-    return Distance(point, segment.start);
-  }
-
-  // Closest point on the segment to the point: segment.Lerp(point_projection)
-  return Distance(point, segment.Lerp(*point_projection));
+  return Distance(point, segment.Lerp(segment.ClampedProjection(point)));
 }
 
 inline float Distance(const Segment& a, const Segment& b) {

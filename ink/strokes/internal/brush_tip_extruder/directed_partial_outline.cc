@@ -117,8 +117,7 @@ OutlineIntersectionResult FindOutlineIntersection(
         // returns the smallest ratio along each segment independently (opposite
         // ends of the overlap). Recompute the ratio along `segment` at
         // `position` (the earliest overlap point along `outline_segment`).
-        segment_interpolation_value =
-            std::clamp(segment.Project(position).value_or(0.f), 0.f, 1.f);
+        segment_interpolation_value = segment.ClampedProjection(position);
       }
       OutlineIntersectionResult::SegmentIntersection intersection = {
           .position = position,

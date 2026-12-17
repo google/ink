@@ -163,7 +163,7 @@ void SegmentInterpolationProperties(Segment segment, float ratio) {
   EXPECT_GE(length, 0.f);
   EXPECT_EQ(length, segment.Vector().Magnitude());
 
-  if (segment.Vector().MagnitudeSquared() == 0.f) {
+  if (segment.start == segment.end) {
     EXPECT_EQ(segment.Project(segment.start), std::nullopt);
     return;
   }
@@ -171,9 +171,8 @@ void SegmentInterpolationProperties(Segment segment, float ratio) {
   EXPECT_THAT(segment.Project(segment.end), Optional(1.f));
 
   // Keep coordinates below float overflow so `Length()` stays finite, and skip
-  // segments that are tiny relative to coordinate magnitude (where `Lerp()`
-  // rounding dominates) or near `sqrt(FLT_MIN)` (where `MagnitudeSquared()` in
-  // `Project()` becomes subnormal).
+  // segments that are tiny relative to coordinate magnitude or near subnormal
+  // scale (where `Lerp()` rounding dominates).
   float max_coord = MaxAbsCoord(segment);
   if (max_coord <= 1e37f && length > 1e-4f * max_coord + 1e-18f) {
     EXPECT_THAT(segment.Project(segment.Lerp(ratio)),
@@ -210,16 +209,57 @@ TEST(SegmentTest, ProjectToDegenerateSegment) {
   // Degenerate segment.
   EXPECT_EQ(std::nullopt, (Segment{{2, 3}, {2, 3}}).Project({1, 1}));
 
-  // This segment is technically not degenerate, as the endpoints are different.
-  // However, it's so small that it's squared length underflows to zero.
-  EXPECT_EQ(std::nullopt, (Segment{{0, 0}, {1e-23, 1e-23}}).Project({1, 1}));
-
-  // This returns nullopt for degenerate segments even if the point equal to one
-  // of the endpoints.
+  // This returns nullopt for degenerate segments even if the point equals the
+  // endpoints or zeros differ only in sign.
   EXPECT_EQ(std::nullopt, (Segment{{2, 3}, {2, 3}}).Project({2, 3}));
-  EXPECT_EQ(std::nullopt, (Segment{{0, 0}, {1e-23, 1e-23}}).Project({0, 0}));
-  EXPECT_EQ(std::nullopt,
-            (Segment{{0, 0}, {1e-23, 1e-23}}).Project({1e-23, 1e-23}));
+  EXPECT_EQ(std::nullopt, (Segment{{0, -0.0f}, {-0.0f, 0}}).Project({1, 1}));
+}
+
+TEST(SegmentTest, ProjectNearCoincidentAvoidsIntermediateUnderflow) {
+  constexpr float kDenormMin = std::numeric_limits<float>::denorm_min();
+  constexpr float kInf = std::numeric_limits<float>::infinity();
+
+  Segment tiny_diagonal{{0, 0}, {1e-23f, 1e-23f}};
+  ASSERT_EQ(tiny_diagonal.Vector().MagnitudeSquared(), 0.0f);
+  EXPECT_THAT(tiny_diagonal.Project({0, 0}), Optional(FloatEq(0.0f)));
+  EXPECT_THAT(tiny_diagonal.Project({0.5e-23f, 0.5e-23f}),
+              Optional(FloatEq(0.5f)));
+  EXPECT_THAT(tiny_diagonal.Project({1e-23f, 1e-23f}), Optional(FloatEq(1.0f)));
+  EXPECT_THAT(tiny_diagonal.Project({1, 1}), Optional(FloatEq(1e23f)));
+
+  EXPECT_THAT((Segment{{0, 0}, {0, 1e-23f}}).Project({0, 0.5e-23f}),
+              Optional(FloatEq(0.5f)));
+
+  // Subnormal (nonzero) squared length would heavily quantize in float.
+  Segment subnormal_sq_len{{0, 0}, {0, 4e-23f}};
+  ASSERT_GT(subnormal_sq_len.Vector().MagnitudeSquared(), 0.0f);
+  ASSERT_FALSE(std::isnormal(subnormal_sq_len.Vector().MagnitudeSquared()));
+  EXPECT_THAT(subnormal_sq_len.Project({0, 2e-23f}), Optional(FloatEq(0.5f)));
+  EXPECT_THAT(subnormal_sq_len.Project({0, 4.5e-23f}),
+              Optional(FloatEq(1.125f)));
+
+  // Subnormal or underflowing dot product with normal squared length.
+  Segment tiny_normal_sq_len{{0, 0}, {0, 1e-15f}};
+  ASSERT_TRUE(std::isnormal(tiny_normal_sq_len.Vector().MagnitudeSquared()));
+  EXPECT_THAT(tiny_normal_sq_len.Project({0, 1e-25f}),
+              Optional(FloatEq(1e-10f)));
+
+  Segment dot_underflow{{0, 0}, {0, 1e-10f}};
+  ASSERT_TRUE(std::isnormal(dot_underflow.Vector().MagnitudeSquared()));
+  ASSERT_EQ(-1e-36f * dot_underflow.Vector().y, 0.0f);
+  EXPECT_THAT(dot_underflow.Project({0, -1e-36f}), Optional(FloatEq(-1e-26f)));
+
+  // Distinct subnormal endpoints remain strictly positive in double.
+  EXPECT_THAT((Segment{{0, 0}, {0, 2 * kDenormMin}}).Project({0, kDenormMin}),
+              Optional(FloatEq(0.5f)));
+  EXPECT_THAT((Segment{{0, 0}, {kDenormMin, 0}}).Project({0, 0}),
+              Optional(FloatEq(0.0f)));
+  EXPECT_THAT((Segment{{0, 0}, {kDenormMin, 0}}).Project({kDenormMin, 0}),
+              Optional(FloatEq(1.0f)));
+  EXPECT_THAT((Segment{{0, 0}, {kDenormMin, 0}}).Project({1, 0}),
+              Optional(kInf));
+  EXPECT_THAT((Segment{{0, 0}, {kDenormMin, 0}}).Project({-1, 0}),
+              Optional(-kInf));
 }
 
 TEST(SegmentTest, ProjectExtremeScaleAvoidsIntermediateOverflow) {
@@ -262,9 +302,29 @@ TEST(SegmentTest, ProjectExtremeScaleAvoidsIntermediateOverflow) {
               Optional(-kInf));
 }
 
+TEST(SegmentTest, ClampedProjection) {
+  constexpr float kDenormMin = std::numeric_limits<float>::denorm_min();
+  Segment segment{{0, 0}, {2, 2}};
+  EXPECT_FLOAT_EQ(segment.ClampedProjection({-1, -1}), 0.0f);
+  EXPECT_FLOAT_EQ(segment.ClampedProjection({0, 0}), 0.0f);
+  EXPECT_FLOAT_EQ(segment.ClampedProjection({0.5f, 0.5f}), 0.25f);
+  EXPECT_FLOAT_EQ(segment.ClampedProjection({2, 2}), 1.0f);
+  EXPECT_FLOAT_EQ(segment.ClampedProjection({5, 5}), 1.0f);
+
+  // Degenerate segments return 0; infinite projections clamp to [0, 1].
+  EXPECT_FLOAT_EQ((Segment{{2, 3}, {2, 3}}).ClampedProjection({10, 10}), 0.0f);
+  EXPECT_FLOAT_EQ((Segment{{0, 0}, {kDenormMin, 0}}).ClampedProjection({-1, 0}),
+                  0.0f);
+  EXPECT_FLOAT_EQ((Segment{{0, 0}, {kDenormMin, 0}}).ClampedProjection({1, 0}),
+                  1.0f);
+  EXPECT_FLOAT_EQ((Segment{{0, 0}, {1e-23f, 1e-23f}})
+                      .ClampedProjection({0.5e-23f, 0.5e-23f}),
+                  0.5f);
+}
+
 void SegmentProjectProperties(Segment segment, Point point) {
   std::optional<float> projection = segment.Project(point);
-  if (segment.Vector().MagnitudeSquared() == 0.f) {
+  if (segment.start == segment.end) {
     EXPECT_EQ(projection, std::nullopt);
     return;
   }
@@ -272,8 +332,9 @@ void SegmentProjectProperties(Segment segment, Point point) {
   EXPECT_FALSE(std::isnan(*projection));
 
   // Check orthogonality across coordinates where `Length()` stays finite and
-  // `MagnitudeSquared()` stays above subnormals. Compute the dot product in
-  // double so this also covers `Segment::Project()`'s double fallback path.
+  // well above subnormal scale (so `Lerp()` rounding does not dominate).
+  // Compute the dot product in double so this also covers
+  // `Segment::Project()`'s double fallback path.
   double max_coord = std::max(MaxAbsCoord(segment), MaxAbsCoord(point));
   double length = segment.Length();
   if (max_coord <= 1e37 && length >= 1e-18 && std::isfinite(*projection)) {

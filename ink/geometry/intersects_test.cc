@@ -297,6 +297,27 @@ TEST(IntersectsTest, SegmentToSegmentDegenerateSegments) {
       Intersects(Segment{{4, -5}, {4, -5}}, Segment{{10, -8.1}, {10, -8.1}}));
 }
 
+TEST(IntersectsTest, SegmentNearCoincidentAndSubnormal) {
+  // Point-like segments still work directly.
+  EXPECT_TRUE(Intersects(Point{1, 1}, Segment{{1, 1}, {1, 1}}));
+  EXPECT_FALSE(Intersects(Point{1, 2}, Segment{{1, 1}, {1, 1}}));
+
+  // Squared length underflows to zero in float; midpoint intersects.
+  EXPECT_TRUE(Intersects(Point{0, 0.5e-23f}, Segment{{0, 0}, {0, 1e-23f}}));
+  EXPECT_FALSE(Intersects(Point{0, 2e-23f}, Segment{{0, 0}, {0, 1e-23f}}));
+
+  // Subnormal nonzero squared length and underflowing dot product stay exact
+  // instead of falsely reporting outside points as intersecting.
+  EXPECT_FALSE(Intersects(Point{0, 4.5e-23f}, Segment{{0, 0}, {0, 4e-23f}}));
+  EXPECT_FALSE(Intersects(Point{0, -1e-36f}, Segment{{0, 0}, {0, 1e-10f}}));
+
+  // Collinear near-coincident segment overlap.
+  EXPECT_TRUE(Intersects(Segment{{0, 0}, {0, 1e-23f}},
+                         Segment{{0, 0.5e-23f}, {0, 2e-23f}}));
+  EXPECT_FALSE(Intersects(Segment{{0, 0}, {0, 1e-23f}},
+                          Segment{{0, 2e-23f}, {0, 3e-23f}}));
+}
+
 TEST(IntersectsTest, SegmentToTriangleOverlap) {
   // Segment is fully overlapping an edge of the Triangle.
   EXPECT_TRUE(Intersects(Triangle{{-1, -1}, {-1, 11}, {11, -1}},

@@ -15,6 +15,7 @@
 #ifndef INK_GEOMETRY_SEGMENT_H_
 #define INK_GEOMETRY_SEGMENT_H_
 
+#include <algorithm>
 #include <optional>
 #include <string>
 
@@ -60,13 +61,16 @@ struct Segment {
 
   // Returns the "ratio" along the infinite line that coincides with this
   // segment, at which it is closest to the given point. This is the inverse of
-  // `Lerp`. If you need the closest point on the segment itself, you can clamp
-  // the value to the interval [0, 1], i.e.:
-  //   std::clamp(segment.Project(point).value_or(0.f), 0.f, 1.f);
-  // Returns std::nullopt if the start and end are the same or close enough that
-  // Vector().MagnitudeSquared() <= 0 (which means the projection cannot be
-  // reliably computed).
+  // `Lerp`. If you need the closest point on the segment itself, use
+  // `ClampedProjection`. Returns std::nullopt if `start == end`. For distinct
+  // finite endpoints and a finite point, this always returns a non-NaN value
+  // (which may be infinite if the true ratio lies outside `float` range).
   std::optional<float> Project(Point point) const;
+
+  // Returns `Project(point)` clamped to the interval [0, 1], or 0 if
+  // `start == end`. For finite endpoints and a finite point, passing the result
+  // to `Lerp` gives the closest point on the segment itself.
+  float ClampedProjection(Point point) const;
 
   // Segments are considered equivalent only when their starting points are
   // identical and their ending points are identical. Segments who have the same
@@ -90,6 +94,10 @@ void AbslStringify(Sink& sink, Segment segment) {
 
 inline Point Segment::Lerp(float ratio) const {
   return geometry_internal::Lerp(start, end, ratio);
+}
+
+inline float Segment::ClampedProjection(Point point) const {
+  return std::clamp(Project(point).value_or(0.f), 0.f, 1.f);
 }
 
 }  // namespace ink

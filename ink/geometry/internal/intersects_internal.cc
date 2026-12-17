@@ -28,15 +28,13 @@ namespace geometry_internal {
 
 bool IntersectsInternal(Point a, Point b) { return a == b; }
 bool IntersectsInternal(Point a, const Segment& b) {
-  // NOMUTANTS -- Directly compare the Points when the Segment is Point-like.
+  // Directly compare the Points when the Segment is Point-like, since
+  // `Segment::Project` requires distinct endpoints to return a value.
   if (b.start == b.end) return a == b.start;
   // If the point isn't on the line of the segment, they don't intersect.
   if (Vec::Determinant((a - b.start), (b.end - b.start)) != 0) return false;
   std::optional<float> projection = b.Project(a);
-  // The segment is degenerate, and the point is not equivalent to either
-  // endpoint.
-  if (!projection.has_value()) return false;
-  return *projection >= 0 && *projection <= 1;
+  return projection.has_value() && *projection >= 0 && *projection <= 1;
 }
 bool IntersectsInternal(Point a, const Triangle& b) { return b.Contains(a); }
 bool IntersectsInternal(Point a, const Rect& b) { return b.Contains(a); }
@@ -51,9 +49,9 @@ bool IntersectsInternal(const Segment& a, const Segment& b) {
       a.end == b.end) {
     return true;
   }
-  // NOMUTANTS -- Reroute to a simpler function when the Segment is Point-like.
+  // Reroute to a simpler function when either Segment is Point-like, since
+  // `Segment::Project` requires distinct endpoints to return a value.
   if (a.start == a.end) return IntersectsInternal(a.start, b);
-  // NOMUTANTS -- Reroute to a simpler function when the Segment is Point-like.
   if (b.start == b.end) return IntersectsInternal(b.start, a);
 
   Vec vec_a = a.Vector();
@@ -64,13 +62,11 @@ bool IntersectsInternal(const Segment& a, const Segment& b) {
     // If collinear
     if (Vec::Determinant(vec_a, b.start - a.start) == 0) {
       if (b.Length() == 0) return IntersectsInternal(a, b.start);
-      // Project endpoint to check that at least one is in [0,1]. If the segment
-      // is degenerate (too small to compute projection without underflowing
-      // and the point equals neither endpoint), they don't interesect.
+      // Project endpoints to check whether at least one lies in [0, 1] or the
+      // two projections span [0, 1].
       std::optional<float> projection_1 = b.Project(a.start);
-      if (!projection_1.has_value()) return false;
       std::optional<float> projection_2 = b.Project(a.end);
-      if (!projection_2.has_value()) return false;
+      if (!projection_1.has_value() || !projection_2.has_value()) return false;
       // a is neither wholly before nor wholly after b. That is, one of the two
       // projections is greater than or equal to 0 and one is less than or equal
       // to 1, which can only occur if at least one projection is in the range
