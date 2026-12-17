@@ -41,4 +41,16 @@ cc_test(
 cc_library(
     name = "float",
     hdrs = ["float.h"],
+    deps = [
+        "@abseil-cpp//absl/log:absl_check",
+    ],
+)
+
+cc_test(
+    name = "float_test",
+    srcs = ["float_test.cc"],
+    deps = [
+        ":float",
+        "@googletest//:gtest_main",
+    ],
 )

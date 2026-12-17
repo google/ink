@@ -78,6 +78,40 @@ void DeleteNativeObject(int64_t native_pointer) {
   delete reinterpret_cast<T*>(static_cast<std::uintptr_t>(native_pointer));
 }
 
+// Non-copyable, non-movable RAII wrapper around a non-zero owning `int64_t`
+// native pointer compatible with `NewNativeObject<T>` and
+// `DeleteNativeObject<T>`.
+template <typename T>
+class ScopedNativePointer {
+ public:
+  // Allocates a new `T` constructed with `args` via `NewNativeObject<T>`.
+  template <typename... Args>
+  static ScopedNativePointer Create(Args&&... args) {
+    return ScopedNativePointer(NewNativeObject<T>(std::forward<Args>(args)...));
+  }
+
+  // Takes ownership of an existing non-zero `int64_t` native pointer (for
+  // example, one returned by a C-ABI create function or `NewNativeObject<T>`).
+  explicit ScopedNativePointer(int64_t native_pointer)
+      : native_pointer_(native_pointer) {
+    native_object_helper_internal::CheckValidNativeObjectType<T>();
+    ABSL_CHECK_NE(native_pointer_, 0);
+  }
+
+  ScopedNativePointer() = delete;
+  ScopedNativePointer(const ScopedNativePointer&) = delete;
+  ScopedNativePointer& operator=(const ScopedNativePointer&) = delete;
+  ScopedNativePointer(ScopedNativePointer&&) = delete;
+  ScopedNativePointer& operator=(ScopedNativePointer&&) = delete;
+
+  ~ScopedNativePointer() { DeleteNativeObject<T>(native_pointer_); }
+
+  int64_t Get() const { return native_pointer_; }
+
+ private:
+  const int64_t native_pointer_;
+};
+
 }  // namespace ink::native
 
 #endif  // INK_JNI_INTERNAL_NATIVE_OBJECT_HELPER_H_

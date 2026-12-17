@@ -14,9 +14,7 @@
 
 #include "ink/brush/internal/jni/brush_family_native.h"
 
-#include <algorithm>
 #include <cstdint>
-#include <limits>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -31,6 +29,7 @@
 #include "ink/jni/internal/native_object_helper.h"
 #include "ink/jni/internal/status_native.h"
 #include "ink/types/duration.h"
+#include "ink/types/internal/float.h"
 
 using ::ink::BrushCoat;
 using ::ink::BrushFamily;
@@ -39,6 +38,7 @@ using ::ink::brush_internal::CalculateMinimumRequiredVersion;
 using ::ink::native::CastToObject;
 using ::ink::native::DeleteNativeObject;
 using ::ink::native::NewNativeObject;
+using ::ink_internal::SaturatingFloatToInt;
 
 namespace {
 
@@ -180,20 +180,18 @@ void InputModelNative_free(int64_t native_pointer) {
 
 int64_t InputModelNative_getSlidingWindowDurationMillis(
     int64_t native_pointer) {
-  return static_cast<int64_t>(
+  return SaturatingFloatToInt<int64_t>(
       std::get<BrushFamily::SlidingWindowModel>(
           CastToObject<BrushFamily::InputModel>(native_pointer))
           .window_size.ToMillis());
 }
 
 int InputModelNative_getSlidingUpsamplingFrequencyHz(int64_t native_pointer) {
-  float upsampling_period_seconds =
+  Duration32 upsampling_period =
       std::get<BrushFamily::SlidingWindowModel>(
           CastToObject<BrushFamily::InputModel>(native_pointer))
-          .upsampling_period.ToSeconds();
-  return static_cast<int>(
-      std::min(1.0f / upsampling_period_seconds,
-               static_cast<float>(std::numeric_limits<int>::max())));
+          .upsampling_period;
+  return SaturatingFloatToInt<int>(Duration32::Seconds(1) / upsampling_period);
 }
 
 int InputModelNative_calculateMinimumRequiredVersion(int64_t native_pointer) {

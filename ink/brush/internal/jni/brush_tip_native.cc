@@ -26,6 +26,7 @@
 #include "ink/jni/internal/native_object_helper.h"
 #include "ink/jni/internal/status_native.h"
 #include "ink/types/duration.h"
+#include "ink/types/internal/float.h"
 
 namespace {
 using ::ink::Angle;
@@ -38,6 +39,7 @@ using ::ink::brush_internal::ValidateBrushTip;
 using ::ink::native::CastToObject;
 using ::ink::native::DeleteNativeObject;
 using ::ink::native::NewNativeObject;
+using ::ink_internal::SaturatingFloatToInt;
 }  // namespace
 
 extern "C" {
@@ -104,7 +106,8 @@ float BrushTipNative_getParticleGapDistanceScale(int64_t native_ptr) {
 }
 
 int64_t BrushTipNative_getParticleGapDurationMillis(int64_t native_ptr) {
-  return CastToObject<BrushTip>(native_ptr).particle_gap_duration.ToMillis();
+  return SaturatingFloatToInt<int64_t>(
+      CastToObject<BrushTip>(native_ptr).particle_gap_duration.ToMillis());
 }
 
 int BrushTipNative_getBehaviorCount(int64_t native_ptr) {

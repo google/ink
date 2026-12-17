@@ -87,5 +87,26 @@ TEST(NativeObjectHelperDeathTest, CastZeroFailsCheck) {
   EXPECT_DEATH_IF_SUPPORTED(CastToMutableObject<TrackedObject>(0), "");
 }
 
+TEST(ScopedNativePointerTest, ConstructAndCreate) {
+  int destroyed_count = 0;
+  {
+    auto created =
+        ScopedNativePointer<TrackedObject>::Create(42, &destroyed_count);
+    EXPECT_NE(created.Get(), 0);
+    EXPECT_EQ(CastToObject<TrackedObject>(created.Get()).value, 42);
+
+    ScopedNativePointer<TrackedObject> wrapped(
+        NewNativeObject<TrackedObject>(7, &destroyed_count));
+    EXPECT_NE(wrapped.Get(), 0);
+    EXPECT_EQ(CastToObject<TrackedObject>(wrapped.Get()).value, 7);
+    EXPECT_EQ(destroyed_count, 0);
+  }
+  EXPECT_EQ(destroyed_count, 2);
+}
+
+TEST(ScopedNativePointerDeathTest, ZeroPointerFailsCheck) {
+  EXPECT_DEATH_IF_SUPPORTED(ScopedNativePointer<TrackedObject>(0), "");
+}
+
 }  // namespace
 }  // namespace ink::native

@@ -25,6 +25,7 @@
 #include "ink/strokes/input/stroke_input_batch.h"
 #include "ink/strokes/internal/jni/strokes_types_native.h"
 #include "ink/types/duration.h"
+#include "ink/types/internal/float.h"
 #include "ink/types/physical_distance.h"
 
 using ::ink::Angle;
@@ -36,6 +37,7 @@ using ::ink::native::CastToMutableObject;
 using ::ink::native::CastToObject;
 using ::ink::native::DeleteNativeObject;
 using ::ink::native::NewNativeObject;
+using ::ink_internal::SaturatingFloatToInt;
 
 extern "C" {
 
@@ -58,7 +60,7 @@ StrokesNative_StrokeInput StrokeInputBatchNative_getStrokeInput(
           .x = input.position.x,
           .y = input.position.y,
           .elapsed_time_millis =
-              static_cast<int64_t>(input.elapsed_time.ToMillis()),
+              SaturatingFloatToInt<int64_t>(input.elapsed_time.ToMillis()),
           .stroke_unit_length_cm = input.stroke_unit_length.ToCentimeters(),
           .pressure = input.pressure,
           .tilt_radians = input.tilt.ValueInRadians(),
@@ -67,9 +69,8 @@ StrokesNative_StrokeInput StrokeInputBatchNative_getStrokeInput(
 }
 
 int64_t StrokeInputBatchNative_getDurationMillis(int64_t native_pointer) {
-  return CastToObject<StrokeInputBatch>(native_pointer)
-      .GetDuration()
-      .ToMillis();
+  return SaturatingFloatToInt<int64_t>(
+      CastToObject<StrokeInputBatch>(native_pointer).GetDuration().ToMillis());
 }
 
 int StrokeInputBatchNative_getToolType(int64_t native_pointer) {

@@ -13,6 +13,7 @@
 # limitations under the License.
 
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("@rules_cc//cc:cc_test.bzl", "cc_test")
 
 package(
     default_visibility = ["//ink:__subpackages__"],
@@ -112,6 +113,7 @@ cc_library(
         "//ink/jni/internal:native_object_helper",
         "//ink/jni/internal:status_native",
         "//ink/types:duration",
+        "//ink/types/internal:float",
         "@abseil-cpp//absl/status",
     ],
 )
@@ -273,6 +275,7 @@ cc_library(
         "//ink/jni/internal:native_object_helper",
         "//ink/jni/internal:status_native",
         "//ink/types:duration",
+        "//ink/types/internal:float",
         "@abseil-cpp//absl/functional:overload",
         "@abseil-cpp//absl/log:absl_check",
         "@abseil-cpp//absl/status:statusor",
@@ -398,6 +401,30 @@ cc_library(
     deps = [
         "//ink/brush:brush_paint",
         "//ink/brush:version",
+    ],
+)
+
+cc_test(
+    name = "brush_family_native_test",
+    srcs = ["brush_family_native_test.cc"],
+    deps = [
+        ":brush_family_native",
+        "//ink/brush:brush_family",
+        "//ink/jni/internal:native_object_helper",
+        "//ink/types:duration",
+        "@googletest//:gtest_main",
+    ],
+)
+
+cc_test(
+    name = "brush_tip_native_test",
+    srcs = ["brush_tip_native_test.cc"],
+    deps = [
+        ":brush_tip_native",
+        "//ink/brush:brush_tip",
+        "//ink/jni/internal:native_object_helper",
+        "//ink/types:duration",
+        "@googletest//:gtest_main",
     ],
 )
 

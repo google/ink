@@ -115,6 +115,7 @@ cc_library(
         "//ink/strokes/input:stroke_input",
         "//ink/strokes/input:stroke_input_batch",
         "//ink/types:duration",
+        "//ink/types/internal:float",
         "@abseil-cpp//absl/log:absl_check",
         "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/types:span",
@@ -234,6 +235,7 @@ cc_library(
         "//ink/strokes/input:stroke_input_batch",
         "//ink/types:duration",
         "//ink/types:physical_distance",
+        "//ink/types/internal:float",
         "@abseil-cpp//absl/status",
     ],
 )
@@ -307,6 +309,42 @@ cc_library(
         ],
     }),
     alwayslink = 1,
+)
+
+cc_test(
+    name = "in_progress_stroke_native_test",
+    srcs = ["in_progress_stroke_native_test.cc"],
+    deps = [
+        ":in_progress_stroke_native",
+        ":in_progress_stroke_native_helper",
+        ":strokes_types_native",
+        "//ink/brush",
+        "//ink/brush:brush_coat",
+        "//ink/brush:brush_family",
+        "//ink/color",
+        "//ink/jni/internal:native_object_helper",
+        "//ink/strokes/input:stroke_input",
+        "//ink/strokes/input:stroke_input_batch",
+        "//ink/types:duration",
+        "@abseil-cpp//absl/status:status_matchers",
+        "@abseil-cpp//absl/status:statusor",
+        "@googletest//:gtest_main",
+    ],
+)
+
+cc_test(
+    name = "stroke_input_batch_native_test",
+    srcs = ["stroke_input_batch_native_test.cc"],
+    deps = [
+        ":stroke_input_batch_native",
+        ":strokes_types_native",
+        "//ink/jni/internal:native_object_helper",
+        "//ink/strokes/input:stroke_input",
+        "//ink/strokes/input:stroke_input_batch",
+        "//ink/types:duration",
+        "@abseil-cpp//absl/status:status_matchers",
+        "@googletest//:gtest_main",
+    ],
 )
 
 cc_library(
