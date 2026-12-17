@@ -14,6 +14,7 @@
 
 #include "ink/geometry/mesh_format.h"
 
+#include <cstdint>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -342,12 +343,6 @@ TEST(MeshFormatTest, TotalComponentCount) {
   EXPECT_EQ(format->TotalComponentCount(), 4 + 2 + 3);
 }
 
-void TotalComponentCountIsAtLeastTwo(MeshFormat format) {
-  EXPECT_GE(format.TotalComponentCount(), 2);
-}
-FUZZ_TEST(MeshFormatTest, TotalComponentCountIsAtLeastTwo)
-    .WithDomains(ArbitraryMeshFormat());
-
 TEST(MeshFormatTest, ComponentCount) {
   EXPECT_EQ(MeshFormat::ComponentCount(AttrType::kFloat1Unpacked), 1);
   EXPECT_EQ(MeshFormat::ComponentCount(AttrType::kFloat2Unpacked), 2);
@@ -459,10 +454,67 @@ TEST(MeshFormatTest, PackedAttributeSize) {
       12);
 }
 
-void PackedVertexStrideIsAtMostUnpackedVertexStride(MeshFormat format) {
+void ArbitraryMeshFormatInvariants(MeshFormat format) {
+  EXPECT_GE(format.TotalComponentCount(), 2u);
   EXPECT_LE(format.PackedVertexStride(), format.UnpackedVertexStride());
+
+  absl::Span<const MeshFormat::Attribute> attrs = format.Attributes();
+  ASSERT_LT(format.PositionAttributeIndex(), attrs.size());
+  EXPECT_EQ(attrs[format.PositionAttributeIndex()].id, AttrId::kPosition);
+  EXPECT_EQ(
+      MeshFormat::ComponentCount(attrs[format.PositionAttributeIndex()].type),
+      2u);
+
+  uint16_t expected_unpacked_offset = 0;
+  uint16_t expected_packed_offset = 0;
+  uint8_t expected_components = 0;
+  std::vector<AttrId> removable_ids;
+  for (const MeshFormat::Attribute& attr : attrs) {
+    EXPECT_EQ(attr.unpacked_offset, expected_unpacked_offset);
+    EXPECT_EQ(attr.packed_offset, expected_packed_offset);
+    EXPECT_EQ(attr.unpacked_width,
+              MeshFormat::UnpackedAttributeSize(attr.type));
+    EXPECT_EQ(attr.packed_width, MeshFormat::PackedAttributeSize(attr.type));
+    EXPECT_LE(attr.packed_width, attr.unpacked_width);
+    expected_unpacked_offset += attr.unpacked_width;
+    expected_packed_offset += attr.packed_width;
+    expected_components += MeshFormat::ComponentCount(attr.type);
+    if (attr.id != AttrId::kPosition) {
+      removable_ids.push_back(attr.id);
+    }
+  }
+  EXPECT_EQ(format.UnpackedVertexStride(), expected_unpacked_offset);
+  EXPECT_EQ(format.PackedVertexStride(), expected_packed_offset);
+  EXPECT_EQ(format.TotalComponentCount(), expected_components);
+
+  EXPECT_EQ(format, format);
+  EXPECT_TRUE(MeshFormat::IsPackedEquivalent(format, format));
+  EXPECT_TRUE(MeshFormat::IsUnpackedEquivalent(format, format));
+
+  EXPECT_THAT(format.WithoutAttributes({AttrId::kPosition}),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+
+  absl::StatusOr<MeshFormat> stripped = format.WithoutAttributes(removable_ids);
+  ASSERT_THAT(stripped, IsOk());
+  ASSERT_EQ(stripped->Attributes().size(), 1u);
+  EXPECT_EQ(stripped->PositionAttributeIndex(), 0u);
+  EXPECT_EQ(stripped->Attributes()[0].id, AttrId::kPosition);
+  EXPECT_EQ(stripped->Attributes()[0].type,
+            attrs[format.PositionAttributeIndex()].type);
+  EXPECT_EQ(stripped->GetIndexFormat(), format.GetIndexFormat());
+
+  if (!removable_ids.empty()) {
+    absl::StatusOr<MeshFormat> minus_one =
+        format.WithoutAttributes({removable_ids.front()});
+    ASSERT_THAT(minus_one, IsOk());
+    ASSERT_EQ(minus_one->Attributes().size(), attrs.size() - 1);
+    ASSERT_LT(minus_one->PositionAttributeIndex(),
+              minus_one->Attributes().size());
+    EXPECT_EQ(minus_one->Attributes()[minus_one->PositionAttributeIndex()].id,
+              AttrId::kPosition);
+  }
 }
-FUZZ_TEST(MeshFormatTest, PackedVertexStrideIsAtMostUnpackedVertexStride)
+FUZZ_TEST(MeshFormatTest, ArbitraryMeshFormatInvariants)
     .WithDomains(ArbitraryMeshFormat());
 
 TEST(MeshFormatTest, UnpackedIndexSize) {

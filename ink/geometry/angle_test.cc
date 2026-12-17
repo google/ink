@@ -159,13 +159,6 @@ TEST(AngleTest, NonFiniteAngleNormalized) {
   EXPECT_THAT(Angle::Radians(-kInfinity).Normalized(), IsNanAngle());
 }
 
-void NormalizedAngleIsBetweenZeroInclusiveAndTwoPiExclusive(Angle angle) {
-  EXPECT_THAT(angle.Normalized(), AllOf(Ge(Angle()), Lt(kFullTurn)))
-      << "Where angle is: " << testing::PrintToString(angle);
-}
-FUZZ_TEST(AngleTest, NormalizedAngleIsBetweenZeroInclusiveAndTwoPiExclusive)
-    .WithDomains(FiniteAngle());
-
 TEST(AngleTest, NormalizedAboutZero) {
   EXPECT_FLOAT_EQ(
       0,
@@ -212,12 +205,33 @@ TEST(AngleTest, NonFiniteAngleNormalizedAboutZero) {
   EXPECT_THAT(Angle::Radians(-kInfinity).NormalizedAboutZero(), IsNanAngle());
 }
 
-void NormalizedAboutZeroIsBetweenMinusPiExclusiveAndPiInclusive(Angle angle) {
-  EXPECT_THAT(angle.NormalizedAboutZero(), AllOf(Gt(-kHalfTurn), Le(kHalfTurn)))
+void FiniteAngleProperties(Angle angle) {
+  Angle normalized = angle.Normalized();
+  EXPECT_THAT(normalized, AllOf(Ge(Angle()), Lt(kFullTurn)))
       << "Where angle is: " << testing::PrintToString(angle);
+  EXPECT_EQ(normalized.Normalized(), normalized);
+
+  Angle normalized_zero = angle.NormalizedAboutZero();
+  EXPECT_THAT(normalized_zero, AllOf(Gt(-kHalfTurn), Le(kHalfTurn)))
+      << "Where angle is: " << testing::PrintToString(angle);
+  EXPECT_EQ(normalized_zero.NormalizedAboutZero(), normalized_zero);
+  EXPECT_THAT(normalized_zero, NormalizedAngleNear(normalized, 1e-6f));
+
+  float s = Sin(angle);
+  float c = Cos(angle);
+  EXPECT_NEAR(s * s + c * c, 1.f, 1e-5f);
+  // `std::sin`/`std::cos` are not guaranteed bitwise symmetric across libm
+  // implementations (differed by 1 ULP on iOS ARM64).
+  EXPECT_FLOAT_EQ(Sin(-angle), -s);
+  EXPECT_FLOAT_EQ(Cos(-angle), c);
+
+  EXPECT_GE(Abs(angle), Angle());
+  EXPECT_EQ(Abs(-angle), Abs(angle));
+  EXPECT_EQ(-(-angle), angle);
+  EXPECT_EQ(Min(angle, -angle), -Abs(angle));
+  EXPECT_EQ(Max(angle, -angle), Abs(angle));
 }
-FUZZ_TEST(AngleTest, NormalizedAboutZeroIsBetweenMinusPiExclusiveAndPiInclusive)
-    .WithDomains(FiniteAngle());
+FUZZ_TEST(AngleTest, FiniteAngleProperties).WithDomains(FiniteAngle());
 
 TEST(AngleTest, Sin) {
   EXPECT_FLOAT_EQ(Sin(Angle::Radians(1)), std::sin(1.f));
@@ -365,18 +379,17 @@ TEST(AngleTest, GreaterThanOrEqualTo) {
   Angle C = Angle::Radians(.5);
   Angle D = Angle::Radians(-400);
 
-  EXPECT_THAT(A > B, testing::IsTrue());
-  EXPECT_THAT(A > B, testing::IsTrue());
-  EXPECT_THAT(A > C, testing::IsTrue());
-  EXPECT_THAT(A > D, testing::IsTrue());
-  EXPECT_THAT(B > C, testing::IsFalse());
-  EXPECT_THAT(B > D, testing::IsTrue());
-  EXPECT_THAT(C > D, testing::IsTrue());
+  EXPECT_THAT(A >= B, testing::IsTrue());
+  EXPECT_THAT(A >= C, testing::IsTrue());
+  EXPECT_THAT(A >= D, testing::IsTrue());
+  EXPECT_THAT(B >= C, testing::IsFalse());
+  EXPECT_THAT(B >= D, testing::IsTrue());
+  EXPECT_THAT(C >= D, testing::IsTrue());
 
-  EXPECT_THAT(A <= A, testing::IsTrue());
-  EXPECT_THAT(B <= B, testing::IsTrue());
-  EXPECT_THAT(C <= C, testing::IsTrue());
-  EXPECT_THAT(D <= D, testing::IsTrue());
+  EXPECT_THAT(A >= A, testing::IsTrue());
+  EXPECT_THAT(B >= B, testing::IsTrue());
+  EXPECT_THAT(C >= C, testing::IsTrue());
+  EXPECT_THAT(D >= D, testing::IsTrue());
 }
 
 TEST(AngleTest, Addition) {
