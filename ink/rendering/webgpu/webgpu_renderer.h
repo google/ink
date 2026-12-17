@@ -61,6 +61,11 @@ class WebGpuRenderer {
  public:
   // Creates and initializes a `WebGpuRenderer` on `device`.
   //
+  // `color_format`: Format of the target color attachment view. Defaults to
+  //   `RGBA8UnormSrgb` so the GPU performs linear-to-sRGB encoding and blends
+  //   between coats and strokes in linear sRGB. Non-sRGB 8-bit normalized
+  //   formats (`RGBA8Unorm` and `BGRA8Unorm`) automatically apply shader-side
+  //   linear-to-sRGB encoding.
   // `sample_count`: The number of samples used for multisampling, or
   //   `std::nullopt` to enable shader-based anti-aliasing instead. Set to `1`
   //   to disable both MSAA and shader-based anti-aliasing.
@@ -68,7 +73,7 @@ class WebGpuRenderer {
       wgpu::Device device,
       absl_nullable std::shared_ptr<const WebGpuTextureStore> texture_store =
           nullptr,
-      wgpu::TextureFormat color_format = wgpu::TextureFormat::RGBA8Unorm,
+      wgpu::TextureFormat color_format = wgpu::TextureFormat::RGBA8UnormSrgb,
       wgpu::TextureFormat depth_stencil_format = wgpu::TextureFormat::Stencil8,
       std::optional<int> sample_count = std::nullopt);
 

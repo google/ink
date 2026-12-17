@@ -39,6 +39,7 @@
 #include "ink/brush/brush_coat.h"
 #include "ink/brush/brush_paint.h"
 #include "ink/color/color.h"
+#include "ink/color/color_space.h"
 #include "ink/geometry/affine_transform.h"
 #include "ink/geometry/mesh.h"
 #include "ink/geometry/mesh_format.h"
@@ -58,6 +59,16 @@ namespace ink::rendering::webgpu {
 namespace {
 
 using ::ink::strokes_internal::StrokeVertex;
+
+bool NeedsSrgbOutputEncoding(wgpu::TextureFormat format) {
+  switch (format) {
+    case wgpu::TextureFormat::RGBA8Unorm:
+    case wgpu::TextureFormat::BGRA8Unorm:
+      return true;
+    default:
+      return false;
+  }
+}
 
 wgpu::AddressMode ToWgpuAddressMode(BrushPaint::TextureWrap wrap) {
   switch (wrap) {
@@ -616,6 +627,7 @@ absl::Status WebGpuRenderer::Draw(const InProgressStroke& in_progress_stroke,
         .object_to_ndc_transform = object_to_ndc_mat,
         .object_to_canvas_linear = object_to_canvas_linear,
         .paint_animation_progress = paint_animation_progress,
+        .encode_output_as_srgb = NeedsSrgbOutputEncoding(color_format_),
     });
     if (!uniforms.has_value()) continue;
 
@@ -698,6 +710,7 @@ absl::Status WebGpuRenderer::Draw(const Stroke& stroke,
         .object_to_ndc_transform = object_to_ndc_mat,
         .object_to_canvas_linear = object_to_canvas_linear,
         .paint_animation_progress = paint_animation_progress,
+        .encode_output_as_srgb = NeedsSrgbOutputEncoding(color_format_),
     });
     if (!uniforms.has_value()) continue;
 
@@ -731,11 +744,29 @@ absl::Status WebGpuRenderer::BeginRenderPass(wgpu::Texture target_texture,
   active_command_encoder_ = device_.CreateCommandEncoder();
   wgpu::TextureViewDescriptor color_view_desc{.format = color_format_};
   wgpu::TextureView color_view = target_texture.CreateView(&color_view_desc);
-  Color::RgbaFloat rgba = clear_color.AsFloat(Color::Format::kGammaEncoded);
+  // WebGPU hardware sRGB-encodes `clearValue` on `*-srgb` views, so supply
+  // premultiplied linear sRGB for sRGB and linear targets, and premultiplied
+  // gamma-encoded sRGB only when shader-side sRGB encoding is active on a
+  // non-sRGB 8-bit UNORM target.
+  Color srgb_clear = clear_color.InColorSpace(ColorSpace::kSrgb);
+  wgpu::Color clear_value;
+  if (NeedsSrgbOutputEncoding(color_format_)) {
+    Color::RgbaFloat rgba =
+        srgb_clear.ClampedToGamut().AsFloat(Color::Format::kGammaEncoded);
+    clear_value = (rgba.a == 0.0f) ? wgpu::Color{0.0, 0.0, 0.0, 0.0}
+                                   : wgpu::Color{.r = rgba.r * rgba.a,
+                                                 .g = rgba.g * rgba.a,
+                                                 .b = rgba.b * rgba.a,
+                                                 .a = rgba.a};
+  } else {
+    Color::RgbaFloat rgba =
+        srgb_clear.AsFloat(Color::Format::kPremultipliedAlpha);
+    clear_value = {.r = rgba.r, .g = rgba.g, .b = rgba.b, .a = rgba.a};
+  }
 
   wgpu::RenderPassColorAttachment color_attachment{
       .loadOp = wgpu::LoadOp::Clear,
-      .clearValue = {.r = rgba.r, .g = rgba.g, .b = rgba.b, .a = rgba.a},
+      .clearValue = clear_value,
   };
   uint32_t effective_sample_count =
       sample_count_.has_value() ? static_cast<uint32_t>(*sample_count_) : 1;
