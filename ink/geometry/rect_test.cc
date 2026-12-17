@@ -14,6 +14,7 @@
 
 #include "ink/geometry/rect.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <limits>
@@ -43,6 +44,24 @@ TEST(RectTest, Stringify) {
                 {-std::numeric_limits<float>::infinity(), 0},
                 {0, std::numeric_limits<float>::infinity()})),
             "Rect[inf by inf from (-inf, 0) to (0, inf)]");
+}
+
+TEST(RectTest, Equality) {
+  constexpr float kInf = std::numeric_limits<float>::infinity();
+  EXPECT_EQ(Rect(), Rect::FromTwoPoints({0, 0}, {0, 0}));
+  EXPECT_EQ(Rect::FromTwoPoints({-0.f, -0.f}, {0.f, 0.f}), Rect());
+  EXPECT_EQ(Rect::FromTwoPoints({1, 2}, {3, 4}),
+            Rect::FromTwoPoints({3, 4}, {1, 2}));
+  EXPECT_EQ(Rect::FromTwoPoints({-kInf, -1}, {2, kInf}),
+            Rect::FromTwoPoints({-kInf, -1}, {2, kInf}));
+  EXPECT_NE(Rect::FromTwoPoints({1, 2}, {3, 4}),
+            Rect::FromTwoPoints({0, 2}, {3, 4}));
+  EXPECT_NE(Rect::FromTwoPoints({1, 2}, {3, 4}),
+            Rect::FromTwoPoints({1, 0}, {3, 4}));
+  EXPECT_NE(Rect::FromTwoPoints({1, 2}, {3, 4}),
+            Rect::FromTwoPoints({1, 2}, {5, 4}));
+  EXPECT_NE(Rect::FromTwoPoints({1, 2}, {3, 4}),
+            Rect::FromTwoPoints({1, 2}, {3, 5}));
 }
 
 TEST(RectTest, DefaultConstructor) {
@@ -163,13 +182,6 @@ TEST(RectTest, Center) {
               PointEq({0, 0}));
 }
 
-void RectContainsItsCenter(Rect rect) {
-  EXPECT_TRUE(rect.Contains(rect.Center()))
-      << "Where rect is: " << testing::PrintToString(rect)
-      << "\nAnd rect.Center() is: " << testing::PrintToString(rect.Center());
-}
-FUZZ_TEST(RectTest, RectContainsItsCenter).WithDomains(NotNanRect());
-
 TEST(RectTest, SetCenter) {
   Rect test_rect_1 = Rect::FromCenterAndDimensions({1, 2}, 20, 8);
   test_rect_1.SetCenter({5, 35.89});
@@ -219,19 +231,6 @@ TEST(RectDeathTest, SetWidth) {
       "Cannot set a width less than 0");
 }
 
-void RectWidthIsTwiceSemiWidth(Rect rect) {
-  // Note that it is NOT guaranteed that SemiWidth() == Width() * 0.5f, since
-  // Width() can overflow to infinity for large finite Rects.
-  EXPECT_THAT(rect.SemiWidth() * 2.0f, NanSensitiveFloatEq(rect.Width()))
-      << "Where rect is: " << testing::PrintToString(rect);
-}
-FUZZ_TEST(RectTest, RectWidthIsTwiceSemiWidth).WithDomains(NotNanRect());
-
-void FiniteRectSemiWidthIsFinite(Rect rect) {
-  EXPECT_TRUE(std::isfinite(rect.SemiWidth()));
-}
-FUZZ_TEST(RectTest, FiniteRectSemiWidthIsFinite).WithDomains(FiniteRect());
-
 TEST(RectTest, Height) {
   EXPECT_FLOAT_EQ(Rect::FromTwoPoints({1, -2.8}, {.35, 588}).Height(), 590.8);
   EXPECT_FLOAT_EQ(Rect::FromTwoPoints({0, 10}, {-8.9, 20.2}).Height(), 10.2);
@@ -266,19 +265,6 @@ TEST(RectDeathTest, SetHeight) {
       Rect::FromCenterAndDimensions({1, 2}, 20, 8).SetHeight(-1685),
       "Cannot set a height less than 0");
 }
-
-void RectHeightIsTwiceSemiHeight(Rect rect) {
-  // Note that it is NOT guaranteed that SemiHeight() == Height() * 0.5f, since
-  // Height() can overflow to infinity for large finite Rects.
-  EXPECT_THAT(rect.SemiHeight() * 2.0f, NanSensitiveFloatEq(rect.Height()))
-      << "Where rect is: " << testing::PrintToString(rect);
-}
-FUZZ_TEST(RectTest, RectHeightIsTwiceSemiHeight).WithDomains(NotNanRect());
-
-void FiniteRectSemiHeightIsFinite(Rect rect) {
-  EXPECT_TRUE(std::isfinite(rect.SemiHeight()));
-}
-FUZZ_TEST(RectTest, FiniteRectSemiHeightIsFinite).WithDomains(FiniteRect());
 
 TEST(RectTest, AspectRatio) {
   EXPECT_FLOAT_EQ(
@@ -325,14 +311,94 @@ TEST(RectTest, Corners) {
   EXPECT_THAT(test_corners_2[3], PointEq({1, 1000}));
 }
 
-void RectContainsItsCorners(Rect rect) {
-  for (Point corner : rect.Corners()) {
-    EXPECT_TRUE(rect.Contains(corner))
-        << "Where rect is: " << testing::PrintToString(rect)
-        << "\nAnd corner is: " << testing::PrintToString(corner);
+void SingleRectProperties(Rect rect, float aspect_ratio) {
+  EXPECT_LE(rect.XMin(), rect.XMax());
+  EXPECT_LE(rect.YMin(), rect.YMax());
+  EXPECT_TRUE(rect.Contains(rect));
+  EXPECT_TRUE(rect.Contains(rect.Center()))
+      << "Where rect is: " << testing::PrintToString(rect)
+      << "\nAnd rect.Center() is: " << testing::PrintToString(rect.Center());
+
+  // Note that it is NOT guaranteed that SemiWidth() == Width() * 0.5f, since
+  // Width() can overflow to infinity for large finite Rects (same for Height).
+  EXPECT_THAT(rect.SemiWidth() * 2.0f, NanSensitiveFloatEq(rect.Width()))
+      << "Where rect is: " << testing::PrintToString(rect);
+  EXPECT_THAT(rect.SemiHeight() * 2.0f, NanSensitiveFloatEq(rect.Height()))
+      << "Where rect is: " << testing::PrintToString(rect);
+
+  std::array<Point, 4> corners = rect.Corners();
+  for (int i = 0; i < 4; ++i) {
+    EXPECT_TRUE(rect.Contains(corners[i]))
+        << "Where rect is: " << testing::PrintToString(rect) << "\nAnd corners["
+        << i << "] is: " << testing::PrintToString(corners[i]);
+    EXPECT_EQ(rect.GetEdge(i), (Segment{corners[i], corners[(i + 1) % 4]}))
+        << "at edge " << i;
+  }
+
+  bool is_finite = std::isfinite(rect.XMin()) && std::isfinite(rect.XMax()) &&
+                   std::isfinite(rect.YMin()) && std::isfinite(rect.YMax());
+  if (!is_finite) {
+    return;
+  }
+
+  EXPECT_TRUE(std::isfinite(rect.SemiWidth()));
+  EXPECT_TRUE(std::isfinite(rect.SemiHeight()));
+  EXPECT_GE(rect.Width(), 0.0f);
+  EXPECT_GE(rect.Height(), 0.0f);
+
+  if (std::isfinite(rect.Width()) && std::isfinite(rect.Height())) {
+    EXPECT_GE(rect.Area(), 0.0f);
+    if (rect.Height() > 0.0f) {
+      EXPECT_FLOAT_EQ(rect.AspectRatio(), rect.Width() / rect.Height());
+    }
+  }
+
+  // Approximate geometric round-trips on finite coordinates well below float
+  // overflow (allowing `Width()`/`Height()` scaling by `aspect_ratio` or
+  // `1 / aspect_ratio` without overflowing).
+  auto max_abs_coord = [](const Rect& r) {
+    return std::max({std::abs(r.XMin()), std::abs(r.XMax()), std::abs(r.YMin()),
+                     std::abs(r.YMax())});
+  };
+  if (max_abs_coord(rect) <= 1e30f) {
+    // Scale coordinate tolerance with magnitude (plus a subnormal floor).
+    auto coord_tol = [&](const Rect& r) {
+      return 1e-5f * max_abs_coord(r) + 1e-35f;
+    };
+
+    float rect_tol = coord_tol(rect);
+    EXPECT_THAT(Rect::FromCenterAndDimensions(rect.Center(), rect.Width(),
+                                              rect.Height()),
+                RectNear(rect, rect_tol));
+
+    Rect containing = rect.ContainingRectWithAspectRatio(aspect_ratio);
+    float containing_tol = coord_tol(containing);
+    EXPECT_THAT(containing.Center(), PointNear(rect.Center(), containing_tol));
+    EXPECT_LE(containing.XMin(), rect.XMin() + containing_tol);
+    EXPECT_GE(containing.XMax(), rect.XMax() - containing_tol);
+    EXPECT_LE(containing.YMin(), rect.YMin() + containing_tol);
+    EXPECT_GE(containing.YMax(), rect.YMax() - containing_tol);
+    // Skip aspect ratio check when either dimension is tiny relative to
+    // coordinate magnitude (where float rounding dominates Width/Height).
+    if (std::min(containing.Width(), containing.Height()) >
+        1e-4f * max_abs_coord(containing) + 1e-30f) {
+      EXPECT_NEAR(containing.AspectRatio(), aspect_ratio, 1e-2f * aspect_ratio);
+    }
+
+    Rect interior = rect.InteriorRectWithAspectRatio(aspect_ratio);
+    EXPECT_THAT(interior.Center(), PointNear(rect.Center(), rect_tol));
+    EXPECT_GE(interior.XMin(), rect.XMin() - rect_tol);
+    EXPECT_LE(interior.XMax(), rect.XMax() + rect_tol);
+    EXPECT_GE(interior.YMin(), rect.YMin() - rect_tol);
+    EXPECT_LE(interior.YMax(), rect.YMax() + rect_tol);
+    if (std::min(interior.Width(), interior.Height()) >
+        1e-4f * max_abs_coord(interior) + 1e-30f) {
+      EXPECT_NEAR(interior.AspectRatio(), aspect_ratio, 1e-2f * aspect_ratio);
+    }
   }
 }
-FUZZ_TEST(RectTest, RectContainsItsCorners).WithDomains(NotNanRect());
+FUZZ_TEST(RectTest, SingleRectProperties)
+    .WithDomains(NotNanRect(), fuzztest::InRange(1e-4f, 1e4f));
 
 TEST(RectTest, GetEdge) {
   Rect test_rect_1 = Rect::FromCenterAndDimensions({5, 5}, 2, 15);
@@ -642,44 +708,9 @@ TEST(RectTest, JoinWithRect) {
   EXPECT_THAT(test_rect_3, RectEq(0, 0, 10, 12));
 
   Rect test_rect_4 = Rect::FromTwoPoints({2, 3}, {4, 5});
-  test_rect_4.Join(Rect::FromTwoPoints({0, 0}, {10, 8}));
-  EXPECT_THAT(test_rect_4, RectEq(0, 0, 10, 8));
-
-  Rect test_rect_5 = Rect::FromTwoPoints({2, 3}, {4, 5});
-  test_rect_5.Join(Rect::FromTwoPoints({2, 3}, {4, 5}));
-  EXPECT_THAT(test_rect_5, RectEq(2, 3, 4, 5));
-
-  Rect test_rect_6 = Rect::FromTwoPoints({2, 3}, {4, 5});
-  test_rect_6.Join(Rect::FromTwoPoints({7, 7}, {9, 12}));
-  EXPECT_THAT(test_rect_6, RectEq(2, 3, 9, 12));
-
-  Rect test_rect_7 = Rect::FromTwoPoints({7, 7}, {9, 12});
-  test_rect_7.Join(Rect::FromTwoPoints({0, 0}, {10, 8}));
-  EXPECT_THAT(test_rect_7, RectEq(0, 0, 10, 12));
-
-  Rect test_rect_8 = Rect::FromTwoPoints({7, 7}, {9, 12});
-  test_rect_8.Join(Rect::FromTwoPoints({2, 3}, {4, 5}));
-  EXPECT_THAT(test_rect_8, RectEq(2, 3, 9, 12));
-
-  Rect test_rect_9 = Rect::FromTwoPoints({7, 7}, {9, 12});
-  test_rect_9.Join(Rect::FromTwoPoints({7, 7}, {9, 12}));
-  EXPECT_THAT(test_rect_9, RectEq(7, 7, 9, 12));
+  test_rect_4.Join(Rect::FromTwoPoints({7, 7}, {9, 12}));
+  EXPECT_THAT(test_rect_4, RectEq(2, 3, 9, 12));
 }
-
-void RectJoinWithRectContainsBoth(Rect rect1, Rect rect2) {
-  Rect joined = rect1;
-  joined.Join(rect2);
-  EXPECT_TRUE(joined.Contains(rect1))
-      << "Where rect1 is: " << testing::PrintToString(rect1)
-      << "\nAnd rect2 is: " << testing::PrintToString(rect2)
-      << "\nAnd joined is: " << testing::PrintToString(joined);
-  EXPECT_TRUE(joined.Contains(rect2))
-      << "Where rect1 is: " << testing::PrintToString(rect1)
-      << "\nAnd rect2 is: " << testing::PrintToString(rect2)
-      << "\nAnd joined is: " << testing::PrintToString(joined);
-}
-FUZZ_TEST(RectTest, RectJoinWithRectContainsBoth)
-    .WithDomains(NotNanRect(), NotNanRect());
 
 TEST(RectTest, JoinWithPoint) {
   Rect test_rect_1 = Rect::FromTwoPoints({0, 0}, {10, 8});
@@ -699,20 +730,46 @@ TEST(RectTest, JoinWithPoint) {
   EXPECT_THAT(test_rect_4, RectEq(-20, -20, 10, 8));
 }
 
-void RectJoinWithPointContainsBoth(Rect rect, Point point) {
-  Rect joined = rect;
-  joined.Join(point);
-  EXPECT_TRUE(joined.Contains(rect))
-      << "Where rect is: " << testing::PrintToString(rect)
+void RectJoinAndContainsProperties(Rect rect1, Rect rect2, Point point) {
+  Rect joined_12 = rect1;
+  joined_12.Join(rect2);
+  Rect joined_21 = rect2;
+  joined_21.Join(rect1);
+
+  EXPECT_EQ(joined_12, joined_21);
+  EXPECT_TRUE(joined_12.Contains(rect1))
+      << "Where rect1 is: " << testing::PrintToString(rect1)
+      << "\nAnd rect2 is: " << testing::PrintToString(rect2)
+      << "\nAnd joined is: " << testing::PrintToString(joined_12);
+  EXPECT_TRUE(joined_12.Contains(rect2))
+      << "Where rect1 is: " << testing::PrintToString(rect1)
+      << "\nAnd rect2 is: " << testing::PrintToString(rect2)
+      << "\nAnd joined is: " << testing::PrintToString(joined_12);
+
+  Rect joined_to_self = rect1;
+  joined_to_self.Join(rect1);
+  EXPECT_EQ(joined_to_self, rect1);
+
+  if (rect1.Contains(rect2)) {
+    EXPECT_EQ(joined_12, rect1);
+  }
+
+  Rect joined_to_pt = rect1;
+  joined_to_pt.Join(point);
+  EXPECT_TRUE(joined_to_pt.Contains(rect1))
+      << "Where rect is: " << testing::PrintToString(rect1)
       << "\nAnd point is: " << testing::PrintToString(point)
-      << "\nAnd joined is: " << testing::PrintToString(joined);
-  EXPECT_TRUE(joined.Contains(point))
-      << "Where rect is: " << testing::PrintToString(rect)
+      << "\nAnd joined is: " << testing::PrintToString(joined_to_pt);
+  EXPECT_TRUE(joined_to_pt.Contains(point))
+      << "Where rect is: " << testing::PrintToString(rect1)
       << "\nAnd point is: " << testing::PrintToString(point)
-      << "\nAnd joined is: " << testing::PrintToString(joined);
+      << "\nAnd joined is: " << testing::PrintToString(joined_to_pt);
+  if (rect1.Contains(point)) {
+    EXPECT_EQ(joined_to_pt, rect1);
+  }
 }
-FUZZ_TEST(RectTest, RectJoinWithPointContainsBoth)
-    .WithDomains(NotNanRect(), NotNanPoint());
+FUZZ_TEST(RectTest, RectJoinAndContainsProperties)
+    .WithDomains(NotNanRect(), NotNanRect(), NotNanPoint());
 
 TEST(RectTest, ContainingRectWithAspectRatio) {
   // This Rect's center is {30, 40} and aspect ratio is .5

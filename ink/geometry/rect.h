@@ -210,6 +210,8 @@ class Rect {
   void TranslateSettingXMaxTo(float x_max);
   void TranslateSettingYMaxTo(float y_max);
 
+  friend bool operator==(const Rect&, const Rect&) = default;
+
   template <typename Sink>
   friend void AbslStringify(Sink& sink, const Rect& rect) {
     sink.Append(rect.ToFormattedString());
