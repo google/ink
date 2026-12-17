@@ -49,7 +49,9 @@ CreateINKMetalRendererState(
     void* absl_nullable texture_bitmap_store_ptr = nullptr);
 
 // Creates a wrapper implementing `INKTextureImageSource` that delegates to a
-// Kotlin callback.
+// Kotlin callback. `texture_for_id_callback` must return a nullable +1 retained
+// (e.g., via `CFBridgingRetain`) raw pointer to a `UIImage`; ownership of a
+// non-null returned pointer is transferred to the wrapper, which releases it.
 // Returns an opaque pointer to the wrapper, which should be passed to
 // `CreateINKMetalRendererState`.
 // The caller is responsible for releasing the wrapper (e.g. via CFRelease)

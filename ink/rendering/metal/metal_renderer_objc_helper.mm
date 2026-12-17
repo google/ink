@@ -72,7 +72,9 @@ __attribute__((objc_subclassing_restricted))
 // This must be followed by setting `kotlinMetalRendererNativePtr` to the native pointer of the
 // Kotlin Metal renderer.
 //
-// @param callback The callback function to be used to retrieve textures.
+// @param callback The callback function to be used to retrieve textures. Must return a nullable
+//   +1 retained raw pointer to a `UIImage`; ownership of a non-null result is transferred to this
+//   wrapper.
 // @return The initialized wrapper.
 - (instancetype)initWithCallback:(void* (*)(int64_t, const char*))callback
     NS_DESIGNATED_INITIALIZER;
@@ -94,7 +96,8 @@ __attribute__((objc_subclassing_restricted))
 - (UIImage*)textureForID:(NSString*)textureId {
   if (self.callback == nullptr || self.kotlinMetalRendererNativePtr == 0) return nullptr;
   const char* c_texture_id = [textureId UTF8String];
-  return (__bridge UIImage*)(*self.callback)(self.kotlinMetalRendererNativePtr, c_texture_id);
+  return (__bridge_transfer UIImage*)(*self.callback)(self.kotlinMetalRendererNativePtr,
+                                                      c_texture_id);
 }
 
 @end
