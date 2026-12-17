@@ -21,6 +21,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -46,6 +47,7 @@
 #include "ink/geometry/mutable_mesh.h"
 #include "ink/geometry/partitioned_mesh.h"
 #include "ink/geometry/point.h"
+#include "ink/rendering/common/srgb_texture_helpers.h"
 #include "ink/rendering/common/stroke_attribute_helpers.h"
 #include "ink/rendering/common/wgsl_shader_helpers.h"
 #include "ink/rendering/webgpu/embedded_shaders.h"
@@ -110,6 +112,76 @@ wgpu::Buffer CreateAndUploadBuffer(const wgpu::Device& device,
 void WebGpuTextureStore::SetTexture(absl::string_view id,
                                     wgpu::Texture texture) {
   textures_[id] = std::move(texture);
+}
+
+absl::Status WebGpuTextureStore::SetSrgbRgba8Texture(
+    absl::string_view id, const wgpu::Device& device, uint32_t width,
+    uint32_t height, absl::Span<const uint8_t> rgba8_pixels,
+    AlphaType alpha_type) {
+  if (device == nullptr) {
+    return absl::InvalidArgumentError("WebGPU device must not be null.");
+  }
+  if (width == 0 || height == 0) {
+    return absl::InvalidArgumentError(
+        "Texture width and height must be positive.");
+  }
+  if (width > std::numeric_limits<uint32_t>::max() / 4 ||
+      static_cast<size_t>(width) > std::numeric_limits<size_t>::max() / 4 ||
+      static_cast<size_t>(height) > std::numeric_limits<size_t>::max() /
+                                        (static_cast<size_t>(width) * 4)) {
+    return absl::InvalidArgumentError(
+        "Texture dimensions overflow RGBA8 size.");
+  }
+  uint32_t bytes_per_row = width * 4;
+  size_t expected_bytes = static_cast<size_t>(bytes_per_row) * height;
+  if (rgba8_pixels.size() != expected_bytes) {
+    return absl::InvalidArgumentError(absl::StrCat("Expected ", expected_bytes,
+                                                   " RGBA8 bytes, got ",
+                                                   rgba8_pixels.size(), "."));
+  }
+  wgpu::Limits limits{};
+  if (device.GetLimits(&limits) != wgpu::Status::Success) {
+    return absl::InternalError("Failed to query WebGPU device limits.");
+  }
+  if (width > limits.maxTextureDimension2D ||
+      height > limits.maxTextureDimension2D) {
+    return absl::InvalidArgumentError(
+        absl::StrCat("Texture dimensions ", width, "x", height,
+                     " exceed device maxTextureDimension2D (",
+                     limits.maxTextureDimension2D, ")."));
+  }
+
+  std::vector<uint8_t> premultiplied;
+  const uint8_t* upload_data = rgba8_pixels.data();
+  if (alpha_type == AlphaType::kStraight) {
+    premultiplied = PremultiplySrgbRgba8(rgba8_pixels);
+    upload_data = premultiplied.data();
+  }
+
+  wgpu::TextureDescriptor desc{
+      .usage = wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst,
+      .dimension = wgpu::TextureDimension::e2D,
+      .size = {.width = width, .height = height, .depthOrArrayLayers = 1},
+      .format = wgpu::TextureFormat::RGBA8UnormSrgb,
+  };
+  wgpu::Texture texture = device.CreateTexture(&desc);
+  if (texture == nullptr) {
+    return absl::InternalError("Failed to create WebGPU sRGB texture.");
+  }
+  wgpu::TexelCopyTextureInfo dst{
+      .texture = texture,
+      .aspect = wgpu::TextureAspect::All,
+  };
+  wgpu::TexelCopyBufferLayout layout{
+      .bytesPerRow = bytes_per_row,
+      .rowsPerImage = height,
+  };
+  wgpu::Extent3D extent{
+      .width = width, .height = height, .depthOrArrayLayers = 1};
+  device.GetQueue().WriteTexture(&dst, upload_data, expected_bytes, &layout,
+                                 &extent);
+  SetTexture(id, std::move(texture));
+  return absl::OkStatus();
 }
 
 wgpu::Texture WebGpuTextureStore::GetTexture(absl::string_view id) const {

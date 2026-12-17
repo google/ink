@@ -31,6 +31,7 @@
 #include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
 #include "absl/time/time.h"
+#include "absl/types/span.h"
 #include "ink/brush/brush_paint.h"
 #include "ink/color/color.h"
 #include "ink/geometry/affine_transform.h"
@@ -44,10 +45,30 @@ namespace ink::rendering::webgpu {
 // Stores textures mapped by their client texture ID for use by WebGpuRenderer.
 class WebGpuTextureStore {
  public:
+  // Alpha representation of caller-supplied sRGB RGBA8 pixel bytes.
+  enum class AlphaType {
+    // Straight-alpha sRGB bytes, premultiplied in linear sRGB before sRGB
+    // encoding so hardware sRGB sampling decodes directly to premultiplied
+    // linear sRGB (matching `OpenGlTextureStore` and `MetalRenderer`).
+    kStraight,
+    // Already premultiplied in linear sRGB and sRGB-encoded; uploaded directly
+    // without re-premultiplying.
+    kPremultiplied,
+  };
+
   WebGpuTextureStore() = default;
 
   // Registers a pre-created WebGPU texture for `id`.
   void SetTexture(absl::string_view id, wgpu::Texture texture);
+
+  // Uploads tightly packed top-down sRGB RGBA8 pixels (`width * height * 4`
+  // bytes, row 0 at `v = 0`) into a new `wgpu::TextureFormat::RGBA8UnormSrgb`
+  // texture on `device` and registers it under `id`.
+  absl::Status SetSrgbRgba8Texture(absl::string_view id,
+                                   const wgpu::Device& device, uint32_t width,
+                                   uint32_t height,
+                                   absl::Span<const uint8_t> rgba8_pixels,
+                                   AlphaType alpha_type = AlphaType::kStraight);
 
   // Retrieves the texture for `id`, or a null `wgpu::Texture` if not found.
   wgpu::Texture GetTexture(absl::string_view id) const;
