@@ -458,16 +458,16 @@ absl::Status OpenGlRenderer::Draw(ScopedGlState& gl_state,
     const MutableMesh& mesh = in_progress_stroke.GetMesh(coat_index);
     if (mesh.TriangleCount() == 0 || mesh.VertexCount() == 0) continue;
 
-    std::optional<CoatDrawPlan> plan = CoatDrawPlan::Create(
-        coats[coat_index],
-        {.supports_self_overlap_discard = options_.has_stencil_buffer,
-         .request_shader_aa = request_shader_aa});
-    if (!plan.has_value()) continue;
-
     const MeshFormat& format = in_progress_stroke.GetMeshFormat(coat_index);
     StrokeAttributeTypesAndOffsets offsets =
         GetInProgressStrokeAttributeTypesAndOffsets(
             format, StrokeVertex::kFullFormatAttributeIndices);
+    std::optional<CoatDrawPlan> plan = CoatDrawPlan::Create(
+        coats[coat_index], offsets,
+        {.supports_self_overlap_discard = options_.has_stencil_buffer,
+         .request_shader_aa = request_shader_aa});
+    if (!plan.has_value()) continue;
+
     float paint_animation_progress =
         CalculateCurrentAnimationPhaseForBrushPaint(
             animator_clock_state, brush->GetFamily(), plan->Paint(),
@@ -481,7 +481,6 @@ absl::Status OpenGlRenderer::Draw(ScopedGlState& gl_state,
         .object_to_canvas_linear = object_to_canvas_linear,
         .paint_animation_progress = paint_animation_progress,
         .encode_output_as_srgb = encode_srgb,
-        .request_shader_aa = request_shader_aa,
     });
     if (!uniforms.has_value()) continue;
 
@@ -550,7 +549,7 @@ absl::Status OpenGlRenderer::Draw(ScopedGlState& gl_state, const Stroke& stroke,
         GetValidatedStrokeAttributeTypesAndOffsets(format, attribute_indices));
 
     std::optional<CoatDrawPlan> plan = CoatDrawPlan::Create(
-        coats[coat_index],
+        coats[coat_index], offsets,
         {.supports_self_overlap_discard = options_.has_stencil_buffer,
          .request_shader_aa = request_shader_aa});
     if (!plan.has_value()) continue;
@@ -569,7 +568,6 @@ absl::Status OpenGlRenderer::Draw(ScopedGlState& gl_state, const Stroke& stroke,
         .object_to_canvas_linear = object_to_canvas_linear,
         .paint_animation_progress = paint_animation_progress,
         .encode_output_as_srgb = encode_srgb,
-        .request_shader_aa = request_shader_aa,
     });
     if (!uniforms.has_value()) continue;
 

@@ -34,6 +34,20 @@ cc_library(
     ],
 )
 
+cc_test(
+    name = "stroke_attribute_helpers_test",
+    srcs = ["stroke_attribute_helpers_test.cc"],
+    deps = [
+        ":stroke_attribute_helpers",
+        "//ink/geometry:mesh_format",
+        "//ink/strokes/internal:stroke_vertex",
+        "@abseil-cpp//absl/status",
+        "@abseil-cpp//absl/status:status_matchers",
+        "@abseil-cpp//absl/status:statusor",
+        "@googletest//:gtest_main",
+    ],
+)
+
 cc_library(
     name = "tiling_texture_transform",
     srcs = ["tiling_texture_transform.cc"],

@@ -110,15 +110,10 @@ GetValidatedStrokeAttributeTypesAndOffsets(
         attribute_indices) {
   ABSL_DCHECK_NE(attribute_indices.position, -1);
 
-  if (attribute_indices.opacity_shift == -1 ||
-      attribute_indices.side_derivative == -1 ||
-      attribute_indices.side_label == -1 ||
-      attribute_indices.forward_derivative == -1 ||
-      attribute_indices.forward_label == -1) {
+  if (attribute_indices.opacity_shift == -1) {
     return absl::InvalidArgumentError(
-        absl::StrCat("Attributes with id `kOpacityShift`, `kSideDerivative`, "
-                     "`kSideLabel`, `kForwardDerivative`, and `kForwardLabel` "
-                     "are required. Got `mesh_format`: ",
+        absl::StrCat("Attribute with id `kOpacityShift` is required. Got "
+                     "`mesh_format`: ",
                      mesh_format));
   }
 
@@ -168,48 +163,69 @@ GetValidatedStrokeAttributeTypesAndOffsets(
 
   // --------------------------------------------------------------------------
   // Side derivative + label
-  if (attribute_indices.side_derivative + 1 != attribute_indices.side_label) {
-    return absl::InvalidArgumentError(
-        absl::StrCat("The `kSideLabel` attribute must be immediately after the "
-                     "`kSideDerivative` attribute. Got `mesh_format`: ",
-                     mesh_format));
+  bool has_side_derivative = attribute_indices.side_derivative != -1;
+  bool has_side_label = attribute_indices.side_label != -1;
+  if (has_side_derivative != has_side_label) {
+    return absl::InvalidArgumentError(absl::StrCat(
+        "Attributes with id `kSideDerivative` and `kSideLabel` must either "
+        "both be present or both be absent. Got `mesh_format`: ",
+        mesh_format));
   }
-  std::optional<AttributeType> side_derivative_and_label_type =
-      FindTypeForDerivativeAndLabel(
-          attributes[attribute_indices.side_derivative].type,
-          attributes[attribute_indices.side_label].type);
-  if (!side_derivative_and_label_type.has_value()) {
-    return absl::InvalidArgumentError(
-        absl::StrCat("Unsupported type combination for `kSideDerivative` and "
-                     "`kSideLabel` attributes. Got `mesh_format`: ",
-                     mesh_format));
+  if (has_side_derivative && has_side_label) {
+    if (attribute_indices.side_derivative + 1 != attribute_indices.side_label) {
+      return absl::InvalidArgumentError(
+          absl::StrCat("The `kSideLabel` attribute must be immediately after "
+                       "the `kSideDerivative` attribute. Got `mesh_format`: ",
+                       mesh_format));
+    }
+    std::optional<AttributeType> side_derivative_and_label_type =
+        FindTypeForDerivativeAndLabel(
+            attributes[attribute_indices.side_derivative].type,
+            attributes[attribute_indices.side_label].type);
+    if (!side_derivative_and_label_type.has_value()) {
+      return absl::InvalidArgumentError(
+          absl::StrCat("Unsupported type combination for `kSideDerivative` and "
+                       "`kSideLabel` attributes. Got `mesh_format`: ",
+                       mesh_format));
+    }
+    result.side_derivative_and_label = {
+        .type = *side_derivative_and_label_type,
+        .offset = attributes[attribute_indices.side_derivative].packed_offset};
   }
-  result.side_derivative_and_label = {
-      .type = *side_derivative_and_label_type,
-      .offset = attributes[attribute_indices.side_derivative].packed_offset};
 
   // --------------------------------------------------------------------------
   // Forward derivative + label
-  if (attribute_indices.forward_derivative + 1 !=
-      attribute_indices.forward_label) {
+  bool has_forward_derivative = attribute_indices.forward_derivative != -1;
+  bool has_forward_label = attribute_indices.forward_label != -1;
+  if (has_forward_derivative != has_forward_label) {
     return absl::InvalidArgumentError(absl::StrCat(
-        "The `kForwardLabel` attribute must be immediately after the "
-        "`kForwardDerivative` attribute. Got `mesh_format`: ",
+        "Attributes with id `kForwardDerivative` and `kForwardLabel` must "
+        "either both be present or both be absent. Got `mesh_format`: ",
         mesh_format));
   }
-  std::optional<AttributeType> forward_derivative_and_label_type =
-      FindTypeForDerivativeAndLabel(
-          attributes[attribute_indices.forward_derivative].type,
-          attributes[attribute_indices.forward_label].type);
-  if (!forward_derivative_and_label_type.has_value()) {
-    return absl::InvalidArgumentError(absl::StrCat(
-        "Unsupported type combination for `kForwardDerivative` and "
-        "`kForwardLabel` attributes. Got `mesh_format`: ",
-        mesh_format));
+  if (has_forward_derivative && has_forward_label) {
+    if (attribute_indices.forward_derivative + 1 !=
+        attribute_indices.forward_label) {
+      return absl::InvalidArgumentError(absl::StrCat(
+          "The `kForwardLabel` attribute must be immediately after the "
+          "`kForwardDerivative` attribute. Got `mesh_format`: ",
+          mesh_format));
+    }
+    std::optional<AttributeType> forward_derivative_and_label_type =
+        FindTypeForDerivativeAndLabel(
+            attributes[attribute_indices.forward_derivative].type,
+            attributes[attribute_indices.forward_label].type);
+    if (!forward_derivative_and_label_type.has_value()) {
+      return absl::InvalidArgumentError(absl::StrCat(
+          "Unsupported type combination for `kForwardDerivative` and "
+          "`kForwardLabel` attributes. Got `mesh_format`: ",
+          mesh_format));
+    }
+    result.forward_derivative_and_label = {
+        .type = *forward_derivative_and_label_type,
+        .offset =
+            attributes[attribute_indices.forward_derivative].packed_offset};
   }
-  result.forward_derivative_and_label = {
-      .type = *forward_derivative_and_label_type,
-      .offset = attributes[attribute_indices.forward_derivative].packed_offset};
 
   // --------------------------------------------------------------------------
   // Surface UV + paint animation offset

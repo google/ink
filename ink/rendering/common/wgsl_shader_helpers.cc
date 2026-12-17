@@ -43,17 +43,35 @@ constexpr uint32_t kTextureMappingModeTiling = 0;
 constexpr uint32_t kTextureMappingModeStamping = 1;
 // LINT.ThenChange(../webgpu/StrokeShader.wgsl:texture_mapping_modes)
 
+bool HasShaderAntiAliasingAttributes(
+    const StrokeAttributeTypesAndOffsets& offsets) {
+  return offsets.side_derivative_and_label.has_value() &&
+         offsets.side_derivative_and_label->offset >= 0 &&
+         offsets.forward_derivative_and_label.has_value() &&
+         offsets.forward_derivative_and_label->offset >= 0;
+}
+
 }  // namespace
 
 std::optional<CoatDrawPlan> CoatDrawPlan::Create(
-    const BrushCoat& coat ABSL_ATTRIBUTE_LIFETIME_BOUND, Options options) {
+    const BrushCoat& coat ABSL_ATTRIBUTE_LIFETIME_BOUND,
+    const StrokeAttributeTypesAndOffsets& attribute_offsets, Options options) {
   for (const BrushPaint& paint : coat.paint_preferences) {
     bool use_discard_stencil =
         paint.self_overlap == BrushPaint::SelfOverlap::kDiscard;
     if (use_discard_stencil && !options.supports_self_overlap_discard) {
       continue;
     }
-    if (use_discard_stencil && options.request_shader_aa) {
+    bool enable_shader_aa = options.request_shader_aa;
+    if (enable_shader_aa &&
+        !HasShaderAntiAliasingAttributes(attribute_offsets)) {
+      ABSL_LOG_EVERY_N_SEC(WARNING, 1)
+          << "Shader-based anti-aliasing requested, but mesh format does not "
+             "contain side derivative and forward derivative attributes; "
+             "falling back to drawing without shader-based anti-aliasing.";
+      enable_shader_aa = false;
+    }
+    if (use_discard_stencil && enable_shader_aa) {
       // Shader-based AA reduces fragment alpha at stroke edges. With discard
       // stenciling, a reduced-opacity edge pixel drawn first would block a
       // later full-opacity interior fragment and leave a faint seam across the
@@ -65,7 +83,7 @@ std::optional<CoatDrawPlan> CoatDrawPlan::Create(
           {ShaderAntiAliasing::kDisabled, ShaderAntiAliasing::kEnabled},
           /*pass_count=*/2);
     }
-    ShaderAntiAliasing single_pass_aa = options.request_shader_aa
+    ShaderAntiAliasing single_pass_aa = enable_shader_aa
                                             ? ShaderAntiAliasing::kEnabled
                                             : ShaderAntiAliasing::kDisabled;
     return CoatDrawPlan(&paint, use_discard_stencil,
@@ -78,14 +96,6 @@ std::optional<CoatDrawPlan> CoatDrawPlan::Create(
 std::optional<Uniforms> MakeCoatUniforms(const CoatUniformParams& params) {
   const StrokeAttributeTypesAndOffsets& offsets = params.attribute_offsets;
   if (offsets.position_and_opacity_shift.offset < 0) {
-    return std::nullopt;
-  }
-  if (params.request_shader_aa &&
-      (offsets.side_derivative_and_label.offset < 0 ||
-       offsets.forward_derivative_and_label.offset < 0)) {
-    ABSL_LOG(WARNING)
-        << "Shader-based anti-aliasing requested, but mesh format does not "
-           "contain side derivative and forward derivative attributes.";
     return std::nullopt;
   }
 
@@ -113,12 +123,13 @@ std::optional<Uniforms> MakeCoatUniforms(const CoatUniformParams& params) {
 void SetShaderAntiAliasingOffsets(
     const StrokeAttributeTypesAndOffsets& attribute_offsets,
     ShaderAntiAliasing shader_aa, Uniforms& uniforms) {
-  bool enable_shader_aa = shader_aa == ShaderAntiAliasing::kEnabled;
+  bool enable_shader_aa = shader_aa == ShaderAntiAliasing::kEnabled &&
+                          HasShaderAntiAliasingAttributes(attribute_offsets);
   uniforms.side_derivative_and_label_offset =
-      enable_shader_aa ? attribute_offsets.side_derivative_and_label.offset
+      enable_shader_aa ? attribute_offsets.side_derivative_and_label->offset
                        : -1;
   uniforms.forward_derivative_and_label_offset =
-      enable_shader_aa ? attribute_offsets.forward_derivative_and_label.offset
+      enable_shader_aa ? attribute_offsets.forward_derivative_and_label->offset
                        : -1;
 }
 
@@ -127,7 +138,9 @@ void SetPackedMeshUnpackingTransforms(
     const strokes_internal::StrokeVertex::FormatAttributeIndices&
         attribute_indices,
     ShaderAntiAliasing shader_aa, Uniforms& uniforms) {
-  bool enable_shader_aa = shader_aa == ShaderAntiAliasing::kEnabled;
+  bool enable_shader_aa = shader_aa == ShaderAntiAliasing::kEnabled &&
+                          attribute_indices.side_derivative >= 0 &&
+                          attribute_indices.forward_derivative >= 0;
   uniforms.position_unpacking_transform =
       GetMeshUnpackingTransform(mesh, attribute_indices.position);
   uniforms.side_derivative_unpacking_transform =

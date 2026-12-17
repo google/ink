@@ -210,13 +210,13 @@ MeshSpecificationData MeshSpecificationData::CreateForInProgressStroke() {
                              .name = "hclShift"};
 
   rendering_attributes[2] = {
-      .type = types_and_offsets.side_derivative_and_label.type,
-      .offset = types_and_offsets.side_derivative_and_label.offset,
+      .type = types_and_offsets.side_derivative_and_label->type,
+      .offset = types_and_offsets.side_derivative_and_label->offset,
       .name = "sideDerivativeAndLabel"};
 
   rendering_attributes[3] = {
-      .type = types_and_offsets.forward_derivative_and_label.type,
-      .offset = types_and_offsets.forward_derivative_and_label.offset,
+      .type = types_and_offsets.forward_derivative_and_label->type,
+      .offset = types_and_offsets.forward_derivative_and_label->offset,
       .name = "forwardDerivativeAndLabel"};
 
   rendering_attributes[4] = {
@@ -258,6 +258,17 @@ absl::StatusOr<MeshSpecificationData> MeshSpecificationData::CreateForStroke(
     const MeshFormat& mesh_format) {
   StrokeVertex::FormatAttributeIndices attribute_indices =
       StrokeVertex::FindAttributeIndices(mesh_format);
+  if (attribute_indices.opacity_shift == -1 ||
+      attribute_indices.side_derivative == -1 ||
+      attribute_indices.side_label == -1 ||
+      attribute_indices.forward_derivative == -1 ||
+      attribute_indices.forward_label == -1) {
+    return absl::InvalidArgumentError(
+        absl::StrCat("Attributes with id `kOpacityShift`, `kSideDerivative`, "
+                     "`kSideLabel`, `kForwardDerivative`, and `kForwardLabel` "
+                     "are required. Got `mesh_format`: ",
+                     mesh_format));
+  }
   ABSL_ASSIGN_OR_RETURN(StrokeAttributeTypesAndOffsets types_and_offsets,
                         GetValidatedStrokeAttributeTypesAndOffsets(
                             mesh_format, attribute_indices));
@@ -370,11 +381,11 @@ absl::StatusOr<MeshSpecificationData> MeshSpecificationData::CreateForStroke(
       {.type = types_and_offsets.position_and_opacity_shift.type,
        .offset = types_and_offsets.position_and_opacity_shift.offset,
        .name = "positionAndOpacityShift"},
-      {.type = types_and_offsets.side_derivative_and_label.type,
-       .offset = types_and_offsets.side_derivative_and_label.offset,
+      {.type = types_and_offsets.side_derivative_and_label->type,
+       .offset = types_and_offsets.side_derivative_and_label->offset,
        .name = "sideDerivativeAndLabel"},
-      {.type = types_and_offsets.forward_derivative_and_label.type,
-       .offset = types_and_offsets.forward_derivative_and_label.offset,
+      {.type = types_and_offsets.forward_derivative_and_label->type,
+       .offset = types_and_offsets.forward_derivative_and_label->offset,
        .name = "forwardDerivativeAndLabel"}};
 
   if (types_and_offsets.hcl_shift.has_value()) {

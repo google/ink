@@ -138,8 +138,8 @@ class MetalRenderer {
   //
   // If false, MSAA is enabled and anti-aliasing is performed by the GPU. If
   // true, anti-aliasing is performed in the shader. If a coat has been stripped
-  // of the appropriate vertex attributes for shader-based anti-aliasing, it
-  // will not be rendered at all.
+  // of the vertex attributes required for shader-based anti-aliasing, it falls
+  // back to rendering without shader-based anti-aliasing.
   bool request_shader_based_anti_aliasing_ = false;
 
   // Whether the fragment shader applies linear-to-sRGB encoding before output

@@ -158,16 +158,16 @@ void MetalRenderer::Draw(const InProgressStroke& in_progress_stroke,
     uint32_t triangle_count = mesh.TriangleCount();
     if (triangle_count == 0) continue;
 
-    std::optional<CoatDrawPlan> plan = CoatDrawPlan::Create(
-        coats[coat_index],
-        {.supports_self_overlap_discard = supports_discard,
-         .request_shader_aa = request_shader_based_anti_aliasing_});
-    if (!plan.has_value()) continue;
-
     StrokeAttributeTypesAndOffsets offsets =
         GetInProgressStrokeAttributeTypesAndOffsets(
             in_progress_stroke.GetMeshFormat(coat_index),
             StrokeVertex::kFullFormatAttributeIndices);
+    std::optional<CoatDrawPlan> plan = CoatDrawPlan::Create(
+        coats[coat_index], offsets,
+        {.supports_self_overlap_discard = supports_discard,
+         .request_shader_aa = request_shader_based_anti_aliasing_});
+    if (!plan.has_value()) continue;
+
     float paint_animation_progress =
         CalculateCurrentAnimationPhaseForBrushPaint(
             animator_clock_state, brush->GetFamily(), plan->Paint(),
@@ -181,7 +181,6 @@ void MetalRenderer::Draw(const InProgressStroke& in_progress_stroke,
         .object_to_canvas_linear = object_to_canvas_linear,
         .paint_animation_progress = paint_animation_progress,
         .encode_output_as_srgb = encode_output_as_srgb_,
-        .request_shader_aa = request_shader_based_anti_aliasing_,
     });
     if (!uniforms.has_value()) continue;
 
@@ -237,18 +236,18 @@ void MetalRenderer::Draw(const Stroke& stroke,
     absl::Span<const Mesh> meshes = shape.RenderGroupMeshes(coat_index);
     if (meshes.empty()) continue;
 
-    std::optional<CoatDrawPlan> plan = CoatDrawPlan::Create(
-        coats[coat_index],
-        {.supports_self_overlap_discard = supports_discard,
-         .request_shader_aa = request_shader_based_anti_aliasing_});
-    if (!plan.has_value()) continue;
-
     const MeshFormat& format = shape.RenderGroupFormat(coat_index);
     StrokeVertex::FormatAttributeIndices attribute_indices =
         StrokeVertex::FindAttributeIndices(format);
     absl::StatusOr<StrokeAttributeTypesAndOffsets> offsets =
         GetValidatedStrokeAttributeTypesAndOffsets(format, attribute_indices);
     if (!offsets.ok()) continue;
+
+    std::optional<CoatDrawPlan> plan = CoatDrawPlan::Create(
+        coats[coat_index], *offsets,
+        {.supports_self_overlap_discard = supports_discard,
+         .request_shader_aa = request_shader_based_anti_aliasing_});
+    if (!plan.has_value()) continue;
 
     float paint_animation_progress =
         CalculateCurrentAnimationPhaseForBrushPaint(
@@ -263,7 +262,6 @@ void MetalRenderer::Draw(const Stroke& stroke,
         .object_to_canvas_linear = object_to_canvas_linear,
         .paint_animation_progress = paint_animation_progress,
         .encode_output_as_srgb = encode_output_as_srgb_,
-        .request_shader_aa = request_shader_based_anti_aliasing_,
     });
     if (!uniforms.has_value()) continue;
 

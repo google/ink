@@ -594,15 +594,16 @@ absl::Status WebGpuRenderer::Draw(const InProgressStroke& in_progress_stroke,
     absl::Span<const std::byte> raw_index_data = mesh.RawIndexData();
     if (raw_vertex_data.empty() || raw_index_data.empty()) continue;
 
-    std::optional<CoatDrawPlan> plan = CoatDrawPlan::Create(
-        coats[coat_index], {.supports_self_overlap_discard = supports_discard,
-                            .request_shader_aa = request_shader_aa});
-    if (!plan.has_value()) continue;
-
     StrokeAttributeTypesAndOffsets offsets =
         GetInProgressStrokeAttributeTypesAndOffsets(
             in_progress_stroke.GetMeshFormat(coat_index),
             StrokeVertex::kFullFormatAttributeIndices);
+    std::optional<CoatDrawPlan> plan =
+        CoatDrawPlan::Create(coats[coat_index], offsets,
+                             {.supports_self_overlap_discard = supports_discard,
+                              .request_shader_aa = request_shader_aa});
+    if (!plan.has_value()) continue;
+
     float paint_animation_progress =
         CalculateCurrentAnimationPhaseForBrushPaint(
             animator_clock_state, brush->GetFamily(), plan->Paint(),
@@ -615,7 +616,6 @@ absl::Status WebGpuRenderer::Draw(const InProgressStroke& in_progress_stroke,
         .object_to_ndc_transform = object_to_ndc_mat,
         .object_to_canvas_linear = object_to_canvas_linear,
         .paint_animation_progress = paint_animation_progress,
-        .request_shader_aa = request_shader_aa,
     });
     if (!uniforms.has_value()) continue;
 
@@ -680,9 +680,10 @@ absl::Status WebGpuRenderer::Draw(const Stroke& stroke,
     ABSL_ASSIGN_OR_RETURN(
         StrokeAttributeTypesAndOffsets offsets,
         GetValidatedStrokeAttributeTypesAndOffsets(format, attribute_indices));
-    std::optional<CoatDrawPlan> plan = CoatDrawPlan::Create(
-        coats[coat_index], {.supports_self_overlap_discard = supports_discard,
-                            .request_shader_aa = request_shader_aa});
+    std::optional<CoatDrawPlan> plan =
+        CoatDrawPlan::Create(coats[coat_index], offsets,
+                             {.supports_self_overlap_discard = supports_discard,
+                              .request_shader_aa = request_shader_aa});
     if (!plan.has_value()) continue;
 
     float paint_animation_progress =
@@ -697,7 +698,6 @@ absl::Status WebGpuRenderer::Draw(const Stroke& stroke,
         .object_to_ndc_transform = object_to_ndc_mat,
         .object_to_canvas_linear = object_to_canvas_linear,
         .paint_animation_progress = paint_animation_progress,
-        .request_shader_aa = request_shader_aa,
     });
     if (!uniforms.has_value()) continue;
 

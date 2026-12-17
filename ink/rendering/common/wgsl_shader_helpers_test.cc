@@ -148,22 +148,42 @@ TEST(WgslShaderHelpersTest, TextureToLayoutParamsPacksTilingAndStamping) {
 }
 
 TEST(WgslShaderHelpersTest, CoatDrawPlanCreateSelectsPaintAndShaderAaPasses) {
-  EXPECT_EQ(CoatDrawPlan::Create(BrushCoat{.paint_preferences = {}},
-                                 {.supports_self_overlap_discard = true,
-                                  .request_shader_aa = true}),
-            std::nullopt);
+  StrokeAttributeTypesAndOffsets full_offsets{
+      .position_and_opacity_shift = {.type = AttributeType::kUByte4,
+                                     .offset = 0},
+      .side_derivative_and_label =
+          TypeAndByteOffset{.type = AttributeType::kUByte4, .offset = 4},
+      .forward_derivative_and_label =
+          TypeAndByteOffset{.type = AttributeType::kUByte4, .offset = 8},
+  };
+  StrokeAttributeTypesAndOffsets missing_derivatives{
+      .position_and_opacity_shift = {.type = AttributeType::kUByte4,
+                                     .offset = 0},
+  };
+  StrokeAttributeTypesAndOffsets missing_forward_derivative{
+      .position_and_opacity_shift = {.type = AttributeType::kUByte4,
+                                     .offset = 0},
+      .side_derivative_and_label =
+          TypeAndByteOffset{.type = AttributeType::kUByte4, .offset = 4},
+  };
+
+  EXPECT_EQ(
+      CoatDrawPlan::Create(
+          BrushCoat{.paint_preferences = {}}, full_offsets,
+          {.supports_self_overlap_discard = true, .request_shader_aa = true}),
+      std::nullopt);
 
   BrushCoat discard_only{
       .paint_preferences = {
           {.self_overlap = BrushPaint::SelfOverlap::kDiscard}},
   };
-  EXPECT_EQ(CoatDrawPlan::Create(discard_only,
+  EXPECT_EQ(CoatDrawPlan::Create(discard_only, full_offsets,
                                  {.supports_self_overlap_discard = false,
                                   .request_shader_aa = true}),
             std::nullopt);
 
   std::optional<CoatDrawPlan> discard_with_aa = CoatDrawPlan::Create(
-      discard_only,
+      discard_only, full_offsets,
       {.supports_self_overlap_discard = true, .request_shader_aa = true});
   ASSERT_TRUE(discard_with_aa.has_value());
   EXPECT_EQ(&discard_with_aa->Paint(), &discard_only.paint_preferences[0]);
@@ -173,11 +193,31 @@ TEST(WgslShaderHelpersTest, CoatDrawPlanCreateSelectsPaintAndShaderAaPasses) {
       ElementsAre(ShaderAntiAliasing::kDisabled, ShaderAntiAliasing::kEnabled));
 
   std::optional<CoatDrawPlan> discard_without_aa = CoatDrawPlan::Create(
-      discard_only,
+      discard_only, full_offsets,
       {.supports_self_overlap_discard = true, .request_shader_aa = false});
   ASSERT_TRUE(discard_without_aa.has_value());
   EXPECT_TRUE(discard_without_aa->UseDiscardStencil());
   EXPECT_THAT(discard_without_aa->ShaderAaPasses(),
+              ElementsAre(ShaderAntiAliasing::kDisabled));
+
+  // When shader-based AA is requested but derivative attributes are absent,
+  // fall back to a single non-AA pass even under SelfOverlap::kDiscard.
+  std::optional<CoatDrawPlan> discard_stripped_derivatives =
+      CoatDrawPlan::Create(
+          discard_only, missing_derivatives,
+          {.supports_self_overlap_discard = true, .request_shader_aa = true});
+  ASSERT_TRUE(discard_stripped_derivatives.has_value());
+  EXPECT_TRUE(discard_stripped_derivatives->UseDiscardStencil());
+  EXPECT_THAT(discard_stripped_derivatives->ShaderAaPasses(),
+              ElementsAre(ShaderAntiAliasing::kDisabled));
+
+  std::optional<CoatDrawPlan> discard_partial_derivatives =
+      CoatDrawPlan::Create(
+          discard_only, missing_forward_derivative,
+          {.supports_self_overlap_discard = true, .request_shader_aa = true});
+  ASSERT_TRUE(discard_partial_derivatives.has_value());
+  EXPECT_TRUE(discard_partial_derivatives->UseDiscardStencil());
+  EXPECT_THAT(discard_partial_derivatives->ShaderAaPasses(),
               ElementsAre(ShaderAntiAliasing::kDisabled));
 
   BrushCoat discard_with_fallback{
@@ -187,13 +227,22 @@ TEST(WgslShaderHelpersTest, CoatDrawPlanCreateSelectsPaintAndShaderAaPasses) {
       },
   };
   std::optional<CoatDrawPlan> fallback = CoatDrawPlan::Create(
-      discard_with_fallback,
+      discard_with_fallback, full_offsets,
       {.supports_self_overlap_discard = false, .request_shader_aa = true});
   ASSERT_TRUE(fallback.has_value());
   EXPECT_EQ(&fallback->Paint(), &discard_with_fallback.paint_preferences[1]);
   EXPECT_FALSE(fallback->UseDiscardStencil());
   EXPECT_THAT(fallback->ShaderAaPasses(),
               ElementsAre(ShaderAntiAliasing::kEnabled));
+
+  std::optional<CoatDrawPlan> accumulate_stripped_derivatives =
+      CoatDrawPlan::Create(
+          discard_with_fallback, missing_derivatives,
+          {.supports_self_overlap_discard = false, .request_shader_aa = true});
+  ASSERT_TRUE(accumulate_stripped_derivatives.has_value());
+  EXPECT_FALSE(accumulate_stripped_derivatives->UseDiscardStencil());
+  EXPECT_THAT(accumulate_stripped_derivatives->ShaderAaPasses(),
+              ElementsAre(ShaderAntiAliasing::kDisabled));
 }
 
 TEST(WgslShaderHelpersTest, MakeCoatUniformsValidatesOffsetsAndSetsPassFields) {
@@ -205,10 +254,10 @@ TEST(WgslShaderHelpersTest, MakeCoatUniformsValidatesOffsetsAndSetsPassFields) {
   StrokeAttributeTypesAndOffsets missing_position{
       .position_and_opacity_shift = {.type = AttributeType::kUByte4,
                                      .offset = -1},
-      .side_derivative_and_label = {.type = AttributeType::kUByte4,
-                                    .offset = 4},
-      .forward_derivative_and_label = {.type = AttributeType::kUByte4,
-                                       .offset = 8},
+      .side_derivative_and_label =
+          TypeAndByteOffset{.type = AttributeType::kUByte4, .offset = 4},
+      .forward_derivative_and_label =
+          TypeAndByteOffset{.type = AttributeType::kUByte4, .offset = 8},
   };
   EXPECT_THAT(MakeCoatUniforms({
                   .brush = *brush,
@@ -220,36 +269,31 @@ TEST(WgslShaderHelpersTest, MakeCoatUniformsValidatesOffsetsAndSetsPassFields) {
   StrokeAttributeTypesAndOffsets missing_derivatives{
       .position_and_opacity_shift = {.type = AttributeType::kUByte4,
                                      .offset = 0},
-      .side_derivative_and_label = {.type = AttributeType::kUByte4,
-                                    .offset = -1},
-      .forward_derivative_and_label = {.type = AttributeType::kUByte4,
-                                       .offset = 8},
   };
-  EXPECT_THAT(MakeCoatUniforms({
-                  .brush = *brush,
-                  .paint = paint,
-                  .attribute_offsets = missing_derivatives,
-                  .request_shader_aa = true,
-              }),
-              Eq(std::nullopt));
   std::optional<Uniforms> no_aa_uniforms = MakeCoatUniforms({
       .brush = *brush,
       .paint = paint,
       .attribute_offsets = missing_derivatives,
-      .request_shader_aa = false,
   });
   ASSERT_TRUE(no_aa_uniforms.has_value());
   EXPECT_EQ(no_aa_uniforms->encode_output_as_srgb, 0u);
+  EXPECT_EQ(no_aa_uniforms->side_derivative_and_label_offset, -1);
+  EXPECT_EQ(no_aa_uniforms->forward_derivative_and_label_offset, -1);
+
+  SetShaderAntiAliasingOffsets(missing_derivatives,
+                               ShaderAntiAliasing::kEnabled, *no_aa_uniforms);
+  EXPECT_EQ(no_aa_uniforms->side_derivative_and_label_offset, -1);
+  EXPECT_EQ(no_aa_uniforms->forward_derivative_and_label_offset, -1);
 
   StrokeAttributeTypesAndOffsets full_offsets{
       .position_and_opacity_shift = {.type = AttributeType::kUByte4,
                                      .offset = 0},
       .hcl_shift =
           TypeAndByteOffset{.type = AttributeType::kUByte4, .offset = 4},
-      .side_derivative_and_label = {.type = AttributeType::kUByte4,
-                                    .offset = 8},
-      .forward_derivative_and_label = {.type = AttributeType::kUByte4,
-                                       .offset = 12},
+      .side_derivative_and_label =
+          TypeAndByteOffset{.type = AttributeType::kUByte4, .offset = 8},
+      .forward_derivative_and_label =
+          TypeAndByteOffset{.type = AttributeType::kUByte4, .offset = 12},
       .surface_uv_and_paint_animation_offset =
           TypeAndByteOffset{.type = AttributeType::kUByte4, .offset = 16},
   };
@@ -260,7 +304,6 @@ TEST(WgslShaderHelpersTest, MakeCoatUniformsValidatesOffsetsAndSetsPassFields) {
       .vertex_stride = 20,
       .paint_animation_progress = 0.5f,
       .encode_output_as_srgb = true,
-      .request_shader_aa = true,
   });
   ASSERT_TRUE(uniforms.has_value());
   EXPECT_EQ(uniforms->vertex_stride, 20);
@@ -327,6 +370,16 @@ TEST(WgslShaderHelpersTest, PackedMeshUnpackingTransforms) {
 
   SetPackedMeshUnpackingTransforms(mesh, indices, ShaderAntiAliasing::kDisabled,
                                    uniforms);
+  EXPECT_EQ(uniforms.position_unpacking_transform, expected_pos);
+  EXPECT_THAT(uniforms.side_derivative_unpacking_transform,
+              ElementsAre(0.0f, 0.0f, 0.0f, 0.0f));
+  EXPECT_THAT(uniforms.forward_derivative_unpacking_transform,
+              ElementsAre(0.0f, 0.0f, 0.0f, 0.0f));
+
+  StrokeVertex::FormatAttributeIndices missing_derivative_indices = indices;
+  missing_derivative_indices.side_derivative = -1;
+  SetPackedMeshUnpackingTransforms(mesh, missing_derivative_indices,
+                                   ShaderAntiAliasing::kEnabled, uniforms);
   EXPECT_EQ(uniforms.position_unpacking_transform, expected_pos);
   EXPECT_THAT(uniforms.side_derivative_unpacking_transform,
               ElementsAre(0.0f, 0.0f, 0.0f, 0.0f));

@@ -173,10 +173,14 @@ class CoatDrawPlan {
 
   // Selects the first paint preference in `coat` compatible with
   // `options.supports_self_overlap_discard` and returns the required draw
-  // passes, or `std::nullopt` if no preference is compatible. The returned plan
-  // borrows from `coat`, which must outlive the plan.
+  // passes, or `std::nullopt` if no preference is compatible. When
+  // `options.request_shader_aa` is true but `attribute_offsets` lacks the
+  // derivative attributes needed for shader-based anti-aliasing, logs a warning
+  // and plans a single non-AA pass instead of skipping the coat. The returned
+  // plan borrows from `coat`, which must outlive the plan.
   static std::optional<CoatDrawPlan> Create(
-      const BrushCoat& coat ABSL_ATTRIBUTE_LIFETIME_BOUND, Options options);
+      const BrushCoat& coat ABSL_ATTRIBUTE_LIFETIME_BOUND,
+      const StrokeAttributeTypesAndOffsets& attribute_offsets, Options options);
 
   CoatDrawPlan(const CoatDrawPlan&) = default;
   CoatDrawPlan& operator=(const CoatDrawPlan&) = default;
@@ -189,8 +193,9 @@ class CoatDrawPlan {
 
   // Ordered shader anti-aliasing modes for each draw pass of this coat.
   // Contains `{kDisabled, kEnabled}` when both `UseDiscardStencil()` and
-  // shader-based AA are active; otherwise contains a single entry matching
-  // `options.request_shader_aa`.
+  // shader-based AA are active; otherwise contains a single entry (`kEnabled`
+  // when shader-based AA was requested and derivative attributes are present,
+  // or `kDisabled` otherwise).
   absl::Span<const ShaderAntiAliasing> ShaderAaPasses() const
       ABSL_ATTRIBUTE_LIFETIME_BOUND {
     return absl::MakeConstSpan(pass_shader_aa_).first(pass_count_);
@@ -230,18 +235,16 @@ struct CoatUniformParams {
   float paint_animation_progress = 0.0f;
   // True when rendering to a non-sRGB framebuffer (used by OpenGL).
   bool encode_output_as_srgb = false;
-  bool request_shader_aa = false;
 };
 
 // Populates coat-wide `Uniforms` fields with derivative offsets initialized to
 // `-1` (call `SetShaderAntiAliasingOffsets` for each draw pass). Returns
-// `std::nullopt` if `position_and_opacity_shift.offset < 0`, or logs a warning
-// and returns `std::nullopt` if `request_shader_aa` is true and either
-// derivative attribute offset is negative.
+// `std::nullopt` if `position_and_opacity_shift.offset < 0`.
 std::optional<Uniforms> MakeCoatUniforms(const CoatUniformParams& params);
 
 // Sets or clears (`-1`) the shader anti-aliasing derivative attribute offsets
-// on `uniforms` according to `shader_aa`.
+// on `uniforms` according to `shader_aa` (keeping `-1` if either derivative
+// attribute is absent from `attribute_offsets`).
 void SetShaderAntiAliasingOffsets(
     const StrokeAttributeTypesAndOffsets& attribute_offsets,
     ShaderAntiAliasing shader_aa, Uniforms& uniforms);
