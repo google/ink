@@ -97,10 +97,8 @@ cc_library(
     srcs = ["opengl_texture_store.cc"],
     hdrs = ["opengl_texture_store.h"],
     deps = [
-        "//ink/color:color_space",
         "@abseil-cpp//absl/container:flat_hash_map",
         "@abseil-cpp//absl/strings:string_view",
-        "@abseil-cpp//absl/types:span",
     ],
 )
 
@@ -156,6 +154,7 @@ cc_library(
         "//ink/geometry:mutable_mesh",
         "//ink/geometry:partitioned_mesh",
         "//ink/geometry:point",
+        "//ink/rendering/common:srgb_texture_helpers",
         "//ink/rendering/common:stroke_attribute_helpers",
         "//ink/rendering/common:wgsl_shader_helpers",
         "//ink/strokes:in_progress_stroke",

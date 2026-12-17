@@ -14,17 +14,11 @@
 
 #include "ink/rendering/opengl/opengl_texture_store.h"
 
-#include <algorithm>
-#include <cmath>
-#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <utility>
-#include <vector>
 
 #include "absl/strings/string_view.h"
-#include "absl/types/span.h"
-#include "ink/color/color_space.h"
 
 namespace ink::rendering::opengl {
 
@@ -55,39 +49,3 @@ std::optional<OpenGlTextureData> OpenGlTextureStore::GetTexture(
 }
 
 }  // namespace ink::rendering::opengl
-
-namespace ink::rendering::opengl_internal {
-
-std::vector<uint8_t> PremultiplySrgbRgba8(
-    absl::Span<const uint8_t> straight_rgba8) {
-  std::vector<uint8_t> out(straight_rgba8.size());
-  for (size_t i = 0; i + 3 < straight_rgba8.size(); i += 4) {
-    uint8_t a_u8 = straight_rgba8[i + 3];
-    // NOMUTANTS -- Short-circuit transparent pixels (`out` is zero-initialized)
-    // to avoid per-channel gamma math during texture upload.
-    if (a_u8 == 0) {
-      continue;
-    }
-    if (a_u8 == 255) {
-      out[i + 0] = straight_rgba8[i + 0];
-      out[i + 1] = straight_rgba8[i + 1];
-      out[i + 2] = straight_rgba8[i + 2];
-      out[i + 3] = 255;
-      continue;
-    }
-    float a = static_cast<float>(a_u8) / 255.0f;
-    for (size_t c = 0; c < 3; ++c) {
-      float lin =
-          GammaDecode(static_cast<float>(straight_rgba8[i + c]) / 255.0f,
-                      ColorSpace::kSrgb);
-      float premul_srgb =
-          GammaEncode(std::clamp(lin * a, 0.0f, 1.0f), ColorSpace::kSrgb);
-      out[i + c] = static_cast<uint8_t>(
-          std::lround(std::clamp(premul_srgb, 0.0f, 1.0f) * 255.0f));
-    }
-    out[i + 3] = a_u8;
-  }
-  return out;
-}
-
-}  // namespace ink::rendering::opengl_internal

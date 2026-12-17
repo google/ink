@@ -20,6 +20,26 @@ package(
 )
 
 cc_library(
+    name = "srgb_texture_helpers",
+    srcs = ["srgb_texture_helpers.cc"],
+    hdrs = ["srgb_texture_helpers.h"],
+    visibility = ["//ink:__subpackages__"],
+    deps = [
+        "//ink/color:color_space",
+        "@abseil-cpp//absl/types:span",
+    ],
+)
+
+cc_test(
+    name = "srgb_texture_helpers_test",
+    srcs = ["srgb_texture_helpers_test.cc"],
+    deps = [
+        ":srgb_texture_helpers",
+        "@googletest//:gtest_main",
+    ],
+)
+
+cc_library(
     name = "stroke_attribute_helpers",
     srcs = ["stroke_attribute_helpers.cc"],
     hdrs = ["stroke_attribute_helpers.h"],

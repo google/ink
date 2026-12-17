@@ -42,6 +42,7 @@
 #include "ink/geometry/mutable_mesh.h"
 #include "ink/geometry/partitioned_mesh.h"
 #include "ink/geometry/point.h"
+#include "ink/rendering/common/srgb_texture_helpers.h"
 #include "ink/rendering/common/stroke_attribute_helpers.h"
 #include "ink/rendering/common/wgsl_shader_helpers.h"
 #include "ink/rendering/opengl/gl_functions.h"
@@ -285,7 +286,7 @@ GlUint OpenGlRenderer::RendererGlResources::GetOrLoadTexture(
   std::vector<uint8_t> premul_storage;
   const uint8_t* upload_pixels = data->rgba8_pixels.data();
   if (!data->is_premultiplied) {
-    premul_storage = opengl_internal::PremultiplySrgbRgba8(data->rgba8_pixels);
+    premul_storage = PremultiplySrgbRgba8(data->rgba8_pixels);
     upload_pixels = premul_storage.data();
   }
 

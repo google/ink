@@ -23,7 +23,6 @@
 
 #include "absl/container/flat_hash_map.h"
 #include "absl/strings/string_view.h"
-#include "absl/types/span.h"
 
 namespace ink::rendering::opengl {
 
@@ -78,16 +77,5 @@ class OpenGlTextureStore {
 };
 
 }  // namespace ink::rendering::opengl
-
-namespace ink::rendering::opengl_internal {
-
-// Converts straight-alpha sRGB RGBA8 pixels into premultiplied sRGB RGBA8
-// bytes by linearizing RGB, multiplying by linear alpha, and re-encoding to
-// sRGB so hardware `GL_SRGB8_ALPHA8` sampling decodes directly to
-// premultiplied linear RGB.
-std::vector<uint8_t> PremultiplySrgbRgba8(
-    absl::Span<const uint8_t> straight_rgba8);
-
-}  // namespace ink::rendering::opengl_internal
 
 #endif  // INK_RENDERING_OPENGL_OPENGL_TEXTURE_STORE_H_

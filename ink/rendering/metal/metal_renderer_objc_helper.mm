@@ -15,14 +15,18 @@
 #import "ink/rendering/metal/metal_renderer_objc_helper.h"
 
 #import <CoreFoundation/CFBase.h>
+#import <CoreGraphics/CoreGraphics.h>
 #import <CoreImage/CIImage.h>
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
-#import <MetalKit/MetalKit.h>
 #import <UIKit/UIKit.h>
 
+#include <cstddef>
 #include <cstdint>
 #import <functional>
+#include <limits>
+#include <memory>
+#include <vector>
 
 #include "absl/status/status.h"
 #include "absl/status/status_macros.h"
@@ -31,6 +35,7 @@
 #include "absl/types/span.h"
 #include "ink/brush/brush_paint.h"
 #include "ink/geometry/mesh.h"
+#include "ink/rendering/common/srgb_texture_helpers.h"
 #import "ink/rendering/metal/INKTextureImageSource.h"
 #include "ink/rendering/metal/embedded_shaders.h"
 
@@ -112,7 +117,6 @@ __attribute__((objc_subclassing_restricted))
 @property(nonatomic, readonly, nonnull) id<MTLDepthStencilState> clearStencilBufferStencilState;
 @property(nonatomic, readonly, nonnull) id<MTLDepthStencilState> noOpStencilState;
 @property(nonatomic, readonly, nullable) id<INKTextureImageSource> textureBitmapStore;
-@property(nonatomic, readonly, nonnull) MTKTextureLoader* textureLoader;
 @property(nonatomic, readonly, nonnull)
     NSMutableDictionary<NSString*, id<MTLTexture>>* textureCache;
 @property(nonatomic, readonly, nonnull)
@@ -149,7 +153,6 @@ __attribute__((objc_subclassing_restricted))
     _clearStencilBufferStencilState = clearStencilBufferStencilState;
     _noOpStencilState = noOpStencilState;
     _textureBitmapStore = textureBitmapStore;
-    _textureLoader = [[MTKTextureLoader alloc] initWithDevice:device];
     _textureCache = [[NSMutableDictionary<NSString*, id<MTLTexture>> alloc] init];
     _samplerCache =
         [[NSMutableArray<NSMutableArray<id<MTLSamplerState>>*> alloc] initWithCapacity:3];
@@ -363,13 +366,75 @@ void DrawIndexedTriangles(id<MTLRenderCommandEncoder> render_encoder, const void
                       indexBufferOffset:0];
 }
 
+id<MTLTexture> CreateMTLTextureFromCGImage(id<MTLDevice> device, CGImageRef cg_image) {
+  size_t width = CGImageGetWidth(cg_image);
+  size_t height = CGImageGetHeight(cg_image);
+  if (width == 0 || height == 0) {
+    return nil;
+  }
+  constexpr size_t kChannelsPerPixel = 4;
+  constexpr size_t kBytesPerLinearPixel = kChannelsPerPixel * sizeof(float);
+  if (width > std::numeric_limits<size_t>::max() / kBytesPerLinearPixel ||
+      height > std::numeric_limits<size_t>::max() / (width * kBytesPerLinearPixel)) {
+    return nil;
+  }
+
+  // Draw into a 32-bit float linear sRGB premultiplied bitmap context so
+  // CoreGraphics decodes sRGB, wide-gamut, and indexed sources and
+  // premultiplies RGB by alpha in linear light (matching `StrokeShader.wgsl`
+  // and `OpenGlRenderer`). Not using `MTKTextureLoader` because it
+  // premultiplies straight-alpha sRGB PNGs in gamma-encoded sRGB, darkening
+  // semi-transparent texels once hardware sRGB sampling decodes them (e.g.,
+  // 128/255 -> 0.216 instead of 0.502).
+  std::unique_ptr<CGColorSpace, decltype(&CGColorSpaceRelease)> linear_color_space(
+      CGColorSpaceCreateWithName(kCGColorSpaceLinearSRGB), &CGColorSpaceRelease);
+  if (!linear_color_space) {
+    return nil;
+  }
+
+  std::vector<float> linear_rgba(width * height * kChannelsPerPixel, 0.0f);
+  uint32_t bitmap_info = static_cast<uint32_t>(kCGImageAlphaPremultipliedLast) |
+                         static_cast<uint32_t>(kCGBitmapFloatComponents) |
+                         static_cast<uint32_t>(kCGBitmapByteOrder32Host);
+  std::unique_ptr<CGContext, decltype(&CGContextRelease)> context(
+      CGBitmapContextCreate(linear_rgba.data(), width, height, /*bitsPerComponent=*/32,
+                            /*bytesPerRow=*/width * kBytesPerLinearPixel, linear_color_space.get(),
+                            bitmap_info),
+      &CGContextRelease);
+  if (!context) {
+    return nil;
+  }
+  CGContextSetBlendMode(context.get(), kCGBlendModeCopy);
+  CGContextDrawImage(context.get(),
+                     CGRectMake(0, 0, static_cast<CGFloat>(width), static_cast<CGFloat>(height)),
+                     cg_image);
+
+  std::vector<uint8_t> srgb_rgba8 = EncodePremultipliedLinearRgbaToSrgbRgba8(linear_rgba);
+
+  MTLTextureDescriptor* descriptor =
+      [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm_sRGB
+                                                         width:width
+                                                        height:height
+                                                     mipmapped:NO];
+  descriptor.usage = MTLTextureUsageShaderRead;
+  descriptor.storageMode = MTLStorageModeShared;
+  id<MTLTexture> texture = [device newTextureWithDescriptor:descriptor];
+  if (!texture) {
+    return nil;
+  }
+  [texture replaceRegion:MTLRegionMake2D(0, 0, width, height)
+             mipmapLevel:0
+               withBytes:srgb_rgba8.data()
+             bytesPerRow:width * kChannelsPerPixel];
+  return texture;
+}
+
 id<MTLTexture> GetOrLoadMTLTexture(INKMetalRendererState* state, const char* client_texture_id) {
   if (!client_texture_id) return nullptr;
   id<INKTextureImageSource> texture_bitmap_store = state.textureBitmapStore;
   if (!texture_bitmap_store) return nullptr;
 
   NSMutableDictionary<NSString*, id<MTLTexture>>* texture_cache = state.textureCache;
-  MTKTextureLoader* texture_loader = state.textureLoader;
 
   NSString* ns_texture_id = [NSString stringWithUTF8String:client_texture_id];
   id<MTLTexture> texture = texture_cache[ns_texture_id];
@@ -381,17 +446,18 @@ id<MTLTexture> GetOrLoadMTLTexture(INKMetalRendererState* state, const char* cli
       if (!state.ciContext) {
         state.ciContext = [CIContext contextWithOptions:nil];
       }
-      CGColorSpaceRef color_space = CGColorSpaceCreateDeviceRGB();
-      cg_image = [state.ciContext createCGImage:ui_image.CIImage
-                                       fromRect:[ui_image.CIImage extent]
-                                         format:kCIFormatRGBA8
-                                     colorSpace:color_space];
-      CGColorSpaceRelease(color_space);
-      owns_cg_image = (cg_image != nil);
+      std::unique_ptr<CGColorSpace, decltype(&CGColorSpaceRelease)> color_space(
+          CGColorSpaceCreateWithName(kCGColorSpaceLinearSRGB), &CGColorSpaceRelease);
+      if (color_space) {
+        cg_image = [state.ciContext createCGImage:ui_image.CIImage
+                                         fromRect:[ui_image.CIImage extent]
+                                           format:kCIFormatRGBAf
+                                       colorSpace:color_space.get()];
+        owns_cg_image = (cg_image != nil);
+      }
     }
     if (cg_image) {
-      NSError* error = nil;
-      texture = [texture_loader newTextureWithCGImage:cg_image options:nil error:&error];
+      texture = CreateMTLTextureFromCGImage(state.device, cg_image);
       if (owns_cg_image) {
         CGImageRelease(cg_image);
       }

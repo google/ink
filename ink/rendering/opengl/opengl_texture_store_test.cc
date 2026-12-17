@@ -14,9 +14,7 @@
 
 #include "ink/rendering/opengl/opengl_texture_store.h"
 
-#include <cstdint>
 #include <optional>
-#include <vector>
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
@@ -82,32 +80,6 @@ TEST(OpenGlTextureStoreTest, FallsBackToProviderAndAllowsExplicitOverride) {
   lazy = store.GetTexture("lazy");
   ASSERT_TRUE(lazy.has_value());
   EXPECT_EQ(lazy->gl_texture_id, 123);
-}
-
-TEST(PremultiplySrgbRgba8Test, TransparentZeroesRgbAndOpaquePreservesExact) {
-  std::vector<uint8_t> pixels = {
-      200, 100, 50, 0,    // Fully transparent -> all zeroes
-      200, 100, 50, 255,  // Fully opaque -> exact bytes preserved
-  };
-  EXPECT_THAT(opengl_internal::PremultiplySrgbRgba8(pixels),
-              ElementsAre(0, 0, 0, 0, 200, 100, 50, 255));
-}
-
-TEST(PremultiplySrgbRgba8Test, PremultipliesInLinearSpaceNotSrgbSpace) {
-  // Straight white (sRGB 255 => linear 1.0) at ~50% alpha (128 / 255 = 0.50196)
-  // produces linear 0.50196, which re-encodes to sRGB ~188 (whereas naive
-  // sRGB-space premultiplication would produce 128).
-  std::vector<uint8_t> pixels = {255, 255, 255, 128};
-  std::vector<uint8_t> premul = opengl_internal::PremultiplySrgbRgba8(pixels);
-  EXPECT_THAT(premul, ElementsAre(188, 188, 188, 128));
-}
-
-TEST(PremultiplySrgbRgba8Test, HandlesDarkLowLinearBranch) {
-  // Low sRGB values fall on the linear-slope segment (<= 0.04045).
-  std::vector<uint8_t> pixels = {8, 128, 0, 128};
-  std::vector<uint8_t> premul = opengl_internal::PremultiplySrgbRgba8(pixels);
-  // sRGB 128 -> linear ~0.21586; * (128/255) = ~0.10835 -> sRGB ~92.74 -> 93.
-  EXPECT_THAT(premul, ElementsAre(4, 93, 0, 128));
 }
 
 }  // namespace
