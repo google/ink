@@ -127,6 +127,10 @@ class ScopedGlState {
   GlUint CreateLinearSampler(GlInt wrap_s, GlInt wrap_t);
   void DeleteSamplers(absl::Span<const GlUint> samplers);
   bool IsDrawFramebufferSrgbEncoded(bool is_desktop_gl) const;
+  // Desktop OpenGL only: enables `GL_FRAMEBUFFER_SRGB` if currently disabled
+  // and restores `GL_FALSE` on scope exit (no-op when already enabled). Must
+  // not be called on OpenGL ES 3.0, where the enum is invalid.
+  void EnsureDesktopFramebufferSrgbEnabled();
   void ClearStencilBuffer(GlInt clear_value);
   void DrawTriangles(GlUint vao, GlSizei index_count, GlEnum index_type);
 
@@ -290,6 +294,17 @@ class ScopedGlState {
     GlInt saved_ = 0;
   };
 
+  class ScopedFramebufferSrgb {
+   public:
+    explicit ScopedFramebufferSrgb(const GlFunctions& gl);
+    ~ScopedFramebufferSrgb();
+    void EnsureEnabled();
+
+   private:
+    const GlFunctions& gl_;
+    bool restore_disabled_ = false;
+  };
+
   // Retained privately without a public accessor so callers inside a scope
   // cannot bypass tracked state mutations with raw `GlFunctions` calls.
   const GlFunctions& gl_;
@@ -324,6 +339,7 @@ class ScopedGlState {
   PixelUnpackParam unpack_row_length_;
   PixelUnpackParam unpack_skip_rows_;
   PixelUnpackParam unpack_skip_pixels_;
+  ScopedFramebufferSrgb framebuffer_srgb_;
 };
 
 }  // namespace ink::rendering::opengl_internal

@@ -62,9 +62,12 @@ class OpenGlRenderer {
   // sRGB-encoded directly (for non-sRGB `GL_RGBA8` surfaces).
   enum class FramebufferColorEncoding {
     // Queries `GL_FRAMEBUFFER_ATTACHMENT_COLOR_ENCODING` on the currently bound
-    // draw framebuffer at draw time.
+    // draw framebuffer at draw time. On desktop OpenGL, temporarily enables and
+    // restores `GL_FRAMEBUFFER_SRGB` during `Draw()` when the attachment
+    // encoding is `GL_SRGB`.
     kAuto,
-    // Assumes an sRGB draw framebuffer (`GL_SRGB8_ALPHA8`).
+    // Assumes an sRGB draw framebuffer (`GL_SRGB8_ALPHA8`). On desktop OpenGL,
+    // temporarily enables and restores `GL_FRAMEBUFFER_SRGB` during `Draw()`.
     kSrgb,
     // Assumes a non-sRGB linear draw framebuffer (`GL_RGBA8`) and applies
     // linear-to-sRGB encoding before output.
@@ -246,8 +249,14 @@ class OpenGlRenderer {
                     const AffineTransform& object_to_canvas,
                     const AffineTransform& canvas_to_ndc,
                     absl::Duration animator_clock_state);
+  // Returns true if the fragment shader should encode linear sRGB output to
+  // gamma-encoded sRGB (for `kLinear`, or `kAuto` on a non-sRGB framebuffer).
+  // Returns false when linear-to-sRGB encoding is left to the framebuffer
+  // (`kSrgb`, or `kAuto` on a `GL_SRGB` attachment); in those cases on desktop
+  // OpenGL, also enables `GL_FRAMEBUFFER_SRGB` via `gl_state` (restored when
+  // `gl_state` is destroyed).
   bool ResolveEncodeOutputAsSrgb(
-      const opengl_internal::ScopedGlState& gl_state) const;
+      opengl_internal::ScopedGlState& gl_state) const;
   void SetupCommonPipelineState(opengl_internal::ScopedGlState& gl_state) const;
   void ConfigureStencilForPaint(opengl_internal::ScopedGlState& gl_state,
                                 const BrushPaint& paint) const;

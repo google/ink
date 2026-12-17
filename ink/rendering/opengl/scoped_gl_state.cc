@@ -283,6 +283,23 @@ void ScopedGlState::PixelUnpackParam::Set(GlInt value) {
   gl_.pixel_storei(pname_, value);
 }
 
+ScopedGlState::ScopedFramebufferSrgb::ScopedFramebufferSrgb(
+    const GlFunctions& gl)
+    : gl_(gl) {}
+
+ScopedGlState::ScopedFramebufferSrgb::~ScopedFramebufferSrgb() {
+  if (restore_disabled_) {
+    gl_.disable(kGlFramebufferSrgb);
+  }
+}
+
+void ScopedGlState::ScopedFramebufferSrgb::EnsureEnabled() {
+  if (!restore_disabled_ && gl_.is_enabled(kGlFramebufferSrgb) == kGlFalse) {
+    gl_.enable(kGlFramebufferSrgb);
+    restore_disabled_ = true;
+  }
+}
+
 ScopedGlState::ScopedGlState(const GlFunctions& gl)
     : gl_(gl),
       program_(gl),
@@ -307,7 +324,8 @@ ScopedGlState::ScopedGlState(const GlFunctions& gl)
       unpack_alignment_(gl, kGlUnpackAlignment),
       unpack_row_length_(gl, kGlUnpackRowLength),
       unpack_skip_rows_(gl, kGlUnpackSkipRows),
-      unpack_skip_pixels_(gl, kGlUnpackSkipPixels) {}
+      unpack_skip_pixels_(gl, kGlUnpackSkipPixels),
+      framebuffer_srgb_(gl) {}
 
 void ScopedGlState::UseProgram(GlUint program) { program_.Use(program); }
 
@@ -581,11 +599,6 @@ void ScopedGlState::DeleteSamplers(absl::Span<const GlUint> samplers) {
 }
 
 bool ScopedGlState::IsDrawFramebufferSrgbEncoded(bool is_desktop_gl) const {
-  // On Desktop OpenGL 4.3+, hardware sRGB write conversion is gated by
-  // `GL_FRAMEBUFFER_SRGB` even when the attachment encoding is `GL_SRGB`.
-  if (is_desktop_gl && gl_.is_enabled(kGlFramebufferSrgb) == kGlFalse) {
-    return false;
-  }
   GlInt fbo = 0;
   gl_.get_integerv(kGlDrawFramebufferBinding, &fbo);
   GlEnum attachment = kGlColorAttachment0;
@@ -610,6 +623,10 @@ bool ScopedGlState::IsDrawFramebufferSrgbEncoded(bool is_desktop_gl) const {
     return false;
   }
   return encoding == static_cast<GlInt>(kGlSrgb);
+}
+
+void ScopedGlState::EnsureDesktopFramebufferSrgbEnabled() {
+  framebuffer_srgb_.EnsureEnabled();
 }
 
 void ScopedGlState::ClearStencilBuffer(GlInt clear_value) {

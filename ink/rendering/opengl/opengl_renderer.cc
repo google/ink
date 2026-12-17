@@ -366,16 +366,24 @@ absl::Status OpenGlRenderer::Draw(const Stroke& stroke,
               animator_clock_state);
 }
 
-bool OpenGlRenderer::ResolveEncodeOutputAsSrgb(
-    const ScopedGlState& gl_state) const {
+bool OpenGlRenderer::ResolveEncodeOutputAsSrgb(ScopedGlState& gl_state) const {
+  const bool is_desktop_gl = resources_->is_desktop_gl();
   switch (options_.framebuffer_color_encoding) {
     case FramebufferColorEncoding::kSrgb:
+      if (is_desktop_gl) {
+        gl_state.EnsureDesktopFramebufferSrgbEnabled();
+      }
       return false;
     case FramebufferColorEncoding::kLinear:
       return true;
     case FramebufferColorEncoding::kAuto:
-      return !gl_state.IsDrawFramebufferSrgbEncoded(
-          resources_->is_desktop_gl());
+      if (gl_state.IsDrawFramebufferSrgbEncoded(is_desktop_gl)) {
+        if (is_desktop_gl) {
+          gl_state.EnsureDesktopFramebufferSrgbEnabled();
+        }
+        return false;
+      }
+      return true;
   }
   return false;
 }
