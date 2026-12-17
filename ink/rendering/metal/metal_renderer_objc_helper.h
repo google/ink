@@ -122,6 +122,11 @@ bool SupportsSelfOverlapDiscard(void* renderer_state_ptr);
 // Whether the renderer has a texture bitmap store for texture lookup.
 bool SupportsTextureLookup(void* renderer_state_ptr);
 
+// Whether `color_pixel_format_val` (`MTLPixelFormat` cast to `uint64_t`) is a
+// non-sRGB 8-bit normalized RGBA/BGRA format that requires shader-side
+// linear-to-sRGB encoding.
+bool NeedsSrgbOutputEncoding(uint64_t color_pixel_format_val);
+
 }  // namespace ink::rendering::metal_objc
 
 #endif  // __cplusplus

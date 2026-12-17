@@ -525,4 +525,14 @@ bool SupportsTextureLookup(void* renderer_state_ptr) {
   return SupportsTextureLookup((__bridge INKMetalRendererState*)renderer_state_ptr);
 }
 
+bool NeedsSrgbOutputEncoding(uint64_t color_pixel_format_val) {
+  switch (static_cast<MTLPixelFormat>(color_pixel_format_val)) {
+    case MTLPixelFormatBGRA8Unorm:
+    case MTLPixelFormatRGBA8Unorm:
+      return true;
+    default:
+      return false;
+  }
+}
+
 }  // namespace ink::rendering::metal_objc

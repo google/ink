@@ -114,14 +114,17 @@ absl::StatusOr<MetalRenderer> MetalRenderer::Create(
                             sample_count, texture_bitmap_store));
   return MetalRenderer(
       std::move(objc_renderer_state),
-      /*request_shader_based_anti_aliasing=*/!sample_count.has_value());
+      /*request_shader_based_anti_aliasing=*/!sample_count.has_value(),
+      /*encode_output_as_srgb=*/
+      metal_objc::NeedsSrgbOutputEncoding(color_pixel_format));
 }
 
 MetalRenderer::MetalRenderer(
     std::unique_ptr<void, std::function<void(void*)>> objc_renderer_state,
-    bool request_shader_based_anti_aliasing)
+    bool request_shader_based_anti_aliasing, bool encode_output_as_srgb)
     : objc_renderer_state_(std::move(objc_renderer_state)),
       request_shader_based_anti_aliasing_(request_shader_based_anti_aliasing),
+      encode_output_as_srgb_(encode_output_as_srgb),
       clear_stencil_mesh_(MakeClearStencilMesh()) {}
 
 void MetalRenderer::Draw(const InProgressStroke& in_progress_stroke,
@@ -177,6 +180,7 @@ void MetalRenderer::Draw(const InProgressStroke& in_progress_stroke,
         .object_to_ndc_transform = object_to_ndc_mat,
         .object_to_canvas_linear = object_to_canvas_linear,
         .paint_animation_progress = paint_animation_progress,
+        .encode_output_as_srgb = encode_output_as_srgb_,
         .request_shader_aa = request_shader_based_anti_aliasing_,
     });
     if (!uniforms.has_value()) continue;
@@ -258,6 +262,7 @@ void MetalRenderer::Draw(const Stroke& stroke,
         .object_to_ndc_transform = object_to_ndc_mat,
         .object_to_canvas_linear = object_to_canvas_linear,
         .paint_animation_progress = paint_animation_progress,
+        .encode_output_as_srgb = encode_output_as_srgb_,
         .request_shader_aa = request_shader_based_anti_aliasing_,
     });
     if (!uniforms.has_value()) continue;

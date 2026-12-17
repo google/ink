@@ -39,7 +39,11 @@ class MetalRenderer {
  public:
   // Creates a `MetalRenderer`.
   //
-  // `color_pixel_format`: `MTLPixelFormat` cast to uint64_t.
+  // `color_pixel_format`: `MTLPixelFormat` cast to uint64_t. Non-sRGB 8-bit
+  //   normalized formats (`MTLPixelFormatBGRA8Unorm` and
+  //   `MTLPixelFormatRGBA8Unorm`) automatically apply shader-side
+  //   linear-to-sRGB encoding; prefer `*_sRGB` formats when possible so
+  //   blending between coats and strokes also stays in linear light.
   // `stencil_pixel_format`: `MTLPixelFormat` cast to uint64_t.
   // `sample_count`: The number of samples used for multisampling, or
   //   `std::nullopt` to enable shader-based anti-aliasing instead. Set to `1`
@@ -102,7 +106,7 @@ class MetalRenderer {
   // Constructs a `MetalRenderer` with initialized Metal pipeline objects.
   MetalRenderer(
       std::unique_ptr<void, std::function<void(void*)>> objc_renderer_state,
-      bool request_shader_based_anti_aliasing);
+      bool request_shader_based_anti_aliasing, bool encode_output_as_srgb);
 
   // Configures the encoder's depth-stencil state for a coat draw, clearing the
   // stencil buffer first when `use_discard_stencil` is true.
@@ -137,6 +141,10 @@ class MetalRenderer {
   // of the appropriate vertex attributes for shader-based anti-aliasing, it
   // will not be rendered at all.
   bool request_shader_based_anti_aliasing_ = false;
+
+  // Whether the fragment shader applies linear-to-sRGB encoding before output
+  // because the target `color_pixel_format` is a non-sRGB 8-bit UNORM format.
+  bool encode_output_as_srgb_ = false;
 
   // A single invisible packed clip-space triangle used to clear the stencil
   // buffer using the main stroke render pipeline without switching pipeline
