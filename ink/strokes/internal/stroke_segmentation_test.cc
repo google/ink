@@ -290,5 +290,27 @@ TEST(StrokeSegmentationTest, SegmentSpatiallyWithAttributes) {
                                PartitionedMeshDeepEq(*expected_pm2))));
 }
 
+TEST(StrokeSegmentationTest, SegmentSpatiallyVertexNearEdge) {
+  // Triangle 2's vertex (50, -0.5) is 0.5 units from triangle 1's bottom edge
+  // (0, 0)-(100, 0), while all vertex-to-vertex distances are > 50.
+  MutableMesh mesh(MeshFormat{});
+  for (const Point& p : {Point{0, 0}, Point{100, 0}, Point{50, 10},
+                         Point{50, -0.5f}, Point{49, -2}, Point{51, -2}}) {
+    mesh.AppendVertex(p);
+  }
+  mesh.AppendTriangleIndices({0, 1, 2});
+  mesh.AppendTriangleIndices({3, 4, 5});
+
+  absl::StatusOr<PartitionedMesh> pm = PartitionedMesh::FromMutableMesh(mesh);
+  ASSERT_THAT(pm, IsOk());
+
+  EXPECT_THAT(
+      SegmentSpatially(*pm, AffineTransform::Identity(), /*tolerance=*/1.0f),
+      IsOkAndHolds(ElementsAre(PartitionedMeshDeepEq(*pm))));
+  EXPECT_THAT(
+      SegmentSpatially(*pm, AffineTransform::Identity(), /*tolerance=*/0.25f),
+      IsOkAndHolds(SizeIs(2)));
+}
+
 }  // namespace
 }  // namespace ink::strokes_internal

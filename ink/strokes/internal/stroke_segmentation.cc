@@ -21,16 +21,20 @@
 #include <utility>
 #include <vector>
 
-#include "absl/algorithm/container.h"
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
 #include "absl/types/span.h"
 #include "ink/geometry/affine_transform.h"
+#include "ink/geometry/distance.h"
+#include "ink/geometry/envelope.h"
+#include "ink/geometry/intersects.h"
 #include "ink/geometry/mesh.h"
 #include "ink/geometry/mesh_format.h"
 #include "ink/geometry/mutable_mesh.h"
 #include "ink/geometry/partitioned_mesh.h"
 #include "ink/geometry/point.h"
+#include "ink/geometry/rect.h"
+#include "ink/geometry/triangle.h"
 #include "ink/strokes/internal/stroke_vertex.h"
 
 namespace ink::strokes_internal {
@@ -145,34 +149,43 @@ void ConnectByTriangles(const PartitionedMesh& shape,
   }
 }
 
-// Updates `components` by unioning vertices that are within `tolerance` of each
-// other.
-void ConnectBySpatialProximity(const std::vector<Point>& vertices,
+// Updates `components` by unioning triangles that are within `tolerance` of
+// each other.
+void ConnectBySpatialProximity(const PartitionedMesh& shape,
+                               const std::vector<Point>& vertices,
                                float tolerance,
                                ConnectedComponents& components) {
-  // Linesweep approach: sort vertices by x-coordinate to help prune the
-  // vertices within `tolerance`.
-  std::vector<uint32_t> indices(vertices.size());
-  for (uint32_t i = 0; i < indices.size(); ++i) {
-    indices[i] = i;
-  }
+  if (tolerance < 0) return;
 
-  absl::c_sort(indices, [&](uint32_t a, uint32_t b) {
-    return vertices[a].x < vertices[b].x;
-  });
-
-  float tolerance_squared = tolerance * tolerance;
-  for (uint32_t i = 0; i < vertices.size(); ++i) {
-    uint32_t u = indices[i];
-    Point p_u = vertices[u];
-    for (uint32_t j = i + 1; j < vertices.size(); ++j) {
-      uint32_t v = indices[j];
-      Point p_v = vertices[v];
-      if (p_v.x - p_u.x > tolerance) break;
-      if ((p_u - p_v).MagnitudeSquared() <= tolerance_squared) {
-        components.Union(u, v);
+  // TODO(b/523326691): Consider spatial pruning (e.g. sweep-line or R-tree) to
+  // avoid O(T^2) triangle pair checks if this becomes a bottleneck.
+  absl::Span<const Mesh> meshes = shape.Meshes();
+  uint32_t offset_i = 0;
+  for (size_t m_i = 0; m_i < meshes.size(); ++m_i) {
+    for (uint32_t t_i = 0; t_i < meshes[m_i].TriangleCount(); ++t_i) {
+      std::array<uint32_t, 3> idx_i = meshes[m_i].TriangleIndices(t_i);
+      Triangle tri_i{vertices[offset_i + idx_i[0]],
+                     vertices[offset_i + idx_i[1]],
+                     vertices[offset_i + idx_i[2]]};
+      Rect bounds_i = *Envelope(tri_i).AsRect();
+      bounds_i.Offset(tolerance);
+      uint32_t offset_j = offset_i;
+      for (size_t m_j = m_i; m_j < meshes.size(); ++m_j) {
+        for (uint32_t t_j = (m_j == m_i ? t_i + 1 : 0);
+             t_j < meshes[m_j].TriangleCount(); ++t_j) {
+          std::array<uint32_t, 3> idx_j = meshes[m_j].TriangleIndices(t_j);
+          Triangle tri_j{vertices[offset_j + idx_j[0]],
+                         vertices[offset_j + idx_j[1]],
+                         vertices[offset_j + idx_j[2]]};
+          if (!Intersects(bounds_i, *Envelope(tri_j).AsRect())) continue;
+          if (Distance(tri_i, tri_j) <= tolerance) {
+            components.Union(offset_i + idx_i[0], offset_j + idx_j[0]);
+          }
+        }
+        offset_j += meshes[m_j].VertexCount();
       }
     }
+    offset_i += meshes[m_i].VertexCount();
   }
 }
 
@@ -275,7 +288,7 @@ absl::StatusOr<std::vector<PartitionedMesh>> SegmentSpatially(
   if (vertices.empty()) return std::vector<PartitionedMesh>{};
   ConnectedComponents components(vertices.size());
   ConnectByTriangles(shape, components);
-  ConnectBySpatialProximity(vertices, tolerance, components);
+  ConnectBySpatialProximity(shape, vertices, tolerance, components);
 
   // Construct new partitioned meshes for each component.
   return ConstructMeshes(shape, components.Components());
