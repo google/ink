@@ -120,6 +120,8 @@ class PartitionedMesh {
   //   post-`AsMeshes()`.
   // - The total number of `Mesh` objects post-`AsMeshes()` across all groups is
   //   more than 65536 (2^16).
+  // - The total number of triangles across all groups is more than 4294967295
+  //   (2^32 - 1).
   // - Any outline contains any element that does not correspond to a vertex.
   static absl::StatusOr<PartitionedMesh> FromMutableMeshGroups(
       absl::Span<const MutableMeshGroup> groups);
@@ -128,6 +130,8 @@ class PartitionedMesh {
   // given, should contain spans of `VertexIndexPair`s, each describing an
   // outline. Returns an error if:
   // - `meshes` contains more than 32768 (2^15) elements
+  // - the total number of triangles across all meshes is more than 4294967295
+  //   (2^32 - 1)
   // - any element of `meshes` is empty
   // - any element of `meshes` has a different `MeshFormat` from the others
   // - Any outline is empty.
@@ -143,6 +147,8 @@ class PartitionedMesh {
   // - Any group contains two meshes with different `MeshFormat`s.
   // - Any group contains more than 32768 (2^15) meshes.
   // - The total number of meshes across all groups is more than 65536 (2^16).
+  // - The total number of triangles across all groups is more than 4294967295
+  //   (2^32 - 1).
   // - Any outline is empty.
   // - Any outline contains any element that does not correspond to a mesh or
   //   vertex.

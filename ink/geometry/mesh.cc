@@ -30,6 +30,7 @@
 #include "absl/status/statusor.h"
 #include "absl/strings/substitute.h"
 #include "absl/types/span.h"
+#include "ink/geometry/internal/mesh_constants.h"
 #include "ink/geometry/internal/mesh_packing.h"
 #include "ink/geometry/mesh_format.h"
 #include "ink/geometry/mesh_packing_types.h"
@@ -172,6 +173,13 @@ absl::Status ValidateCreateMeshParameters(
     return absl::InvalidArgumentError(absl::Substitute(
         "Given a number of triangle indices that is not divisible by 3 ($0)",
         triangle_indices.size()));
+  }
+  size_t n_triangles = triangle_indices.size() / 3;
+  if (n_triangles > mesh_internal::kMaxTrianglesPerMesh) {
+    return absl::InvalidArgumentError(absl::Substitute(
+        "Too many triangles; Mesh supports a maximum of $0 triangles "
+        "($1 triangles given)",
+        mesh_internal::kMaxTrianglesPerMesh, n_triangles));
   }
   if (!absl::c_all_of(triangle_indices,
                       [n_vertices](uint32_t i) { return i < n_vertices; })) {

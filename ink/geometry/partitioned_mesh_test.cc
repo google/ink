@@ -484,6 +484,63 @@ TEST(PartitionedMeshTest, FromMeshesEmptyMesh) {
                        HasSubstr("contains no triangles")));
 }
 
+TEST(PartitionedMeshTest, FromMeshesTooManyTriangles) {
+  // 2^17 triangles repeated 2^15 times equals 2^32, which would wrap a
+  // `uint32_t` triangle count to 0.
+  constexpr uint32_t kTrianglesPerMesh = 131072;
+  std::vector<uint32_t> indices;
+  indices.reserve(kTrianglesPerMesh * 3);
+  for (uint32_t i = 0; i < kTrianglesPerMesh; ++i) {
+    indices.push_back(0);
+    indices.push_back(1);
+    indices.push_back(2);
+  }
+  absl::StatusOr<Mesh> mesh =
+      Mesh::Create(MeshFormat(), {{0, 1, 0}, {0, 0, 1}}, indices);
+  ASSERT_THAT(mesh, IsOk());
+
+  std::vector<Mesh> meshes(32768, *mesh);
+  EXPECT_THAT(PartitionedMesh::FromMeshes(meshes),
+              StatusIs(absl::StatusCode::kInvalidArgument,
+                       HasSubstr("Too many triangles")));
+}
+
+TEST(PartitionedMeshTest, FromMeshGroupsTotalTriangleLimit) {
+  auto make_mesh = [](uint32_t triangle_count) {
+    std::vector<uint32_t> indices;
+    indices.reserve(triangle_count * 3);
+    for (uint32_t i = 0; i < triangle_count; ++i) {
+      indices.push_back(0);
+      indices.push_back(1);
+      indices.push_back(2);
+    }
+    return Mesh::Create(MeshFormat(), {{0, 1, 0}, {0, 0, 1}}, indices);
+  };
+  absl::StatusOr<Mesh> mesh_65537 = make_mesh(65537);
+  absl::StatusOr<Mesh> mesh_65538 = make_mesh(65538);
+  ASSERT_THAT(mesh_65537, IsOk());
+  ASSERT_THAT(mesh_65538, IsOk());
+
+  // 3 * 21845 = 65535 meshes; 65535 * 65537 = 2^32 - 1 (UINT32_MAX).
+  std::vector<Mesh> group(21845, *mesh_65537);
+  EXPECT_THAT(PartitionedMesh::FromMeshGroups({
+                  PartitionedMesh::MeshGroup{.meshes = group},
+                  PartitionedMesh::MeshGroup{.meshes = group},
+                  PartitionedMesh::MeshGroup{.meshes = group},
+              }),
+              IsOk());
+
+  std::vector<Mesh> group_plus_one = group;
+  group_plus_one.back() = *mesh_65538;
+  EXPECT_THAT(PartitionedMesh::FromMeshGroups({
+                  PartitionedMesh::MeshGroup{.meshes = group},
+                  PartitionedMesh::MeshGroup{.meshes = group},
+                  PartitionedMesh::MeshGroup{.meshes = group_plus_one},
+              }),
+              StatusIs(absl::StatusCode::kInvalidArgument,
+                       HasSubstr("Too many triangles")));
+}
+
 TEST(PartitionedMeshTest, FromMeshesWithDifferentFormats) {
   absl::StatusOr<MeshFormat> format_a =
       MeshFormat::Create({{MeshFormat::AttributeType::kFloat2Unpacked,
@@ -724,6 +781,53 @@ std::vector<TriangleIndexPair> GetAllIntersectedTriangles(
       },
       query_to_shape);
   return tri_index_pairs;
+}
+
+TEST(PartitionedMeshTest,
+     VisitIntersectedTrianglesWithAtLeast65536TrianglesPerMesh) {
+  constexpr uint32_t kBaseTriangles = 65536;
+  std::vector<uint32_t> indices;
+  indices.reserve((kBaseTriangles + 1) * 3);
+  for (uint32_t i = 0; i < kBaseTriangles; ++i) {
+    indices.push_back(0);
+    indices.push_back(1);
+    indices.push_back(2);
+  }
+  absl::StatusOr<Mesh> second_mesh =
+      Mesh::Create(MeshFormat(), {{20, 21, 20}, {0, 0, 1}}, {0, 1, 2});
+  ASSERT_THAT(second_mesh, IsOk());
+
+  // Exact 65536 triangles in mesh 0 must advance to mesh 1 without wrapping.
+  absl::StatusOr<Mesh> exact_mesh =
+      Mesh::Create(MeshFormat(), {{0, 1, 0}, {0, 0, 1}}, indices);
+  ASSERT_THAT(exact_mesh, IsOk());
+  absl::StatusOr<PartitionedMesh> exact_shape =
+      PartitionedMesh::FromMeshes({*exact_mesh, *second_mesh});
+  ASSERT_THAT(exact_shape, IsOk());
+  EXPECT_THAT(GetAllIntersectedTriangles(*exact_shape, Point{0.2f, 0.2f}),
+              SizeIs(kBaseTriangles));
+  EXPECT_THAT(
+      GetAllIntersectedTriangles(*exact_shape, Point{20.2f, 0.2f}),
+      ElementsAre(TriangleIndexPairEq({.mesh_index = 1, .triangle_index = 0})));
+
+  // 65537 triangles in mesh 0 must expose index 65536 and still reach mesh 1.
+  indices.push_back(3);
+  indices.push_back(4);
+  indices.push_back(5);
+  absl::StatusOr<Mesh> large_mesh = Mesh::Create(
+      MeshFormat(), {{0, 1, 0, 10, 11, 10}, {0, 0, 1, 0, 0, 1}}, indices);
+  ASSERT_THAT(large_mesh, IsOk());
+  absl::StatusOr<PartitionedMesh> large_shape =
+      PartitionedMesh::FromMeshes({*large_mesh, *second_mesh});
+  ASSERT_THAT(large_shape, IsOk());
+  EXPECT_THAT(GetAllIntersectedTriangles(*large_shape, Point{0.2f, 0.2f}),
+              SizeIs(kBaseTriangles));
+  EXPECT_THAT(GetAllIntersectedTriangles(*large_shape, Point{10.2f, 0.2f}),
+              ElementsAre(TriangleIndexPairEq(
+                  {.mesh_index = 0, .triangle_index = 65536})));
+  EXPECT_THAT(
+      GetAllIntersectedTriangles(*large_shape, Point{20.2f, 0.2f}),
+      ElementsAre(TriangleIndexPairEq({.mesh_index = 1, .triangle_index = 0})));
 }
 
 TEST(PartitionedMeshTest, VisitIntersectedTrianglesPointQuery) {

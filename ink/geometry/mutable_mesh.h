@@ -286,6 +286,8 @@ class MutableMesh {
   // - `packing_params` meets any of the error conditions for `Mesh::Create`
   // - `omit_attributes` contains `kPosition`
   // - `omit_attributes` contains attributes not in `Format()`
+  // - Any resulting partition contains more than
+  //   std::numeric_limits<int32_t>::max() / 6 (357913941) triangles
   //
   // TODO: b/295166196 - Once `MutableMesh` uses 16-bit indices, this can be
   // renamed to "AsMesh" and return a single `Mesh`, without needing to do any
