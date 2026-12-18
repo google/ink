@@ -685,6 +685,43 @@ absl::flat_hash_map<uint32_t, Point> GetCorrectedPackedVertexPositions(
   return std::move(data).corrected_vertices;
 }
 
+// Returns an error if any vertex of `mesh` has a non-finite value for one of
+// the attributes in `kept_attribute_indices`.
+absl::Status ValidateKeptAttributesAreFinite(
+    const MutableMesh& mesh, absl::Span<const uint8_t> kept_attribute_indices) {
+  absl::Span<const std::byte> vertex_data = mesh.RawVertexData();
+  absl::Span<const MeshFormat::Attribute> attrs = mesh.Format().Attributes();
+  const size_t vertex_stride = mesh.VertexStride();
+
+  // Unpacked vertex data is a contiguous array of floats, regardless of the
+  // `MeshFormat`, so we can scan straight through it. We only need to work out
+  // which vertex and attribute a float belongs to if it's non-finite.
+  for (size_t offset = 0; offset < vertex_data.size();
+       offset += sizeof(float)) {
+    float value;
+    std::memcpy(&value, &vertex_data[offset], sizeof(float));
+    if (ink_internal::IsFinite(value)) continue;
+
+    // Attributes are laid out in order, so this float belongs to the last
+    // attribute that starts at or before it.
+    const uint32_t vertex_idx = offset / vertex_stride;
+    const size_t offset_in_vertex = offset % vertex_stride;
+    uint8_t attr_idx = attrs.size() - 1;
+    while (attrs[attr_idx].unpacked_offset > offset_in_vertex) --attr_idx;
+
+    // Non-finite values don't matter for attributes that are being omitted.
+    if (!absl::c_linear_search(kept_attribute_indices, attr_idx)) continue;
+
+    return absl::FailedPreconditionError(absl::Substitute(
+        "Failed to pack mesh: vertex $0 has non-finite value for attribute "
+        "$1: {$2}",
+        vertex_idx, attr_idx,
+        absl::StrJoin(mesh.FloatVertexAttribute(vertex_idx, attr_idx).Values(),
+                      ", ")));
+  }
+  return absl::OkStatus();
+}
+
 }  // namespace
 
 absl::StatusOr<absl::InlinedVector<Mesh, 1>> MutableMesh::AsMeshes(
@@ -709,22 +746,12 @@ absl::StatusOr<absl::InlinedVector<Mesh, 1>> MutableMesh::AsMeshes(
     }
   }
 
-  uint32_t n_vertices = VertexCount();
-  for (uint32_t vertex_idx = 0; vertex_idx < n_vertices; ++vertex_idx) {
-    for (uint8_t attr_idx : kept_attribute_indices) {
-      SmallArray<float, 4> value = FloatVertexAttribute(vertex_idx, attr_idx);
-      if (!absl::c_all_of(value.Values(), ink_internal::IsFinite)) {
-        return absl::FailedPreconditionError(absl::Substitute(
-            "Failed to pack mesh: vertex $0 has non-finite value for attribute "
-            "$1: {$2}",
-            vertex_idx, attr_idx, absl::StrJoin(value.Values(), ", ")));
-      }
-    }
-  }
+  ABSL_RETURN_IF_ERROR(
+      ValidateKeptAttributesAreFinite(*this, kept_attribute_indices));
 
   // Consistency check; the fact that there are valid triangles guarantees that
   // we have vertices.
-  ABSL_DCHECK_GT(n_vertices, 0);
+  ABSL_DCHECK_GT(VertexCount(), 0u);
 
   constexpr uint32_t kMaxVerticesPerPartition = 1 << 8 * Mesh::kBytesPerIndex;
   absl::InlinedVector<mesh_internal::PartitionInfo, 1> partitions =
