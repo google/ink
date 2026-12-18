@@ -32,6 +32,7 @@
 #include "include/core/SkMesh.h"
 #include "include/core/SkRefCnt.h"
 #include "include/core/SkString.h"
+#include "include/effects/SkRuntimeEffect.h"
 
 namespace ink::skia_native_internal {
 namespace {
@@ -118,6 +119,8 @@ SkMeshSpecification::Uniform::Type ToSkiaUniformType(
       return SkMeshSpecification::Uniform::Type::kFloat4;
     case MeshSpecificationData::UniformType::kInt:
       return SkMeshSpecification::Uniform::Type::kInt;
+    case MeshSpecificationData::UniformType::kInt4:
+      return SkMeshSpecification::Uniform::Type::kInt4;
   }
   ABSL_LOG(FATAL) << "Non-enumerator value";
 }
@@ -172,6 +175,34 @@ absl::Status ValidateUniforms(
   return absl::OkStatus();
 }
 
+absl::Status ValidateChildren(
+    const SkMeshSpecification& spec,
+    absl::Span<const AsciiLiteral> expected_child_shaders) {
+  if (spec.children().size() != expected_child_shaders.size()) {
+    return absl::InvalidArgumentError(
+        absl::StrFormat("Created `SkMeshSpecification` child count (%d) does "
+                        "not match expected child count (%d)",
+                        spec.children().size(), expected_child_shaders.size()));
+  }
+
+  for (size_t i = 0; i < expected_child_shaders.size(); ++i) {
+    const auto& skia_child = spec.children()[i];
+    if (skia_child.name != expected_child_shaders[i].ascii_c_str()) {
+      return absl::InvalidArgumentError(absl::StrFormat(
+          "Created `SkMeshSpecification` child at index %d has name '%s', "
+          "expected '%s'",
+          i, skia_child.name, expected_child_shaders[i].ascii_c_str()));
+    }
+    if (skia_child.type != SkRuntimeEffect::ChildType::kShader) {
+      return absl::InvalidArgumentError(absl::StrFormat(
+          "Created `SkMeshSpecification` child '%s' is not a shader",
+          expected_child_shaders[i].ascii_c_str()));
+    }
+  }
+
+  return absl::OkStatus();
+}
+
 }  // namespace
 
 absl::StatusOr<sk_sp<SkMeshSpecification>> CreateMeshSpecification(
@@ -195,6 +226,8 @@ absl::StatusOr<sk_sp<SkMeshSpecification>> CreateMeshSpecification(
 
   ABSL_RETURN_IF_ERROR(ValidateUniforms(*result.specification,
                                         skia_uniform_types_and_names.Values()));
+  ABSL_RETURN_IF_ERROR(ValidateChildren(*result.specification,
+                                        data.child_shader_names.Values()));
 
   return result.specification;
 }

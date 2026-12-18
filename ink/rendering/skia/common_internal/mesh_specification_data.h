@@ -109,7 +109,17 @@ struct MeshSpecificationData {
   // Skia doesn't seem to place any clear limit on the number of uniforms, so
   // this value is just the size we choose to use for our array. Currently it is
   // set to the actual number of uniforms we happen to use right now.
-  static constexpr int kMaxUniforms = 11;
+  static constexpr int kMaxUniforms = 13;
+
+  // Maximum number of `uniform shader` children (`uTexture0`..`uTexture3`)
+  // declared by child-shader mesh fragment shaders. Matches
+  // `BrushPaint::MaxTextureLayers()`.
+  // LINT.IfChange(max_texture_layers)
+  static constexpr int kMaxChildShaders = 4;
+  // LINT.ThenChange(
+  //   ../../../brush/brush_paint.cc:max_texture_layers,
+  //   mesh_specification_data.cc:max_texture_layers
+  // )
 
   // Subsets of shader variable types for attributes, varyings, and uniforms
   // that are used by Ink and available across platforms.
@@ -125,6 +135,7 @@ struct MeshSpecificationData {
     kFloat = 0,
     kFloat4 = 3,
     kInt = 5,
+    kInt4 = 6,
   };
 
   enum class UniformId {
@@ -161,6 +172,19 @@ struct MeshSpecificationData {
     // Specifies what should happen when a texture animation repeats.  This is
     // an int, and must either be 0 for "restart" mode or 1 for "reverse" mode.
     kAnimationRepeatMode = 10,
+    // Number of active child texture layers (`uTexture0`..`uTexture{n-1}`) in a
+    // child-shader mesh fragment shader, as an int in `[0, kMaxChildShaders]`.
+    kNumTextureLayers = 11,
+    // Per-layer texture mapping mode (`int4`) for child texture layers 0..3,
+    // where each component is the `std::variant::index()` of the corresponding
+    // `BrushPaint::TextureLayer` (0 for tiling via `varyings.position`, 1 for
+    // stamping via `varyings.textureCoords`).
+    kTextureMappings = 12,
+    // Per-layer `BrushPaint::BlendMode` enum value (`int4`) for child texture
+    // layers 0..3. Component `i` blends the accumulated result of layers
+    // `[0..i]` (src) with layer `i + 1` (dst), or with the premultiplied brush
+    // color for the last active layer (`uNumTextureLayers - 1`).
+    kTextureBlendModes = 13,
   };
 
   struct Attribute {
@@ -187,6 +211,11 @@ struct MeshSpecificationData {
   // It will return an empty `AsciiLiteral` if `id` is not one of the named
   // enumerators of `UniformId`.
   static AsciiLiteral GetUniformName(UniformId id);
+
+  // Returns the child shader uniform name (`uTexture0`..`uTexture3`) for a
+  // zero-based `index`, or an empty `AsciiLiteral` if `index` is outside
+  // `[0, kMaxChildShaders)`.
+  static AsciiLiteral GetChildShaderName(int index);
 
   // TODO: b/284117747 - The following factory functions for strokes will need a
   // `const BrushFamily&` parameter to determine texture mapping and other
@@ -237,10 +266,56 @@ struct MeshSpecificationData {
   static absl::StatusOr<MeshSpecificationData> CreateForStroke(
       const MeshFormat& mesh_format);
 
+  // Like `CreateForInProgressStroke()`, except the fragment shader declares
+  // `kMaxChildShaders` child shaders (`uTexture0`..`uTexture3`, recorded in
+  // `child_shader_names`) and composites the first `uNumTextureLayers` layers
+  // in order using `uTextureBlendModes`, then blends the combined texture with
+  // the premultiplied brush color into `out float4 color`. Each active layer
+  // samples `varyings.position` when its `uTextureMappings` component is 0
+  // (tiling) or `varyings.textureCoords` when it is 1 (stamping). Omits
+  // `UniformId::kTextureMapping`; the vertex shader unconditionally populates
+  // `varyings.textureCoords` with stamping UVs so stamping layers can read it
+  // while tiling layers read `varyings.position`.
+  //
+  // The fragment shader outputs premultiplied linear sRGB and expects every
+  // active child shader to return premultiplied linear sRGB. Because Skia
+  // evaluates mesh child shaders in the destination color space (and forbids
+  // color transform intrinsics such as `toLinearSrgb()` in mesh fragment
+  // shaders) while converting `out float4 color` from linear sRGB to the
+  // destination color space, callers must wrap active child shaders so they
+  // yield premultiplied linear sRGB on color-managed targets (for example,
+  // `SkShader::makeWithWorkingColorSpace(SkColorSpace::MakeSRGBLinear(),
+  // dst_cs)` in C++ Skia when `dst_cs != nullptr`, or a linearizing
+  // `RuntimeShader` on Android) to avoid double-gamma-encoding on sRGB
+  // surfaces. Callers pass `kMaxChildShaders` child pointers (using null
+  // `SkMesh::ChildPtr{}` for unused trailing slots `>= uNumTextureLayers`) and
+  // draw with no paint shader and a `DST` mesh blend mode so `out float4 color`
+  // is not blended again with the paint color.
+  static MeshSpecificationData CreateForInProgressStrokeWithChildShaders();
+
+  // Like `CreateForInProgressStroke(mesh_format)`, with child-shader sampling
+  // and blending as described by
+  // `CreateForInProgressStrokeWithChildShaders()`.
+  static absl::StatusOr<MeshSpecificationData>
+  CreateForInProgressStrokeWithChildShaders(const MeshFormat& mesh_format);
+
+  // Like `CreateForStroke(mesh_format)`, with child-shader sampling and
+  // blending as described by `CreateForInProgressStrokeWithChildShaders()`.
+  // When `mesh_format` includes `MeshFormat::AttributeId::kSurfaceUv`, the
+  // vertex shader unconditionally populates `varyings.textureCoords` with
+  // stamping UVs; otherwise it sets `varyings.textureCoords` to
+  // `varyings.position`.
+  static absl::StatusOr<MeshSpecificationData> CreateForStrokeWithChildShaders(
+      const MeshFormat& mesh_format);
+
   SmallArray<Attribute, kMaxAttributes> attributes;
   int32_t vertex_stride;
   SmallArray<Varying, kMaxVaryings> varyings;
   SmallArray<Uniform, kMaxUniforms> uniforms;
+  // Ordered names of `uniform shader` children declared in
+  // `fragment_shader_source` (`uTexture0`..`uTexture3`). Empty when no child
+  // shaders are used.
+  SmallArray<AsciiLiteral, kMaxChildShaders> child_shader_names;
   AsciiString vertex_shader_source;
   AsciiString fragment_shader_source;
 };

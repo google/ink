@@ -14,6 +14,7 @@
 
 #include "ink/rendering/skia/common_internal/mesh_specification_data.h"
 
+#include <array>
 #include <optional>
 
 #include "absl/container/inlined_vector.h"
@@ -38,6 +39,12 @@ using ::ink::rendering::GetValidatedStrokeAttributeTypesAndOffsets;
 using ::ink::rendering::StrokeAttributeTypesAndOffsets;
 using ::ink::strokes_internal::StrokeVertex;
 
+using Attribute = MeshSpecificationData::Attribute;
+using Uniform = MeshSpecificationData::Uniform;
+using UniformId = MeshSpecificationData::UniformId;
+using UniformType = MeshSpecificationData::UniformType;
+using VaryingType = MeshSpecificationData::VaryingType;
+
 // Uniform names for each `MeshSpecificationData::UniformId`.
 constexpr AsciiLiteral kObjectToCanvasLinearComponentName =
     "uObjectToCanvasLinearComponent";
@@ -58,6 +65,48 @@ constexpr AsciiLiteral kNumTextureAnimationRowsName =
 constexpr AsciiLiteral kNumTextureAnimationColumnsName =
     "uNumTextureAnimationColumns";
 constexpr AsciiLiteral kAnimationRepeatModeName = "uAnimationRepeatMode";
+constexpr AsciiLiteral kNumTextureLayersName = "uNumTextureLayers";
+constexpr AsciiLiteral kTextureMappingsName = "uTextureMappings";
+constexpr AsciiLiteral kTextureBlendModesName = "uTextureBlendModes";
+
+// LINT.IfChange(max_texture_layers)
+constexpr std::array<AsciiLiteral, MeshSpecificationData::kMaxChildShaders>
+    kChildShaderNames = {"uTexture0", "uTexture1", "uTexture2", "uTexture3"};
+// LINT.ThenChange(mesh_specification_data.h:max_texture_layers)
+
+// Inserted between the `*BeforeMapping` and `*AfterMapping` vertex shader
+// chunks below for homogeneous shaders; omitted for child-shader specs, which
+// use per-layer `uTextureMappings` in the fragment shader instead.
+constexpr AsciiLiteral kVertexMainTextureMappingUniform =
+    "      uniform int uTextureMapping;\n";
+
+void AppendTextureUniforms(
+    bool use_child_shaders,
+    absl::InlinedVector<Uniform, MeshSpecificationData::kMaxUniforms>&
+        uniforms) {
+  if (!use_child_shaders) {
+    uniforms.push_back(
+        {.type = UniformType::kInt, .id = UniformId::kTextureMapping});
+  }
+  uniforms.push_back({.type = UniformType::kFloat,
+                      .id = UniformId::kTextureAnimationProgress});
+  uniforms.push_back(
+      {.type = UniformType::kInt, .id = UniformId::kNumTextureAnimationFrames});
+  uniforms.push_back(
+      {.type = UniformType::kInt, .id = UniformId::kNumTextureAnimationRows});
+  uniforms.push_back({.type = UniformType::kInt,
+                      .id = UniformId::kNumTextureAnimationColumns});
+  uniforms.push_back(
+      {.type = UniformType::kInt, .id = UniformId::kAnimationRepeatMode});
+  if (use_child_shaders) {
+    uniforms.push_back(
+        {.type = UniformType::kInt, .id = UniformId::kNumTextureLayers});
+    uniforms.push_back(
+        {.type = UniformType::kInt4, .id = UniformId::kTextureMappings});
+    uniforms.push_back(
+        {.type = UniformType::kInt4, .id = UniformId::kTextureBlendModes});
+  }
+}
 
 // Fragment shader used when `varyings.color` holds unpremultiplied Oklab color
 // (used whenever the mesh format includes `hclShift`).
@@ -82,6 +131,114 @@ constexpr AsciiLiteral kFragmentMainLinearColor = R"(
                                      varyings.outsetPixelsLRFB);
     color = float4(rgba.rgb * rgba.a, rgba.a);
     return varyings.textureCoords;
+  })";
+
+// Child-shader fragment declarations and `blendTextureColors()` helper.
+//
+// Each active child shader is expected to return premultiplied linear sRGB
+// (wrapped by the caller on color-managed targets because Skia evaluates mesh
+// child shaders in the destination color space and forbids `toLinearSrgb()` in
+// mesh fragment shaders).
+static_assert(MeshSpecificationData::kMaxChildShaders == 4);
+static_assert(kChildShaderNames[0] == "uTexture0");
+static_assert(kChildShaderNames[1] == "uTexture1");
+static_assert(kChildShaderNames[2] == "uTexture2");
+static_assert(kChildShaderNames[3] == "uTexture3");
+static_assert(kNumTextureLayersName == "uNumTextureLayers");
+static_assert(kTextureMappingsName == "uTextureMappings");
+static_assert(kTextureBlendModesName == "uTextureBlendModes");
+static_assert(BrushPaint::TextureLayer{BrushPaint::TilingTexture{}}.index() ==
+              0);
+static_assert(BrushPaint::TextureLayer{BrushPaint::StampingTexture{}}.index() ==
+              1);
+// LINT.IfChange(blend_mode)
+static_assert(static_cast<int>(BrushPaint::BlendMode::kModulate) == 0);
+static_assert(static_cast<int>(BrushPaint::BlendMode::kDstIn) == 1);
+static_assert(static_cast<int>(BrushPaint::BlendMode::kDstOut) == 2);
+static_assert(static_cast<int>(BrushPaint::BlendMode::kSrcAtop) == 3);
+static_assert(static_cast<int>(BrushPaint::BlendMode::kSrcIn) == 4);
+static_assert(static_cast<int>(BrushPaint::BlendMode::kSrcOver) == 5);
+static_assert(static_cast<int>(BrushPaint::BlendMode::kDstOver) == 6);
+static_assert(static_cast<int>(BrushPaint::BlendMode::kSrc) == 7);
+static_assert(static_cast<int>(BrushPaint::BlendMode::kDst) == 8);
+static_assert(static_cast<int>(BrushPaint::BlendMode::kSrcOut) == 9);
+static_assert(static_cast<int>(BrushPaint::BlendMode::kDstAtop) == 10);
+static_assert(static_cast<int>(BrushPaint::BlendMode::kXor) == 11);
+constexpr AsciiLiteral kFragmentChildShaderHelpers = R"(
+  uniform shader uTexture0;
+  uniform shader uTexture1;
+  uniform shader uTexture2;
+  uniform shader uTexture3;
+  uniform int uNumTextureLayers;
+  uniform int4 uTextureMappings;
+  uniform int4 uTextureBlendModes;
+
+  float4 blendTextureColors(float4 src, float4 dst, int mode) {
+    if (mode == 0) return src * dst;
+    if (mode == 1) return dst * src.a;
+    if (mode == 2) return dst * (1.0 - src.a);
+    if (mode == 3) return src * dst.a + dst * (1.0 - src.a);
+    if (mode == 4) return src * dst.a;
+    if (mode == 5) return src + dst * (1.0 - src.a);
+    if (mode == 6) return dst + src * (1.0 - dst.a);
+    if (mode == 7) return src;
+    if (mode == 8) return dst;
+    if (mode == 9) return src * (1.0 - dst.a);
+    if (mode == 10) return dst * src.a + src * (1.0 - dst.a);
+    return src * (1.0 - dst.a) + dst * (1.0 - src.a);
+  }
+)";
+// LINT.ThenChange(../../../brush/brush_paint.h:blend_mode)
+
+constexpr AsciiLiteral kFragmentChildShaderMainWithHclShiftStart = R"(
+  float2 main(const Varyings varyings, out float4 color) {
+    float4 rgba = convertOklabToLinearSrgb(varyings.color);
+)";
+
+constexpr AsciiLiteral kFragmentChildShaderMainLinearColorStart = R"(
+  float2 main(const Varyings varyings, out float4 color) {
+    float4 rgba = varyings.color;
+)";
+
+// Body of child-shader `main()` after `float4 rgba = ...;`.
+constexpr AsciiLiteral kFragmentChildShaderMainAfterRgba =
+    R"(    rgba.a *= simulatedPixelCoverage(varyings.pixelsPerDimension,
+                                     varyings.normalizedToEdgeLRFB,
+                                     varyings.outsetPixelsLRFB);
+    float4 brushColor = float4(rgba.rgb * rgba.a, rgba.a);
+    if (uNumTextureLayers <= 0) {
+      color = brushColor;
+    } else {
+      // Promote `half4` returned by `eval()` to `float4` to preserve precision
+      // when blending low-luminance linear-sRGB values.
+      float4 texColor = float4(uTexture0.eval(
+          uTextureMappings.x == 1 ? varyings.textureCoords
+                                  : varyings.position));
+      int finalBlendMode = uTextureBlendModes.x;
+      if (uNumTextureLayers > 1) {
+        float4 layer1 = float4(uTexture1.eval(
+            uTextureMappings.y == 1 ? varyings.textureCoords
+                                    : varyings.position));
+        texColor = blendTextureColors(texColor, layer1, uTextureBlendModes.x);
+        finalBlendMode = uTextureBlendModes.y;
+      }
+      if (uNumTextureLayers > 2) {
+        float4 layer2 = float4(uTexture2.eval(
+            uTextureMappings.z == 1 ? varyings.textureCoords
+                                    : varyings.position));
+        texColor = blendTextureColors(texColor, layer2, uTextureBlendModes.y);
+        finalBlendMode = uTextureBlendModes.z;
+      }
+      if (uNumTextureLayers > 3) {
+        float4 layer3 = float4(uTexture3.eval(
+            uTextureMappings.w == 1 ? varyings.textureCoords
+                                    : varyings.position));
+        texColor = blendTextureColors(texColor, layer3, uTextureBlendModes.z);
+        finalBlendMode = uTextureBlendModes.w;
+      }
+      color = blendTextureColors(texColor, brushColor, finalBlendMode);
+    }
+    return varyings.position;
   })";
 
 }  // namespace
@@ -110,8 +267,21 @@ AsciiLiteral MeshSpecificationData::GetUniformName(UniformId uniform_id) {
       return kNumTextureAnimationColumnsName;
     case UniformId::kAnimationRepeatMode:
       return kAnimationRepeatModeName;
+    case UniformId::kNumTextureLayers:
+      return kNumTextureLayersName;
+    case UniformId::kTextureMappings:
+      return kTextureMappingsName;
+    case UniformId::kTextureBlendModes:
+      return kTextureBlendModesName;
   }
   return "";
+}
+
+AsciiLiteral MeshSpecificationData::GetChildShaderName(int index) {
+  if (index < 0 || index >= kMaxChildShaders) {
+    return "";
+  }
+  return kChildShaderNames[index];
 }
 
 absl::StatusOr<MeshSpecificationData>
@@ -124,7 +294,9 @@ MeshSpecificationData::CreateForInProgressStroke(
   return CreateForInProgressStroke();
 }
 
-MeshSpecificationData MeshSpecificationData::CreateForInProgressStroke() {
+namespace {
+
+MeshSpecificationData CreateForInProgressStrokeImpl(bool use_child_shaders) {
   static_assert(kUniformBrushColorOklabName == "uBrushColorOklab");
   static_assert(kObjectToCanvasLinearComponentName ==
                 "uObjectToCanvasLinearComponent");
@@ -138,11 +310,17 @@ MeshSpecificationData MeshSpecificationData::CreateForInProgressStroke() {
   // Do not use `layout(color)` for `uBrushColorOklab`, as the color is being
   // converted into its color space (Oklab) manually rather than relying on any
   // implicit conversion of `setColorUniform`.
-  constexpr AsciiLiteral kVertexMain = R"(
+  //
+  // `kVertexMainTextureMappingUniform` (`uniform int uTextureMapping;`) is
+  // inserted between `kVertexMainBeforeMapping` and `kVertexMainAfterMapping`
+  // when `!use_child_shaders`, and omitted when `use_child_shaders` (where
+  // per-layer `uTextureMappings` is declared in the fragment shader instead).
+  constexpr AsciiLiteral kVertexMainBeforeMapping = R"(
       uniform float4 uObjectToCanvasLinearComponent;
       uniform float4 uBrushColorOklab;
-      uniform int uTextureMapping;
-      uniform float uTextureAnimationProgress;
+)";
+  constexpr AsciiLiteral kVertexMainAfterMapping =
+      R"(      uniform float uTextureAnimationProgress;
       uniform int uNumTextureAnimationFrames;
       uniform int uNumTextureAnimationRows;
       uniform int uNumTextureAnimationColumns;
@@ -164,7 +342,9 @@ MeshSpecificationData MeshSpecificationData::CreateForInProgressStroke() {
             attributes.hclShift, attributes.positionAndOpacityShift.z,
             uBrushColorOklab);
 
-        if (uTextureMapping == 1) {
+)";
+  constexpr AsciiLiteral kVertexMainTextureUvDynamic =
+      R"(        if (uTextureMapping == 1) {
           varyings.textureCoords = calculateStampingTextureUv(
               unpackSurfaceUv(attributes.surfaceUvAndPaintAnimationOffset.xy),
               unpackPaintAnimationOffset(attributes.surfaceUvAndPaintAnimationOffset.z),
@@ -176,7 +356,18 @@ MeshSpecificationData MeshSpecificationData::CreateForInProgressStroke() {
         } else {
           varyings.textureCoords = varyings.position;
         }
-
+)";
+  constexpr AsciiLiteral kVertexMainTextureUvStamping =
+      R"(        varyings.textureCoords = calculateStampingTextureUv(
+            unpackSurfaceUv(attributes.surfaceUvAndPaintAnimationOffset.xy),
+            unpackPaintAnimationOffset(attributes.surfaceUvAndPaintAnimationOffset.z),
+            uTextureAnimationProgress,
+            uNumTextureAnimationFrames,
+            uNumTextureAnimationRows,
+            uNumTextureAnimationColumns,
+            uAnimationRepeatMode);
+)";
+  constexpr AsciiLiteral kVertexMainEnd = R"(
         return varyings;
       }
   )";
@@ -196,8 +387,8 @@ MeshSpecificationData MeshSpecificationData::CreateForInProgressStroke() {
           kInProgressStrokeFormat, kAttributeIndices);
 
   constexpr int kRenderingAttributeCount = 5;
-  SmallArray<Attribute, kMaxAttributes> rendering_attributes(
-      kRenderingAttributeCount);
+  SmallArray<Attribute, MeshSpecificationData::kMaxAttributes>
+      rendering_attributes(kRenderingAttributeCount);
 
   rendering_attributes[0] = {
       .type = types_and_offsets.position_and_opacity_shift.type,
@@ -223,6 +414,12 @@ MeshSpecificationData MeshSpecificationData::CreateForInProgressStroke() {
       .offset = types_and_offsets.surface_uv_and_paint_animation_offset->offset,
       .name = "surfaceUvAndPaintAnimationOffset"};
 
+  absl::InlinedVector<Uniform, MeshSpecificationData::kMaxUniforms> uniforms = {
+      {.type = UniformType::kFloat4,
+       .id = UniformId::kObjectToCanvasLinearComponent},
+      {.type = UniformType::kFloat4, .id = UniformId::kBrushColorOklab}};
+  AppendTextureUniforms(use_child_shaders, uniforms);
+
   return MeshSpecificationData{
       .attributes = rendering_attributes,
       .vertex_stride = kInProgressStrokeFormat.UnpackedVertexStride(),
@@ -232,29 +429,45 @@ MeshSpecificationData MeshSpecificationData::CreateForInProgressStroke() {
           {.type = VaryingType::kFloat2, .name = "pixelsPerDimension"},
           {.type = VaryingType::kFloat4, .name = "normalizedToEdgeLRFB"},
           {.type = VaryingType::kFloat4, .name = "outsetPixelsLRFB"}},
-      .uniforms = {
-          {.type = UniformType::kFloat4,
-           .id = UniformId::kObjectToCanvasLinearComponent},
-          {.type = UniformType::kFloat4, .id = UniformId::kBrushColorOklab},
-          {.type = UniformType::kInt, .id = UniformId::kTextureMapping},
-          {.type = UniformType::kFloat,
-           .id = UniformId::kTextureAnimationProgress},
-          {.type = UniformType::kInt,
-           .id = UniformId::kNumTextureAnimationFrames},
-          {.type = UniformType::kInt,
-           .id = UniformId::kNumTextureAnimationRows},
-          {.type = UniformType::kInt,
-           .id = UniformId::kNumTextureAnimationColumns},
-          {.type = UniformType::kInt, .id = UniformId::kAnimationRepeatMode}},
-      .vertex_shader_source = {kSkSLCommonShaderHelpers,
-                               kSkSLVertexShaderHelpers, kVertexMain},
-      .fragment_shader_source = {kSkSLCommonShaderHelpers,
-                                 kSkSLFragmentShaderHelpers, kFragmentMain},
+      .uniforms = SmallArray<Uniform, MeshSpecificationData::kMaxUniforms>(
+          absl::MakeSpan(uniforms)),
+      .child_shader_names =
+          use_child_shaders
+              ? SmallArray<AsciiLiteral,
+                           MeshSpecificationData::kMaxChildShaders>(
+                    absl::MakeConstSpan(kChildShaderNames))
+              : SmallArray<AsciiLiteral,
+                           MeshSpecificationData::kMaxChildShaders>(),
+      .vertex_shader_source = {
+          kSkSLCommonShaderHelpers, kSkSLVertexShaderHelpers,
+          kVertexMainBeforeMapping,
+          use_child_shaders ? AsciiLiteral() : kVertexMainTextureMappingUniform,
+          kVertexMainAfterMapping,
+          use_child_shaders ? kVertexMainTextureUvStamping
+                            : kVertexMainTextureUvDynamic,
+          kVertexMainEnd},
+      .fragment_shader_source =
+          use_child_shaders
+              ? AsciiString{kSkSLCommonShaderHelpers,
+                            kSkSLFragmentShaderHelpers,
+                            kFragmentChildShaderHelpers,
+                            kFragmentChildShaderMainWithHclShiftStart,
+                            kFragmentChildShaderMainAfterRgba}
+              : AsciiString{kSkSLCommonShaderHelpers,
+                            kSkSLFragmentShaderHelpers, kFragmentMain},
   };
 }
 
-absl::StatusOr<MeshSpecificationData> MeshSpecificationData::CreateForStroke(
-    const MeshFormat& mesh_format) {
+}  // namespace
+
+MeshSpecificationData MeshSpecificationData::CreateForInProgressStroke() {
+  return CreateForInProgressStrokeImpl(/*use_child_shaders=*/false);
+}
+
+namespace {
+
+absl::StatusOr<MeshSpecificationData> CreateForStrokeImpl(
+    const MeshFormat& mesh_format, bool use_child_shaders) {
   StrokeVertex::FormatAttributeIndices attribute_indices =
       StrokeVertex::FindAttributeIndices(mesh_format);
   if (attribute_indices.opacity_shift == -1 ||
@@ -291,14 +504,21 @@ absl::StatusOr<MeshSpecificationData> MeshSpecificationData::CreateForStroke(
   // Do not use `layout(color)` for `uBrushColorOklab`, as the color is being
   // converted into its color space (Oklab) manually rather than relying on any
   // implicit conversion of `setColorUniform`.
-  constexpr AsciiLiteral kVertexMainStart = R"(
+  //
+  // `kVertexMainTextureMappingUniform` (`uniform int uTextureMapping;`) is
+  // inserted between `kVertexMainStartBeforeMapping` and
+  // `kVertexMainStartAfterMapping` when `!use_child_shaders`, and omitted when
+  // `use_child_shaders` (where per-layer `uTextureMappings` is declared in the
+  // fragment shader instead).
+  constexpr AsciiLiteral kVertexMainStartBeforeMapping = R"(
       uniform float4 uObjectToCanvasLinearComponent;
       uniform float4 uBrushColorOklab;
       uniform float4 uPositionUnpackingTransform;
       uniform float4 uSideUnpackingTransform;
       uniform float4 uForwardUnpackingTransform;
-      uniform int uTextureMapping;
-      uniform float uTextureAnimationProgress;
+)";
+  constexpr AsciiLiteral kVertexMainStartAfterMapping =
+      R"(      uniform float uTextureAnimationProgress;
       uniform int uNumTextureAnimationFrames;
       uniform int uNumTextureAnimationRows;
       uniform int uNumTextureAnimationColumns;
@@ -359,6 +579,17 @@ absl::StatusOr<MeshSpecificationData> MeshSpecificationData::CreateForStroke(
           varyings.textureCoords = varyings.position;
         }
   )";
+  constexpr AsciiLiteral kVertexMainTextureUvStampingWithSurfaceUv = R"(
+        varyings.textureCoords = calculateStampingTextureUv(
+            unpackSurfaceUv(attributes.surfaceUvAndPaintAnimationOffset.xyz),
+            unpackPaintAnimationOffset(
+                attributes.surfaceUvAndPaintAnimationOffset.w),
+            uTextureAnimationProgress,
+            uNumTextureAnimationFrames,
+            uNumTextureAnimationRows,
+            uNumTextureAnimationColumns,
+            uAnimationRepeatMode);
+  )";
   // Case 2: 12-bit surface U, 20-bit surface V, and no paint animation
   // offset. This is used for extruded (non-particle-based) meshes to support
   // winding textured extruded strokes.
@@ -401,9 +632,39 @@ absl::StatusOr<MeshSpecificationData> MeshSpecificationData::CreateForStroke(
          .name = "surfaceUvAndPaintAnimationOffset"});
   }
 
+  bool has_hcl_shift = types_and_offsets.hcl_shift.has_value();
+  bool has_surface_uv =
+      types_and_offsets.surface_uv_and_paint_animation_offset.has_value();
+
+  absl::InlinedVector<Uniform, MeshSpecificationData::kMaxUniforms> uniforms = {
+      {.type = UniformType::kFloat4,
+       .id = UniformId::kObjectToCanvasLinearComponent},
+      {.type = UniformType::kFloat4, .id = UniformId::kBrushColorOklab},
+      {.type = UniformType::kFloat4,
+       .id = UniformId::kPositionUnpackingTransform,
+       .unpacking_attribute_index = attribute_indices.position},
+      {.type = UniformType::kFloat4,
+       .id = UniformId::kSideDerivativeUnpackingTransform,
+       .unpacking_attribute_index = attribute_indices.side_derivative},
+      {.type = UniformType::kFloat4,
+       .id = UniformId::kForwardDerivativeUnpackingTransform,
+       .unpacking_attribute_index = attribute_indices.forward_derivative}};
+  AppendTextureUniforms(use_child_shaders, uniforms);
+
+  AsciiLiteral vertex_texture_uv = kVertexMainTextureUvWithoutSurfaceUv;
+  if (has_surface_uv) {
+    // TODO: b/330511293 - If there's a surface UV, but no paint animation
+    // offset, use `kVertexMainTextureUvWithSurfaceUvOnly` here.
+    vertex_texture_uv =
+        use_child_shaders
+            ? kVertexMainTextureUvStampingWithSurfaceUv
+            : kVertexMainTextureUvWithSurfaceUvAndPaintAnimationOffset;
+  }
+
   return MeshSpecificationData{
-      .attributes = SmallArray<Attribute, kMaxAttributes>(
-          absl::MakeSpan(mesh_specification_attributes)),
+      .attributes =
+          SmallArray<Attribute, MeshSpecificationData::kMaxAttributes>(
+              absl::MakeSpan(mesh_specification_attributes)),
       .vertex_stride = mesh_format.PackedVertexStride(),
       .varyings = {
           // Holds unpremultiplied Oklab when `hclShift` is present, or
@@ -413,46 +674,65 @@ absl::StatusOr<MeshSpecificationData> MeshSpecificationData::CreateForStroke(
           {.type = VaryingType::kFloat4, .name = "normalizedToEdgeLRFB"},
           {.type = VaryingType::kFloat4, .name = "outsetPixelsLRFB"},
           {.type = VaryingType::kFloat2, .name = "textureCoords"}},
-      .uniforms = {
-          {.type = UniformType::kFloat4,
-           .id = UniformId::kObjectToCanvasLinearComponent},
-          {.type = UniformType::kFloat4, .id = UniformId::kBrushColorOklab},
-          {.type = UniformType::kFloat4,
-           .id = UniformId::kPositionUnpackingTransform,
-           .unpacking_attribute_index = attribute_indices.position},
-          {.type = UniformType::kFloat4,
-           .id = UniformId::kSideDerivativeUnpackingTransform,
-           .unpacking_attribute_index = attribute_indices.side_derivative},
-          {.type = UniformType::kFloat4,
-           .id = UniformId::kForwardDerivativeUnpackingTransform,
-           .unpacking_attribute_index = attribute_indices.forward_derivative},
-          {.type = UniformType::kInt, .id = UniformId::kTextureMapping},
-          {.type = UniformType::kFloat,
-           .id = UniformId::kTextureAnimationProgress},
-          {.type = UniformType::kInt,
-           .id = UniformId::kNumTextureAnimationFrames},
-          {.type = UniformType::kInt,
-           .id = UniformId::kNumTextureAnimationRows},
-          {.type = UniformType::kInt,
-           .id = UniformId::kNumTextureAnimationColumns},
-          {.type = UniformType::kInt, .id = UniformId::kAnimationRepeatMode}},
+      .uniforms = SmallArray<Uniform, MeshSpecificationData::kMaxUniforms>(
+          absl::MakeSpan(uniforms)),
+      .child_shader_names =
+          use_child_shaders
+              ? SmallArray<AsciiLiteral,
+                           MeshSpecificationData::kMaxChildShaders>(
+                    absl::MakeConstSpan(kChildShaderNames))
+              : SmallArray<AsciiLiteral,
+                           MeshSpecificationData::kMaxChildShaders>(),
       .vertex_shader_source = {
-          kSkSLCommonShaderHelpers, kSkSLVertexShaderHelpers, kVertexMainStart,
-          types_and_offsets.hcl_shift.has_value()
-              ? kVertexMainColorWithHclShift
-              : kVertexMainColorWithoutHclShift,
-          // TODO: b/330511293 - If there's a surface UV, but no
-          // paint animation offset, use
-          // `kVertexMainTextureUvWithSurfaceUvOnly` here.
-          types_and_offsets.surface_uv_and_paint_animation_offset.has_value()
-              ? kVertexMainTextureUvWithSurfaceUvAndPaintAnimationOffset
-              : kVertexMainTextureUvWithoutSurfaceUv,
-          kVertexMainEnd},
-      .fragment_shader_source = {
-          kSkSLCommonShaderHelpers, kSkSLFragmentShaderHelpers,
-          types_and_offsets.hcl_shift.has_value() ? kFragmentMain
-                                                  : kFragmentMainLinearColor},
+          kSkSLCommonShaderHelpers, kSkSLVertexShaderHelpers,
+          kVertexMainStartBeforeMapping,
+          use_child_shaders ? AsciiLiteral() : kVertexMainTextureMappingUniform,
+          kVertexMainStartAfterMapping,
+          has_hcl_shift ? kVertexMainColorWithHclShift
+                        : kVertexMainColorWithoutHclShift,
+          vertex_texture_uv, kVertexMainEnd},
+      .fragment_shader_source =
+          use_child_shaders
+              ? AsciiString{kSkSLCommonShaderHelpers,
+                            kSkSLFragmentShaderHelpers,
+                            kFragmentChildShaderHelpers,
+                            has_hcl_shift
+                                ? kFragmentChildShaderMainWithHclShiftStart
+                                : kFragmentChildShaderMainLinearColorStart,
+                            kFragmentChildShaderMainAfterRgba}
+              : AsciiString{kSkSLCommonShaderHelpers,
+                            kSkSLFragmentShaderHelpers,
+                            has_hcl_shift ? kFragmentMain
+                                          : kFragmentMainLinearColor},
   };
+}
+
+}  // namespace
+
+absl::StatusOr<MeshSpecificationData> MeshSpecificationData::CreateForStroke(
+    const MeshFormat& mesh_format) {
+  return CreateForStrokeImpl(mesh_format, /*use_child_shaders=*/false);
+}
+
+MeshSpecificationData
+MeshSpecificationData::CreateForInProgressStrokeWithChildShaders() {
+  return CreateForInProgressStrokeImpl(/*use_child_shaders=*/true);
+}
+
+absl::StatusOr<MeshSpecificationData>
+MeshSpecificationData::CreateForInProgressStrokeWithChildShaders(
+    const MeshFormat& mesh_format) {
+  if (mesh_format != StrokeVertex::FullMeshFormat()) {
+    return absl::InvalidArgumentError(absl::StrCat(
+        "Got a `mesh_format` not from an `InProgressStroke`: ", mesh_format));
+  }
+  return CreateForInProgressStrokeWithChildShaders();
+}
+
+absl::StatusOr<MeshSpecificationData>
+MeshSpecificationData::CreateForStrokeWithChildShaders(
+    const MeshFormat& mesh_format) {
+  return CreateForStrokeImpl(mesh_format, /*use_child_shaders=*/true);
 }
 
 }  // namespace ink::skia_common_internal

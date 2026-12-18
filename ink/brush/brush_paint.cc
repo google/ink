@@ -48,6 +48,7 @@ uint32_t BrushPaint::MaxTextureLayers() {
 }
 // LINT.ThenChange(
 //   ../rendering/common/wgsl_shader_helpers.h:max_texture_layers,
+//   ../rendering/skia/common_internal/mesh_specification_data.h:max_texture_layers,
 //   ../rendering/webgpu/StrokeShader.wgsl:max_texture_layers
 // )
 

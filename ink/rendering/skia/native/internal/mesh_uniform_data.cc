@@ -59,6 +59,11 @@ SkMeshSpecification::Uniform::Type ExpectedSkiaUniformType(
       return SkMeshSpecification::Uniform::Type::kInt;
     case MeshSpecificationData::UniformId::kAnimationRepeatMode:
       return SkMeshSpecification::Uniform::Type::kInt;
+    case MeshSpecificationData::UniformId::kNumTextureLayers:
+      return SkMeshSpecification::Uniform::Type::kInt;
+    case MeshSpecificationData::UniformId::kTextureMappings:
+    case MeshSpecificationData::UniformId::kTextureBlendModes:
+      return SkMeshSpecification::Uniform::Type::kInt4;
   }
   ABSL_LOG(FATAL) << "Got `uniform_id` with non-enumerator value: "
                   << static_cast<int>(uniform_id);
@@ -150,6 +155,9 @@ bool IsUnpackingTransform(MeshSpecificationData::UniformId uniform_id) {
     case MeshSpecificationData::UniformId::kNumTextureAnimationRows:
     case MeshSpecificationData::UniformId::kNumTextureAnimationColumns:
     case MeshSpecificationData::UniformId::kAnimationRepeatMode:
+    case MeshSpecificationData::UniformId::kNumTextureLayers:
+    case MeshSpecificationData::UniformId::kTextureMappings:
+    case MeshSpecificationData::UniformId::kTextureBlendModes:
       return false;
     case MeshSpecificationData::UniformId::kPositionUnpackingTransform:
     case MeshSpecificationData::UniformId::kSideDerivativeUnpackingTransform:
