@@ -16,7 +16,6 @@
 
 #include <cstdint>
 #include <limits>
-#include <vector>
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
@@ -34,7 +33,6 @@ using ::absl_testing::IsOk;
 using ::absl_testing::IsOkAndHolds;
 using ::absl_testing::StatusIs;
 using ::testing::ElementsAre;
-using ::testing::ElementsAreArray;
 using ::testing::HasSubstr;
 
 constexpr float kNonFiniteFloats[] = {
@@ -327,53 +325,6 @@ TEST(NumericRunTest, IteratorPostIncrement) {
   EXPECT_EQ(*iter2, 6);
   EXPECT_EQ(iter, range->end());
 }
-
-TEST(NumericRunTest, EncodeEmptyIntNumericRun) {
-  std::vector<int32_t> values = {};
-  proto::CodedNumericRun coded;
-  EncodeIntNumericRun(values.begin(), values.end(), &coded);
-  EXPECT_THAT(DecodeIntNumericRun(coded), IsOkAndHolds(ElementsAre()));
-}
-
-TEST(NumericRunTest, EncodeSignedIntNumericRun) {
-  std::vector<int32_t> values = {1, 5, -8, 23, -3};
-  proto::CodedNumericRun coded;
-  EncodeIntNumericRun(values.begin(), values.end(), &coded);
-  EXPECT_THAT(DecodeIntNumericRun(coded),
-              IsOkAndHolds(ElementsAre(1, 5, -8, 23, -3)));
-}
-
-TEST(NumericRunTest, EncodeUnsignedIntNumericRun) {
-  std::vector<uint32_t> values = {8, 23, 0, 19, 3};
-  proto::CodedNumericRun coded;
-  EncodeIntNumericRun(values.begin(), values.end(), &coded);
-  EXPECT_THAT(DecodeIntNumericRun(coded),
-              IsOkAndHolds(ElementsAre(8, 23, 0, 19, 3)));
-}
-
-// Test that arbitrary-ish integer sequences can round-trip through a
-// CodedNumericRun proto.  The encoding doesn't support integers too near the
-// limit of the int32 range (because the deltas are stored as int32s), but
-// numbers of up to, say, +/- a billion should work fine.
-void EncodeSignedIntNumericRunRoundTrip(const std::vector<int32_t>& values) {
-  proto::CodedNumericRun coded;
-  EncodeIntNumericRun(values.begin(), values.end(), &coded);
-  EXPECT_THAT(DecodeIntNumericRun(coded),
-              IsOkAndHolds(ElementsAreArray(values)));
-}
-FUZZ_TEST(NumericRunTest, EncodeSignedIntNumericRunRoundTrip)
-    .WithDomains(fuzztest::VectorOf(fuzztest::InRange<int32_t>(-1'000'000'000,
-                                                               1'000'000'000)));
-
-void EncodeUnsignedIntNumericRunRoundTrip(const std::vector<uint32_t>& values) {
-  proto::CodedNumericRun coded;
-  EncodeIntNumericRun(values.begin(), values.end(), &coded);
-  EXPECT_THAT(DecodeIntNumericRun(coded),
-              IsOkAndHolds(ElementsAreArray(values)));
-}
-FUZZ_TEST(NumericRunTest, EncodeUnsignedIntNumericRunRoundTrip)
-    .WithDomains(
-        fuzztest::VectorOf(fuzztest::InRange<uint32_t>(0, 1'000'000'000)));
 
 }  // namespace
 }  // namespace ink

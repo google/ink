@@ -127,24 +127,6 @@ DecodeFloatNumericRun(const proto::CodedNumericRun& run);
 absl::StatusOr<iterator_range<CodedNumericRunIterator<int32_t>>>
 DecodeIntNumericRun(const proto::CodedNumericRun& run);
 
-// Given a pair of iterators defining a sequence of integers, populates the
-// given CodedNumericRun proto to encode that sequence.
-template <typename InputIter>
-void EncodeIntNumericRun(InputIter begin, InputIter end,
-                         proto::CodedNumericRun* out) {
-  out->clear_offset();
-  out->clear_scale();
-  out->clear_deltas();
-  out->mutable_deltas()->Reserve(std::distance(begin, end));
-  int32_t previous = 0;
-  while (begin != end) {
-    int32_t value = *begin;
-    out->add_deltas(value - previous);
-    previous = value;
-    ++begin;
-  }
-}
-
 }  // namespace ink
 
 #endif  // INK_STORAGE_NUMERIC_RUN_H_

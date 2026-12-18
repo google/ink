@@ -471,7 +471,7 @@ TEST(PartitionedMeshTest, FromMeshesEmptyMeshSpan) {
 }
 
 TEST(PartitionedMeshTest, FromMeshesTooManyMeshes) {
-  std::vector<Mesh> too_many_meshes(65536);
+  std::vector<Mesh> too_many_meshes(32769);
   EXPECT_THAT(PartitionedMesh::FromMeshes(absl::MakeSpan(too_many_meshes)),
               StatusIs(absl::StatusCode::kInvalidArgument,
                        HasSubstr("Too many meshes")));
@@ -614,6 +614,43 @@ TEST(PartitionedMeshTest, FromMultipleMeshGroups) {
   EXPECT_EQ(shape->OutlineCount(0), 0u);
   EXPECT_EQ(shape->OutlineCount(1), 0u);
   EXPECT_FALSE(shape->IsSpatialIndexInitialized());
+}
+
+TEST(PartitionedMeshTest, FromMeshGroupsTooManyMeshesInGroup) {
+  std::vector<Mesh> too_many_meshes(32769);
+  EXPECT_THAT(PartitionedMesh::FromMeshGroups({
+                  PartitionedMesh::MeshGroup{},
+                  PartitionedMesh::MeshGroup{.meshes = too_many_meshes},
+              }),
+              StatusIs(absl::StatusCode::kInvalidArgument,
+                       HasSubstr("render group 1")));
+}
+
+TEST(PartitionedMeshTest, FromMeshGroupsTotalMeshLimit) {
+  absl::StatusOr<absl::InlinedVector<Mesh, 1>> single =
+      MakeStraightLineMutableMesh(1).AsMeshes();
+  ASSERT_THAT(single, IsOkAndHolds(SizeIs(1)));
+  std::vector<Mesh> full_group(32768, (*single)[0]);
+  std::vector<Mesh> single_mesh_group(1, (*single)[0]);
+
+  // Include a trailing empty group so `group_first_mesh_indices_` stores 2^16.
+  absl::StatusOr<PartitionedMesh> at_limit = PartitionedMesh::FromMeshGroups({
+      PartitionedMesh::MeshGroup{.meshes = full_group},
+      PartitionedMesh::MeshGroup{.meshes = full_group},
+      PartitionedMesh::MeshGroup{},
+  });
+  ASSERT_THAT(at_limit, IsOk());
+  EXPECT_THAT(at_limit->RenderGroupMeshes(0), SizeIs(32768));
+  EXPECT_THAT(at_limit->RenderGroupMeshes(1), SizeIs(32768));
+  EXPECT_THAT(at_limit->RenderGroupMeshes(2), IsEmpty());
+
+  EXPECT_THAT(PartitionedMesh::FromMeshGroups({
+                  PartitionedMesh::MeshGroup{.meshes = full_group},
+                  PartitionedMesh::MeshGroup{.meshes = full_group},
+                  PartitionedMesh::MeshGroup{.meshes = single_mesh_group},
+              }),
+              StatusIs(absl::StatusCode::kInvalidArgument,
+                       HasSubstr("Too many meshes")));
 }
 
 TEST(PartitionedMeshTest, InitializeSpatialIndex) {

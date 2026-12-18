@@ -20,6 +20,7 @@
 #include <utility>
 #include <vector>
 
+#include "absl/log/absl_check.h"
 #include "absl/status/status.h"
 #include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
@@ -218,14 +219,24 @@ absl::StatusOr<PartitionedMesh> CreateRenderablePartitionedMesh(
 
 void EncodeOutline(absl::Span<const VertexIndexPair> outline,
                    ink::proto::CodedNumericRun* outline_proto) {
-  std::vector<uint32_t> outline_vector;
-  outline_vector.reserve(outline.size());
+  // `PartitionedMesh` guarantees each render group has at most 2^15 meshes, so
+  // `mesh_index < 2^15` and every packed value lies in `[0, INT32_MAX]`. That
+  // ensures every delta `value - previous` (starting from 0) fits in `int32_t`
+  // without signed overflow.
+  constexpr uint16_t kMaxMeshesPerGroup = 1u << 15;
+  outline_proto->clear_offset();
+  outline_proto->clear_scale();
+  outline_proto->clear_deltas();
+  outline_proto->mutable_deltas()->Reserve(outline.size());
+  int32_t previous = 0;
   for (VertexIndexPair pair : outline) {
-    outline_vector.push_back((static_cast<uint32_t>(pair.mesh_index) << 16) |
+    ABSL_CHECK_LT(pair.mesh_index, kMaxMeshesPerGroup);
+    int32_t value =
+        static_cast<int32_t>((static_cast<uint32_t>(pair.mesh_index) << 16) |
                              static_cast<uint32_t>(pair.vertex_index));
+    outline_proto->add_deltas(value - previous);
+    previous = value;
   }
-  EncodeIntNumericRun(outline_vector.begin(), outline_vector.end(),
-                      outline_proto);
 }
 
 absl::StatusOr<std::vector<VertexIndexPair>> DecodeOutline(
@@ -234,7 +245,12 @@ absl::StatusOr<std::vector<VertexIndexPair>> DecodeOutline(
 
   std::vector<VertexIndexPair> outline;
   outline.reserve(outline_proto.deltas_size());
-  for (uint32_t packed : range) {
+  for (int32_t value : range) {
+    if (value < 0) {
+      return absl::InvalidArgumentError(
+          "invalid outline: negative packed vertex index");
+    }
+    uint32_t packed = static_cast<uint32_t>(value);
     outline.push_back(VertexIndexPair{
         .mesh_index = static_cast<uint16_t>(packed >> 16),
         .vertex_index = static_cast<uint16_t>(packed & 0xffff),

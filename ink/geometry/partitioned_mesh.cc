@@ -17,7 +17,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
-#include <limits>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -197,17 +196,28 @@ absl::StatusOr<PartitionedMesh> PartitionedMesh::FromMeshGroups(
 
 absl::StatusOr<absl_nonnull std::unique_ptr<PartitionedMesh::Data>>
 PartitionedMesh::Data::FromMeshGroups(absl::Span<const MeshGroup> groups) {
+  // Restrict each render group's `mesh_index` to 15 bits so packed
+  // `(mesh_index << 16) | vertex_index` outline entries fit in non-negative
+  // `int32_t` values when delta-encoded in storage.
+  constexpr size_t kMaxMeshesPerGroup = 1 << 15;
+  constexpr size_t kMaxTotalMeshes = 1 << 16;
   size_t total_meshes = 0;
   size_t total_outlines = 0;
-  for (const MeshGroup& group : groups) {
-    total_meshes += group.meshes.size();
-    total_outlines += group.outlines.size();
-  }
-  if (total_meshes > std::numeric_limits<uint16_t>::max()) {
-    return absl::InvalidArgumentError(absl::Substitute(
-        "Too many meshes; PartitionedMesh supports a maximum of "
-        "2^16 (65536) meshes ($0 meshes given)",
-        total_meshes));
+  for (size_t i = 0; i < groups.size(); ++i) {
+    if (groups[i].meshes.size() > kMaxMeshesPerGroup) {
+      return absl::InvalidArgumentError(absl::Substitute(
+          "Too many meshes in render group $0; PartitionedMesh supports a "
+          "maximum of 2^15 (32768) meshes per render group ($1 meshes given)",
+          i, groups[i].meshes.size()));
+    }
+    total_meshes += groups[i].meshes.size();
+    if (total_meshes > kMaxTotalMeshes) {
+      return absl::InvalidArgumentError(absl::Substitute(
+          "Too many meshes; PartitionedMesh supports a maximum of "
+          "2^16 (65536) meshes (at least $0 meshes given)",
+          total_meshes));
+    }
+    total_outlines += groups[i].outlines.size();
   }
 
   absl::InlinedVector<MeshFormat, 1> group_formats;
@@ -272,7 +282,7 @@ PartitionedMesh::Data::FromMeshGroups(absl::Span<const MeshGroup> groups) {
   data->group_formats_ = std::move(group_formats);
 
   for (const MeshGroup& group : groups) {
-    uint16_t group_first_mesh_index = data->meshes_.size();
+    uint32_t group_first_mesh_index = data->meshes_.size();
     data->group_first_mesh_indices_.push_back(group_first_mesh_index);
     data->meshes_.insert(data->meshes_.end(), group.meshes.begin(),
                          group.meshes.end());

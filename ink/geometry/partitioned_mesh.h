@@ -116,6 +116,8 @@ class PartitionedMesh {
   // Constructs a `PartitionedMesh` with zero or more render groups. Returns an
   // error if:
   // - `AsMeshes()` fails for any of the meshes.
+  // - Any render group contains more than 32768 (2^15) `Mesh` objects
+  //   post-`AsMeshes()`.
   // - The total number of `Mesh` objects post-`AsMeshes()` across all groups is
   //   more than 65536 (2^16).
   // - Any outline contains any element that does not correspond to a vertex.
@@ -125,7 +127,7 @@ class PartitionedMesh {
   // Constructs a `PartitionedMesh` from a span of `Mesh`es. `outlines`, if
   // given, should contain spans of `VertexIndexPair`s, each describing an
   // outline. Returns an error if:
-  // - `meshes` contains more than 65536 (2^16) elements
+  // - `meshes` contains more than 32768 (2^15) elements
   // - any element of `meshes` is empty
   // - any element of `meshes` has a different `MeshFormat` from the others
   // - Any outline is empty.
@@ -139,6 +141,7 @@ class PartitionedMesh {
   // error if:
   // - Any group contains a mesh that is empty.
   // - Any group contains two meshes with different `MeshFormat`s.
+  // - Any group contains more than 32768 (2^15) meshes.
   // - The total number of meshes across all groups is more than 65536 (2^16).
   // - Any outline is empty.
   // - Any outline contains any element that does not correspond to a mesh or
@@ -380,8 +383,10 @@ class PartitionedMesh {
     absl::InlinedVector<Mesh, 1> meshes_;
     absl::InlinedVector<std::vector<VertexIndexPair>, 1> outlines_;
     // For each render group, the index into `meshes_` for the first mesh in
-    // that group.
-    absl::InlinedVector<uint16_t, 1> group_first_mesh_indices_;
+    // that group. Stored as `uint32_t` rather than `uint16_t` so a trailing
+    // empty group can hold 2^16 when `meshes_` contains the maximum 2^16
+    // meshes.
+    absl::InlinedVector<uint32_t, 1> group_first_mesh_indices_;
     // For each render group, the index into `outlines_` for the first outline
     // in that group.
     absl::InlinedVector<uint32_t, 1> group_first_outline_indices_;

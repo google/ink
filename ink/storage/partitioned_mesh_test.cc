@@ -323,6 +323,54 @@ TEST(PartitionedMeshTest, DecodePartitionedMeshWithTwoTriangleMeshes) {
                   VertexIndexPairEq({1, 0}), VertexIndexPairEq({1, 1})));
 }
 
+TEST(PartitionedMeshTest, DecodePartitionedMeshRejectsNegativeOutlineValue) {
+  for (const char* outline_pb :
+       {"deltas: [ -2147483648 ]", "deltas: [ 0, -1 ]"}) {
+    CodedModeledShape shape_proto;
+    ASSERT_TRUE(TextFormat::ParseFromString(
+        R"pb(
+          meshes {
+            x_stroke_space { deltas: [ 0, 1, 0 ] }
+            y_stroke_space { deltas: [ 0, 0, 1 ] }
+            triangle_index { deltas: [ 0, 1, 1 ] }
+          }
+          group_first_mesh_indices: [ 0 ]
+          group_first_outline_indices: [ 0 ]
+        )pb",
+        &shape_proto));
+    EncodeMeshFormat(MeshFormat(), *shape_proto.add_group_formats());
+    ASSERT_TRUE(
+        TextFormat::ParseFromString(outline_pb, shape_proto.add_outlines()));
+    EXPECT_THAT(
+        DecodePartitionedMesh(shape_proto, /*fill_missing_attributes=*/false),
+        StatusIs(absl::StatusCode::kInvalidArgument,
+                 HasSubstr("negative packed vertex index")));
+  }
+}
+
+TEST(PartitionedMeshTest, EncodeAndDecodePartitionedMeshAtMaxMeshesPerGroup) {
+  absl::StatusOr<Mesh> mesh =
+      Mesh::Create(MeshFormat(), {{0, 1, 0}, {0, 0, 1}}, {0, 1, 2});
+  ASSERT_THAT(mesh, IsOk());
+
+  std::vector<Mesh> meshes(32768, *mesh);
+  std::vector<VertexIndexPair> outline = {{0, 0}, {32767, 2}, {0, 2}};
+  absl::StatusOr<PartitionedMesh> original =
+      PartitionedMesh::FromMeshes(absl::MakeSpan(meshes), {outline});
+  ASSERT_THAT(original, IsOk());
+
+  CodedModeledShape shape_proto;
+  EncodePartitionedMesh(*original, shape_proto);
+
+  absl::StatusOr<PartitionedMesh> decoded =
+      DecodePartitionedMesh(shape_proto, /*fill_missing_attributes=*/false);
+  ASSERT_THAT(decoded, IsOk());
+  ASSERT_EQ(decoded->OutlineCount(0), 1u);
+  EXPECT_THAT(decoded->Outline(0, 0), ElementsAre(VertexIndexPairEq({0, 0}),
+                                                  VertexIndexPairEq({32767, 2}),
+                                                  VertexIndexPairEq({0, 2})));
+}
+
 TEST(PartitionedMeshTest, EncodePartitionedMeshWithTwoGroups) {
   absl::StatusOr<Mesh> mesh0 =
       Mesh::Create(MeshFormat(), {{0, 1, 1}, {0, 0, 1}}, {0, 1, 2});
