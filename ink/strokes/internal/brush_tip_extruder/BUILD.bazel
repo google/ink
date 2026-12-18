@@ -238,7 +238,6 @@ cc_library(
         "//ink/geometry:triangle",
         "//ink/geometry:vec",
         "//ink/geometry/internal:algorithms",
-        "//ink/geometry/internal:legacy_triangle_contains",
         "//ink/geometry/internal:lerp",
         "//ink/strokes/internal:brush_tip_state",
         "//ink/strokes/internal:legacy_vertex",
