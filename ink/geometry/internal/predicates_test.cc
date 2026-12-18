@@ -134,18 +134,6 @@ FUZZ_TEST(PredicatesTest, ExactOrientationMatchesInt64OnNearCollinearIntegers)
                  fuzztest::InRange<int32_t>(-2, 2),
                  fuzztest::InRange<int32_t>(-2, 2));
 
-void ExactOrientationSatisfiesSymmetriesOnFinitePoints(Point a, Point b,
-                                                       Point c) {
-  int orient = ExactOrientation(a, b, c);
-  EXPECT_GE(orient, -1);
-  EXPECT_LE(orient, 1);
-  EXPECT_EQ(ExactOrientation(b, c, a), orient);
-  EXPECT_EQ(ExactOrientation(c, a, b), orient);
-  EXPECT_EQ(ExactOrientation(a, c, b), -orient);
-}
-FUZZ_TEST(PredicatesTest, ExactOrientationSatisfiesSymmetriesOnFinitePoints)
-    .WithDomains(FinitePoint(), FinitePoint(), FinitePoint());
-
 void ExactOrientationHandlesArbitraryPoints(Point a, Point b, Point c) {
   int orient = ExactOrientation(a, b, c);
   if (!std::isfinite(a.x) || !std::isfinite(a.y) || !std::isfinite(b.x) ||
@@ -154,6 +142,9 @@ void ExactOrientationHandlesArbitraryPoints(Point a, Point b, Point c) {
   } else {
     EXPECT_GE(orient, -1);
     EXPECT_LE(orient, 1);
+    EXPECT_EQ(ExactOrientation(b, c, a), orient);
+    EXPECT_EQ(ExactOrientation(c, a, b), orient);
+    EXPECT_EQ(ExactOrientation(a, c, b), -orient);
   }
 }
 FUZZ_TEST(PredicatesTest, ExactOrientationHandlesArbitraryPoints)

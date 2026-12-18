@@ -53,18 +53,19 @@ TEST(ModuloTest, FloatModulo) {
   EXPECT_FLOAT_EQ(FloatModulo(-15, 10), 5);
 }
 
-void FloatModuloOfNonFiniteIsNan(float b) {
+void FloatModuloProperties(float a, float b) {
   EXPECT_THAT(FloatModulo(kInf, b), IsNan());
   EXPECT_THAT(FloatModulo(-kInf, b), IsNan());
   EXPECT_THAT(FloatModulo(kNaN, b), IsNan());
-}
-FUZZ_TEST(ModuloTest, FloatModuloOfNonFiniteIsNan)
-    .WithDomains(FinitePositiveFloat());
 
-void FloatModuloIsStrictlyInRange(float a, float b) {
-  EXPECT_THAT(FloatModulo(a, b), AllOf(Ge(0.f), Lt(b)));
+  EXPECT_EQ(FloatModulo(0.f, b), 0.f);
+  EXPECT_EQ(FloatModulo(b, b), 0.f);
+
+  float mod = FloatModulo(a, b);
+  EXPECT_THAT(mod, AllOf(Ge(0.f), Lt(b)));
+  EXPECT_EQ(FloatModulo(mod, b), mod);
 }
-FUZZ_TEST(ModuloTest, FloatModuloIsStrictlyInRange)
+FUZZ_TEST(ModuloTest, FloatModuloProperties)
     .WithDomains(fuzztest::Finite<float>(), FinitePositiveFloat());
 
 }  // namespace

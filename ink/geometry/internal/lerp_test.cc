@@ -25,6 +25,7 @@
 #include "ink/color/color.h"
 #include "ink/color/type_matchers.h"
 #include "ink/geometry/angle.h"
+#include "ink/geometry/fuzz_domains.h"
 #include "ink/geometry/point.h"
 #include "ink/geometry/type_matchers.h"
 #include "ink/geometry/vec.h"
@@ -35,11 +36,12 @@ namespace ink {
 namespace geometry_internal {
 namespace {
 
-using ::fuzztest::Filter;
 using ::fuzztest::Finite;
 using ::fuzztest::InRange;
-using ::fuzztest::PairOf;
+using ::testing::AllOf;
+using ::testing::Ge;
 using ::testing::IsNan;
+using ::testing::Lt;
 
 constexpr float kInfinity = std::numeric_limits<float>::infinity();
 
@@ -63,57 +65,120 @@ TEST(FloatLerpTest, ExtremeEndpoints) {
   EXPECT_FLOAT_EQ(Lerp(min_float, max_float, 0.5), 0);
 }
 
-// If a and b are finite, then t=0 should map to exactly a, and t=1 should map
-// to exactly b.
-void LerpFloatReturnsExactEndpoints(float a, float b) {
-  EXPECT_EQ(Lerp(a, b, 0), a);
-  EXPECT_EQ(Lerp(a, b, 1), b);
-}
-FUZZ_TEST(FloatLerpTest, LerpFloatReturnsExactEndpoints)
-    .WithDomains(Finite<float>(), Finite<float>());
+// Tests float Lerp, InverseLerp, and LinearMap invariants across finite and
+// infinite `t` values, including exact endpoints, no overflow in [0, 1],
+// Duration32 delegation, and bounded round-trips.
+void FloatLerpAndInverseProperties(float a, float b, float t_unit,
+                                   float t_any) {
+  // Exact endpoints at t=0 and t=1.
+  EXPECT_EQ(Lerp(a, b, 0.f), a);
+  EXPECT_EQ(Lerp(a, b, 1.f), b);
 
-// If a and b are finite and t is in [0, 1], the result should be finite (no
-// float overflow) and in [a, b]
-void LerpFloatFiniteInterpolation(float a, float b, float t) {
-  float result = Lerp(a, b, t);
-  EXPECT_TRUE(std::isfinite(result));
-  EXPECT_GE(result, std::min(a, b));
-  EXPECT_LE(result, std::max(a, b));
-}
-FUZZ_TEST(FloatLerpTest, LerpFloatFiniteInterpolation)
-    .WithDomains(Finite<float>(), Finite<float>(), InRange<float>(0, 1));
+  // `Duration32` delegates directly to float `Lerp`.
+  Duration32 d1 = Duration32::Seconds(a);
+  Duration32 d2 = Duration32::Seconds(b);
+  EXPECT_EQ(Lerp(d1, d2, 0.f), d1);
+  EXPECT_EQ(Lerp(d1, d2, 1.f), d2);
+  EXPECT_EQ(Lerp(d1, d2, t_any).ToSeconds(), Lerp(a, b, t_any));
 
-// If a = b and both are finite, the result should be exactly a for all finite
-// t.
-void LerpFloatEqualEndpointsFiniteT(float a, float t) {
-  EXPECT_EQ(Lerp(a, a, t), a);
-}
-FUZZ_TEST(FloatLerpTest, LerpFloatEqualEndpointsFiniteT)
-    .WithDomains(Finite<float>(), Finite<float>());
+  // Finite interpolation in [0, 1] avoids overflow and stays within [a, b].
+  float interpolated = Lerp(a, b, t_unit);
+  EXPECT_TRUE(std::isfinite(interpolated));
+  EXPECT_GE(interpolated, std::min(a, b));
+  EXPECT_LE(interpolated, std::max(a, b));
 
-// If a = b and both are finite, the result should be NaN for all infinite t.
-void LerpFloatEqualEndpointsInfiniteT(float a) {
+  // Equal endpoints: finite t returns a; infinite t returns NaN; InverseLerp
+  // returns 0.
+  EXPECT_EQ(Lerp(a, a, t_any), a);
   EXPECT_THAT(Lerp(a, a, kInfinity), IsNan());
   EXPECT_THAT(Lerp(a, a, -kInfinity), IsNan());
-}
-FUZZ_TEST(FloatLerpTest, LerpFloatEqualEndpointsInfiniteT)
-    .WithDomains(Finite<float>());
+  EXPECT_EQ(InverseLerp(a, a, t_any), 0.f);
+  EXPECT_EQ(InverseLerp(a, b, a), 0.f);
+  EXPECT_EQ(LinearMap(t_any, {a, a}, {a, b}), a);
 
-// If a != b, both are finite, and t is infinite, the result should be infinite
-// (not NaN).
-void LerpFloatUnequalEndpointsInfiniteT(std::pair<float, float> a_b) {
-  float a = a_b.first;
-  float b = a_b.second;
-  float expected = a < b ? kInfinity : -kInfinity;
-  EXPECT_EQ(Lerp(a, b, kInfinity), expected);
-  EXPECT_EQ(Lerp(a, b, -kInfinity), -expected);
+  // Unequal endpoints with infinite t return ±inf (not NaN), and exact
+  // endpoint and constant-output identities hold whenever `b - a` is finite.
+  if (b - a != 0.0f) {
+    float expected = a < b ? kInfinity : -kInfinity;
+    EXPECT_EQ(Lerp(a, b, kInfinity), expected);
+    EXPECT_EQ(Lerp(a, b, -kInfinity), -expected);
+    if (std::isfinite(b - a)) {
+      EXPECT_EQ(InverseLerp(a, b, b), 1.f);
+      EXPECT_EQ(LinearMap(a, {a, b}, {b, a}), b);
+      EXPECT_EQ(LinearMap(b, {a, b}, {b, a}), a);
+      EXPECT_EQ(LinearMap(interpolated, {a, b}, {b, b}), b);
+    }
+  }
+
+  // Round-trips across finite values where `b - a` cannot overflow and is
+  // neither tiny relative to magnitude nor subnormal.
+  float max_abs = std::max(std::abs(a), std::abs(b));
+  if (max_abs <= 1e37f && std::abs(b - a) > 1e-4f * max_abs + 1e-30f) {
+    float value_tol = 1e-5f * max_abs + 1e-35f;
+    float inv = InverseLerp(a, b, interpolated);
+    EXPECT_NEAR(inv, t_unit, 1e-2f);
+    EXPECT_NEAR(Lerp(a, b, inv), interpolated, value_tol);
+    EXPECT_NEAR(LinearMap(LinearMap(interpolated, {a, b}, {0.f, 100.f}),
+                          {0.f, 100.f}, {a, b}),
+                interpolated, value_tol);
+  }
 }
-FUZZ_TEST(FloatLerpTest, LerpFloatUnequalEndpointsInfiniteT)
-    .WithDomains(Filter(
-        [](std::pair<float, float> a_b) {
-          return a_b.second - a_b.first != 0.0f;
-        },
-        PairOf(Finite<float>(), Finite<float>())));
+FUZZ_TEST(FloatLerpTest, FloatLerpAndInverseProperties)
+    .WithDomains(Finite<float>(), Finite<float>(), InRange<float>(0.f, 1.f),
+                 Finite<float>());
+
+void PointAndVecLerpProperties(Point p1, Point p2, float t_any) {
+  EXPECT_EQ(Lerp(p1, p2, 0.f), p1);
+  EXPECT_EQ(Lerp(p1, p2, 1.f), p2);
+
+  Vec v1 = p1.Offset();
+  Vec v2 = p2.Offset();
+  EXPECT_EQ(Lerp(v1, v2, 0.f), v1);
+  EXPECT_EQ(Lerp(v1, v2, 1.f), v2);
+  EXPECT_EQ(Lerp(p1, p2, t_any).Offset(), Lerp(v1, v2, t_any));
+}
+FUZZ_TEST(PointLerpTest, PointAndVecLerpProperties)
+    .WithDomains(FinitePoint(), FinitePoint(), Finite<float>());
+
+void AngleLerpProperties(Angle a1, Angle a2, float t_unit, float t_any) {
+  EXPECT_EQ(Lerp(a1, a2, 0.f), a1);
+  EXPECT_EQ(Lerp(a1, a2, 1.f), a2);
+  EXPECT_EQ(NormalizedAngleLerp(a1, a1, t_any), a1.Normalized());
+
+  // At t=0, `Lerp` returns 0 so `a1` is unchanged; at t=1,
+  // `NormalizedAngleLerp` adds a delta in (-π, π] to `a1`, which loses
+  // precision for large `|a1|` and is checked below.
+  if (std::isfinite((a2 - a1).ValueInRadians())) {
+    EXPECT_EQ(NormalizedAngleLerp(a1, a2, 0.f), a1.Normalized());
+  }
+
+  float max_rad =
+      std::max(std::abs(a1.ValueInRadians()), std::abs(a2.ValueInRadians()));
+  if (max_rad <= 1e37f) {
+    Angle mid = NormalizedAngleLerp(a1, a2, t_unit);
+    EXPECT_THAT(mid, AllOf(Ge(Angle()), Lt(kFullTurn)));
+
+    // Keep angle magnitudes small enough that float ULP remains well below π
+    // (for |a1| >= 2^26, adding a delta in (-π, π] to `a1` rounds away).
+    if (max_rad <= 1e5f) {
+      float angle_tol = 1e-6f * max_rad + 1e-5f;
+      Angle a1_norm = a1.Normalized();
+      Angle a2_norm = a2.Normalized();
+      EXPECT_THAT(NormalizedAngleLerp(a1, a2, 1.f),
+                  NormalizedAngleNear(a2_norm, angle_tol));
+
+      // `mid` lies on the shorter arc between `a1` and `a2`: the sum of angular
+      // distances to both endpoints equals the shortest-arc distance `delta`.
+      Angle delta = Abs((a2_norm - a1_norm).NormalizedAboutZero());
+      Angle dist_from_a1 = Abs((mid - a1_norm).NormalizedAboutZero());
+      Angle dist_to_a2 = Abs((a2_norm - mid).NormalizedAboutZero());
+      EXPECT_THAT(dist_from_a1 + dist_to_a2, AngleNear(delta, angle_tol));
+    }
+  }
+}
+FUZZ_TEST(AngleLerpTest, AngleLerpProperties)
+    .WithDomains(FiniteAngle(), FiniteAngle(), InRange<float>(0.f, 1.f),
+                 Finite<float>());
 
 TEST(InverseLerpTest, InverseLerp) {
   EXPECT_FLOAT_EQ(InverseLerp(100.0, 200.0, 140.0), 0.4);
