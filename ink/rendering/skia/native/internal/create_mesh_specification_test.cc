@@ -90,18 +90,18 @@ TEST(CreateMeshSpecificationTest, TryCreateWithShaderSourceError) {
                   .vertex_stride = 8,
                   .varyings = {},
                   .uniforms = {},
-                  .vertex_shader_source = R"(
+                  .vertex_shader_source = {R"(
                     Varyings main(const Attributes attributes) {
                       Varyings varyings;
                       varyings.position = attributes.position;
                       // ERROR - Missing return statement.
                     }
-                  )",
-                  .fragment_shader_source = R"(
+                  )"},
+                  .fragment_shader_source = {R"(
                     float2 main(const Varyings varyings) {
                       return varyings.position;
                     }
-                  )",
+                  )"},
               }),
               StatusIs(absl::StatusCode::kInvalidArgument,
                        HasSubstr("`SkMeshSpecification::Make()` failed")));
@@ -117,7 +117,7 @@ TEST(CreateMeshSpecificationTest, TryCreateWithUnexpectedUniform) {
           .vertex_stride = 8,
           .varyings = {},
           .uniforms = {},
-          .vertex_shader_source = R"(
+          .vertex_shader_source = {R"(
                     uniform float2 uPositionOffset;
 
                     Varyings main(const Attributes attributes) {
@@ -125,12 +125,12 @@ TEST(CreateMeshSpecificationTest, TryCreateWithUnexpectedUniform) {
                       varyings.position = uPositionOffset + attributes.position;
                       return varyings;
                     }
-                  )",
-          .fragment_shader_source = R"(
+                  )"},
+          .fragment_shader_source = {R"(
                     float2 main(const Varyings varyings) {
                       return varyings.position;
                     }
-                  )",
+                  )"},
       }),
       StatusIs(absl::StatusCode::kInvalidArgument, HasSubstr("uniform count")));
 }
@@ -147,7 +147,7 @@ TEST(CreateMeshSpecificationTest, TryCreateWithMissingExpectedUniform) {
                       .type = MeshSpecificationData::UniformType::kFloat4,
                       .id = MeshSpecificationData::UniformId::kBrushColorOklab,
                   }},
-                  .vertex_shader_source = R"(
+                  .vertex_shader_source = {R"(
                     uniform float2 uPositionOffset;
 
                     Varyings main(const Attributes attributes) {
@@ -155,12 +155,12 @@ TEST(CreateMeshSpecificationTest, TryCreateWithMissingExpectedUniform) {
                       varyings.position = uPositionOffset + attributes.position;
                       return varyings;
                     }
-                  )",
-                  .fragment_shader_source = R"(
+                  )"},
+                  .fragment_shader_source = {R"(
                     float2 main(const Varyings varyings) {
                       return varyings.position;
                     }
-                  )",
+                  )"},
               }),
               StatusIs(absl::StatusCode::kInvalidArgument,
                        HasSubstr("does not have uniform")));
@@ -178,21 +178,21 @@ TEST(CreateMeshSpecificationTest, TryCreateWithUnexpectedUniformType) {
                       .type = MeshSpecificationData::UniformType::kFloat4,
                       .id = MeshSpecificationData::UniformId::kBrushColorOklab,
                   }},
-                  .vertex_shader_source = R"(
+                  .vertex_shader_source = {R"(
                     Varyings main(const Attributes attributes) {
                       Varyings varyings;
                       varyings.position = attributes.position;
                       return varyings;
                     }
-                  )",
-                  .fragment_shader_source = R"(
+                  )"},
+                  .fragment_shader_source = {R"(
                     uniform float3 uBrushColorOklab;  // WRONG TYPE
 
                     float2 main(const Varyings varyings, out float4 color) {
                       color = float4(uBrushColorOklab, 1.0);
                       return varyings.position;
                     }
-                  )",
+                  )"},
               }),
               StatusIs(absl::StatusCode::kInvalidArgument,
                        HasSubstr("Unexpected type for uniform")));
@@ -209,18 +209,18 @@ TEST(CreateMeshSpecificationDeathTest, MakeWithNonEnumeratorAttributeType) {
               .vertex_stride = 8,
               .varyings = {},
               .uniforms = {},
-              .vertex_shader_source = R"(
+              .vertex_shader_source = {R"(
                     Varyings main(const Attributes attributes) {
                       Varyings varyings;
                       varyings.position = attributes.position;
                       return varyings;
                     }
-                  )",
-              .fragment_shader_source = R"(
+                  )"},
+              .fragment_shader_source = {R"(
                     float2 main(const Varyings varyings) {
                       return varyings.position;
                     }
-                  )",
+                  )"},
           })
           .IgnoreError(),
       "Non-enumerator value");
@@ -237,18 +237,18 @@ TEST(CreateMeshSpecificationDeathTest, MakeWithEmptyAttributeName) {
               .vertex_stride = 8,
               .varyings = {},
               .uniforms = {},
-              .vertex_shader_source = R"(
+              .vertex_shader_source = {R"(
                     Varyings main(const Attributes attributes) {
                       Varyings varyings;
                       varyings.position = attributes.position;
                       return varyings;
                     }
-                  )",
-              .fragment_shader_source = R"(
+                  )"},
+              .fragment_shader_source = {R"(
                     float2 main(const Varyings varyings) {
                       return varyings.position;
                     }
-                  )",
+                  )"},
           })
           .IgnoreError(),
       "");
@@ -268,18 +268,18 @@ TEST(CreateMeshSpecificationDeathTest, MakeWithNonEnumeratorVaryingType) {
                   .name = "position",
               }},
               .uniforms = {},
-              .vertex_shader_source = R"(
+              .vertex_shader_source = {R"(
                     Varyings main(const Attributes attributes) {
                       Varyings varyings;
                       varyings.position = attributes.position;
                       return varyings;
                     }
-                  )",
-              .fragment_shader_source = R"(
+                  )"},
+              .fragment_shader_source = {R"(
                     float2 main(const Varyings varyings) {
                       return varyings.position;
                     }
-                  )",
+                  )"},
           })
           .IgnoreError(),
       "Non-enumerator value");
@@ -299,18 +299,18 @@ TEST(CreateMeshSpecificationDeathTest, MakeWithEmptyVaryingName) {
                   .name = "",
               }},
               .uniforms = {},
-              .vertex_shader_source = R"(
+              .vertex_shader_source = {R"(
                     Varyings main(const Attributes attributes) {
                       Varyings varyings;
                       varyings.position = attributes.position;
                       return varyings;
                     }
-                  )",
-              .fragment_shader_source = R"(
+                  )"},
+              .fragment_shader_source = {R"(
                     float2 main(const Varyings varyings, out float4 color) {
                       return varyings.position;
                     }
-                  )",
+                  )"},
           })
           .IgnoreError(),
       "");
@@ -330,21 +330,21 @@ TEST(CreateMeshSpecificationDeathTest, MakeWithNonEnumeratorUniformType) {
                   .type = static_cast<MeshSpecificationData::UniformType>(99),
                   .id = MeshSpecificationData::UniformId::kBrushColorOklab,
               }},
-              .vertex_shader_source = R"(
+              .vertex_shader_source = {R"(
                     Varyings main(const Attributes attributes) {
                       Varyings varyings;
                       varyings.position = attributes.position;
                       return varyings;
                     }
-                  )",
-              .fragment_shader_source = R"(
+                  )"},
+              .fragment_shader_source = {R"(
                     uniform float4 uBrushColorOklab;
                     float2 main(const Varyings varyings, out float4 color) {
                       color = float4(uBrushColorOklab.xyz * uBrushColorOklab.a,
                                      uBrushColorOklab.a);
                       return varyings.position;
                     }
-                  )",
+                  )"},
           })
           .IgnoreError(),
       "Non-enumerator value");
@@ -364,21 +364,21 @@ TEST(CreateMeshSpecificationDeathTest, MakeWithNonEnumeratorUniformId) {
                   .type = MeshSpecificationData::UniformType::kFloat4,
                   .id = static_cast<MeshSpecificationData::UniformId>(99),
               }},
-              .vertex_shader_source = R"(
+              .vertex_shader_source = {R"(
                     Varyings main(const Attributes attributes) {
                       Varyings varyings;
                       varyings.position = attributes.position;
                       return varyings;
                     }
-                  )",
-              .fragment_shader_source = R"(
+                  )"},
+              .fragment_shader_source = {R"(
                     uniform float4 uBrushColorOklab;
                     float2 main(const Varyings varyings, out float4 color) {
                       color = float4(uBrushColorOklab.xyz * uBrushColorOklab.a,
                                      uBrushColorOklab.a);
                       return varyings.position;
                     }
-                  )",
+                  )"},
           })
           .IgnoreError(),
       "Non-enumerator value");

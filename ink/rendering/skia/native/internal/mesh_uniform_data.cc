@@ -24,9 +24,7 @@
 #include "absl/log/absl_check.h"
 #include "absl/log/absl_log.h"
 #include "absl/types/span.h"
-#include "ink/brush/brush_paint.h"
 #include "ink/color/color.h"
-#include "ink/color/color_space.h"
 #include "ink/geometry/affine_transform.h"
 #include "ink/geometry/mesh_format.h"
 #include "ink/geometry/mesh_packing_types.h"
@@ -68,8 +66,8 @@ SkMeshSpecification::Uniform::Type ExpectedSkiaUniformType(
 
 int16_t FindUniformOffset(const SkMeshSpecification& spec,
                           MeshSpecificationData::UniformId uniform_id) {
-  const SkMeshSpecification::Uniform* uniform =
-      spec.findUniform(MeshSpecificationData::GetUniformName(uniform_id));
+  const SkMeshSpecification::Uniform* uniform = spec.findUniform(
+      MeshSpecificationData::GetUniformName(uniform_id).ascii_c_str());
   if (uniform == nullptr ||
       uniform->type != ExpectedSkiaUniformType(uniform_id)) {
     return -1;

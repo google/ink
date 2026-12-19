@@ -21,7 +21,6 @@
 #include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/str_cat.h"
-#include "absl/strings/string_view.h"
 #include "absl/types/span.h"
 #include "ink/brush/brush_paint.h"
 #include "ink/geometry/mesh_format.h"
@@ -40,29 +39,29 @@ using ::ink::rendering::StrokeAttributeTypesAndOffsets;
 using ::ink::strokes_internal::StrokeVertex;
 
 // Uniform names for each `MeshSpecificationData::UniformId`.
-constexpr absl::string_view kObjectToCanvasLinearComponentName =
+constexpr AsciiLiteral kObjectToCanvasLinearComponentName =
     "uObjectToCanvasLinearComponent";
-constexpr absl::string_view kUniformBrushColorOklabName = "uBrushColorOklab";
-constexpr absl::string_view kUniformPositionUnpackingTransformName =
+constexpr AsciiLiteral kUniformBrushColorOklabName = "uBrushColorOklab";
+constexpr AsciiLiteral kUniformPositionUnpackingTransformName =
     "uPositionUnpackingTransform";
-constexpr absl::string_view kUniformSideDerivativeUnpackingTransformName =
+constexpr AsciiLiteral kUniformSideDerivativeUnpackingTransformName =
     "uSideUnpackingTransform";
-constexpr absl::string_view kUniformForwardDerivativeUnpackingTransformName =
+constexpr AsciiLiteral kUniformForwardDerivativeUnpackingTransformName =
     "uForwardUnpackingTransform";
-constexpr absl::string_view kTextureMappingName = "uTextureMapping";
-constexpr absl::string_view kTextureAnimationProgressName =
+constexpr AsciiLiteral kTextureMappingName = "uTextureMapping";
+constexpr AsciiLiteral kTextureAnimationProgressName =
     "uTextureAnimationProgress";
-constexpr absl::string_view kNumTextureAnimationFramesName =
+constexpr AsciiLiteral kNumTextureAnimationFramesName =
     "uNumTextureAnimationFrames";
-constexpr absl::string_view kNumTextureAnimationRowsName =
+constexpr AsciiLiteral kNumTextureAnimationRowsName =
     "uNumTextureAnimationRows";
-constexpr absl::string_view kNumTextureAnimationColumnsName =
+constexpr AsciiLiteral kNumTextureAnimationColumnsName =
     "uNumTextureAnimationColumns";
-constexpr absl::string_view kAnimationRepeatModeName = "uAnimationRepeatMode";
+constexpr AsciiLiteral kAnimationRepeatModeName = "uAnimationRepeatMode";
 
 // Fragment shader used when `varyings.color` holds unpremultiplied Oklab color
 // (used whenever the mesh format includes `hclShift`).
-constexpr absl::string_view kFragmentMain = R"(
+constexpr AsciiLiteral kFragmentMain = R"(
   float2 main(const Varyings varyings, out float4 color) {
     float4 rgba = convertOklabToLinearSrgb(varyings.color);
     rgba.a *= simulatedPixelCoverage(varyings.pixelsPerDimension,
@@ -75,7 +74,7 @@ constexpr absl::string_view kFragmentMain = R"(
 // Fragment shader used when the stroke format omits `hclShift`, so the vertex
 // shader already converted the draw-call-constant RGB from Oklab to
 // unpremultiplied linear sRGB in `varyings.color`.
-constexpr absl::string_view kFragmentMainLinearColor = R"(
+constexpr AsciiLiteral kFragmentMainLinearColor = R"(
   float2 main(const Varyings varyings, out float4 color) {
     float4 rgba = varyings.color;
     rgba.a *= simulatedPixelCoverage(varyings.pixelsPerDimension,
@@ -87,7 +86,7 @@ constexpr absl::string_view kFragmentMainLinearColor = R"(
 
 }  // namespace
 
-absl::string_view MeshSpecificationData::GetUniformName(UniformId uniform_id) {
+AsciiLiteral MeshSpecificationData::GetUniformName(UniformId uniform_id) {
   switch (uniform_id) {
     case UniformId::kObjectToCanvasLinearComponent:
       return kObjectToCanvasLinearComponentName;
@@ -139,7 +138,7 @@ MeshSpecificationData MeshSpecificationData::CreateForInProgressStroke() {
   // Do not use `layout(color)` for `uBrushColorOklab`, as the color is being
   // converted into its color space (Oklab) manually rather than relying on any
   // implicit conversion of `setColorUniform`.
-  constexpr absl::string_view kVertexMain = R"(
+  constexpr AsciiLiteral kVertexMain = R"(
       uniform float4 uObjectToCanvasLinearComponent;
       uniform float4 uBrushColorOklab;
       uniform int uTextureMapping;
@@ -247,10 +246,10 @@ MeshSpecificationData MeshSpecificationData::CreateForInProgressStroke() {
           {.type = UniformType::kInt,
            .id = UniformId::kNumTextureAnimationColumns},
           {.type = UniformType::kInt, .id = UniformId::kAnimationRepeatMode}},
-      .vertex_shader_source = absl::StrCat(
-          kSkSLCommonShaderHelpers, kSkSLVertexShaderHelpers, kVertexMain),
-      .fragment_shader_source = absl::StrCat(
-          kSkSLCommonShaderHelpers, kSkSLFragmentShaderHelpers, kFragmentMain),
+      .vertex_shader_source = {kSkSLCommonShaderHelpers,
+                               kSkSLVertexShaderHelpers, kVertexMain},
+      .fragment_shader_source = {kSkSLCommonShaderHelpers,
+                                 kSkSLFragmentShaderHelpers, kFragmentMain},
   };
 }
 
@@ -292,7 +291,7 @@ absl::StatusOr<MeshSpecificationData> MeshSpecificationData::CreateForStroke(
   // Do not use `layout(color)` for `uBrushColorOklab`, as the color is being
   // converted into its color space (Oklab) manually rather than relying on any
   // implicit conversion of `setColorUniform`.
-  constexpr absl::string_view kVertexMainStart = R"(
+  constexpr AsciiLiteral kVertexMainStart = R"(
       uniform float4 uObjectToCanvasLinearComponent;
       uniform float4 uBrushColorOklab;
       uniform float4 uPositionUnpackingTransform;
@@ -325,13 +324,13 @@ absl::StatusOr<MeshSpecificationData> MeshSpecificationData::CreateForStroke(
   // `varyings.color` holds unpremultiplied Oklab when `hclShift` is present
   // (converted in `kFragmentMain`), and unpremultiplied linear sRGB otherwise
   // (consumed directly by `kFragmentMainLinearColor`).
-  constexpr absl::string_view kVertexMainColorWithHclShift = R"(
+  constexpr AsciiLiteral kVertexMainColorWithHclShift = R"(
         varyings.color = applyHCLAndOpacityShift(
             unpackHCLColorShift(attributes.hclShift),
             positionAndOpacityShift.z,
             uBrushColorOklab);
   )";
-  constexpr absl::string_view kVertexMainColorWithoutHclShift = R"(
+  constexpr AsciiLiteral kVertexMainColorWithoutHclShift = R"(
         varyings.color = float4(
             convertOklabToLinearSrgb(uBrushColorOklab).rgb,
             applyOpacityShift(positionAndOpacityShift.z, uBrushColorOklab.a));
@@ -344,7 +343,7 @@ absl::StatusOr<MeshSpecificationData> MeshSpecificationData::CreateForStroke(
   // textured particles.
   static_assert(
       BrushPaint::TextureLayer{BrushPaint::StampingTexture{}}.index() == 1);
-  constexpr absl::string_view
+  constexpr AsciiLiteral
       kVertexMainTextureUvWithSurfaceUvAndPaintAnimationOffset = R"(
         if (uTextureMapping == 1) {
           varyings.textureCoords = calculateStampingTextureUv(
@@ -368,11 +367,11 @@ absl::StatusOr<MeshSpecificationData> MeshSpecificationData::CreateForStroke(
   //
   // Case 3: No surface UV or paint animation offset attribute is available at
   // all; stamping/winding textures are not supported for this mesh.
-  constexpr absl::string_view kVertexMainTextureUvWithoutSurfaceUv = R"(
+  constexpr AsciiLiteral kVertexMainTextureUvWithoutSurfaceUv = R"(
         varyings.textureCoords = varyings.position;
   )";
 
-  constexpr absl::string_view kVertexMainEnd = R"(
+  constexpr AsciiLiteral kVertexMainEnd = R"(
         return varyings;
       }
   )";
@@ -437,22 +436,23 @@ absl::StatusOr<MeshSpecificationData> MeshSpecificationData::CreateForStroke(
           {.type = UniformType::kInt,
            .id = UniformId::kNumTextureAnimationColumns},
           {.type = UniformType::kInt, .id = UniformId::kAnimationRepeatMode}},
-      .vertex_shader_source = absl::StrCat(
+      .vertex_shader_source = {
           kSkSLCommonShaderHelpers, kSkSLVertexShaderHelpers, kVertexMainStart,
           types_and_offsets.hcl_shift.has_value()
               ? kVertexMainColorWithHclShift
               : kVertexMainColorWithoutHclShift,
+          // TODO: b/330511293 - If there's a surface UV, but no
+          // paint animation offset, use
+          // `kVertexMainTextureUvWithSurfaceUvOnly` here.
           types_and_offsets.surface_uv_and_paint_animation_offset.has_value()
-              // TODO: b/330511293 - If there's a surface UV, but no paint
-              // animation offset, use `kVertexMainTextureUvWithSurfaceUvOnly`
-              // here.
               ? kVertexMainTextureUvWithSurfaceUvAndPaintAnimationOffset
               : kVertexMainTextureUvWithoutSurfaceUv,
-          kVertexMainEnd),
-      .fragment_shader_source = absl::StrCat(
+          kVertexMainEnd},
+      .fragment_shader_source = {
           kSkSLCommonShaderHelpers, kSkSLFragmentShaderHelpers,
           types_and_offsets.hcl_shift.has_value() ? kFragmentMain
-                                                  : kFragmentMainLinearColor)};
+                                                  : kFragmentMainLinearColor},
+  };
 }
 
 }  // namespace ink::skia_common_internal

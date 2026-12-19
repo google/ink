@@ -15,7 +15,9 @@
 #ifndef INK_RENDERING_SKIA_COMMON_INTERNAL_MESH_SPECIFICATION_DATA_
 #define INK_RENDERING_SKIA_COMMON_INTERNAL_MESH_SPECIFICATION_DATA_
 
+#include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <optional>
 #include <string>
 
@@ -26,6 +28,66 @@
 #include "ink/types/small_array.h"
 
 namespace ink::skia_common_internal {
+
+// A wrapper around a string view that is guaranteed to contain only ASCII
+// characters. This can only be default-constructed as an empty string
+// or initialized from a string literal with a consteval constructor that
+// asserts the contents are constexpr ASCII).
+class AsciiLiteral {
+ public:
+  constexpr AsciiLiteral() = default;
+
+  // This constructor is not explicit to allow this to be initialized via
+  // the more standard idioms for initializing string literals, like:
+  // constexpr AsciiLiteral kMyLiteral = "some ASCII string";
+  // Or:
+  // {.ascii_literal_field = "some ASCII string"};
+  template <size_t N>
+  // NOLINTNEXTLINE(google-explicit-constructor)
+  consteval AsciiLiteral(const char (&str)[N]) : view_(str) {
+    for (size_t i = 0; i < N - 1; ++i) {
+      // Cast to unsigned char for numeric comparison.
+      if (static_cast<unsigned char>(str[i]) > 0x7F || str[i] == '\0') {
+        compile_time_error("String literal must contain only ASCII characters");
+      }
+    }
+  }
+
+  friend constexpr bool operator==(const AsciiLiteral& lhs,
+                                   const AsciiLiteral& rhs) = default;
+
+  constexpr const char* ascii_c_str() const { return view_.data(); }
+  constexpr bool empty() const { return view_.empty(); }
+  constexpr size_t size() const { return view_.size(); }
+
+ private:
+  // Not defined, an error to call in a consteval context.
+  void compile_time_error(const char* message);
+
+  absl::string_view view_ = "";
+};
+
+// A wrapper around a string that is guaranteed to contain only ASCII
+// characters. Can only be initialized to empty or with a concatenated
+// initializer list of `AsciiLiteral`s (or literal strings containing only
+// ASCII characters).
+class AsciiString {
+ public:
+  AsciiString() = default;
+
+  AsciiString(std::initializer_list<AsciiLiteral> args) {
+    for (const AsciiLiteral& literal : args) {
+      str_ += literal.ascii_c_str();
+    }
+  }
+
+  const char* ascii_c_str() const { return str_.c_str(); }
+  bool empty() const { return str_.empty(); }
+  size_t size() const { return str_.size(); }
+
+ private:
+  std::string str_;
+};
 
 // Platform-independent data that roughly mirrors, and can be used to create, an
 // Android `graphics.MeshSpecification` or a C++ `SkMeshSpecification`.
@@ -104,12 +166,12 @@ struct MeshSpecificationData {
   struct Attribute {
     AttributeType type;
     int32_t offset;
-    absl::string_view name;
+    AsciiLiteral name;
   };
 
   struct Varying {
     VaryingType type;
-    absl::string_view name;
+    AsciiLiteral name;
   };
 
   struct Uniform {
@@ -122,9 +184,9 @@ struct MeshSpecificationData {
 
   // Returns the uniform name for a given `id`.
   //
-  // It will return an empty `string_view` if `id` is not one of the named
+  // It will return an empty `AsciiLiteral` if `id` is not one of the named
   // enumerators of `UniformId`.
-  static absl::string_view GetUniformName(UniformId id);
+  static AsciiLiteral GetUniformName(UniformId id);
 
   // TODO: b/284117747 - The following factory functions for strokes will need a
   // `const BrushFamily&` parameter to determine texture mapping and other
@@ -179,8 +241,8 @@ struct MeshSpecificationData {
   int32_t vertex_stride;
   SmallArray<Varying, kMaxVaryings> varyings;
   SmallArray<Uniform, kMaxUniforms> uniforms;
-  std::string vertex_shader_source;
-  std::string fragment_shader_source;
+  AsciiString vertex_shader_source;
+  AsciiString fragment_shader_source;
 };
 
 }  // namespace ink::skia_common_internal

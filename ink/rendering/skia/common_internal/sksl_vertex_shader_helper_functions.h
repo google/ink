@@ -15,7 +15,7 @@
 #ifndef INK_RENDERING_SKIA_COMMON_INTERNAL_SKSL_VERTEX_SHADER_HELPER_FUNCTIONS_H_
 #define INK_RENDERING_SKIA_COMMON_INTERNAL_SKSL_VERTEX_SHADER_HELPER_FUNCTIONS_H_
 
-#include "absl/strings/string_view.h"
+#include "ink/rendering/skia/common_internal/mesh_specification_data.h"
 
 namespace ink::skia_common_internal {
 
@@ -24,10 +24,10 @@ namespace ink::skia_common_internal {
 // The functions in this string should be pure and not directly depend on the
 // definitions of the mesh SkSL `Attributes` or `Varyings` structs.
 //
-// The source is held in a single string view made of adjacent raw string
+// The source is held in a single `AsciiLiteral` made of adjacent raw string
 // literals concatenated by the compiler, which allows insertion of
 // documentation comments for each function.
-inline constexpr absl::string_view kSkSLVertexShaderHelpers =
+inline constexpr AsciiLiteral kSkSLVertexShaderHelpers =
     // Constructs a mat2 from a float4 holding the matrix values as
     //
     // M = | values.x  values.z |

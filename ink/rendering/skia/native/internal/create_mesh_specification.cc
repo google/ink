@@ -36,6 +36,7 @@
 namespace ink::skia_native_internal {
 namespace {
 
+using ::ink::skia_common_internal::AsciiLiteral;
 using ::ink::skia_common_internal::MeshSpecificationData;
 
 static_assert(SkMeshSpecification::kMaxAttributes >=
@@ -71,7 +72,7 @@ ToSkiaAttributes(
     skia_attributes[i] = {
         .type = ToSkiaAttributeType(attribute.type),
         .offset = static_cast<size_t>(attribute.offset),
-        .name = SkString(attribute.name),
+        .name = SkString(attribute.name.ascii_c_str()),
     };
   }
 
@@ -101,7 +102,7 @@ ToSkiaVaryings(
     ABSL_CHECK(!varying.name.empty());
     skia_varyings[i] = {
         .type = ToSkiaVaryingType(varying.type),
-        .name = SkString(varying.name),
+        .name = SkString(varying.name.ascii_c_str()),
     };
   }
 
@@ -123,7 +124,7 @@ SkMeshSpecification::Uniform::Type ToSkiaUniformType(
 
 struct SkiaUniformTypeAndName {
   SkMeshSpecification::Uniform::Type type;
-  absl::string_view name;
+  AsciiLiteral name;
 };
 
 SmallArray<SkiaUniformTypeAndName, MeshSpecificationData::kMaxUniforms>
@@ -134,8 +135,7 @@ ToSkiaUniformTypesAndNames(
       skia_uniform_types(uniforms.Size());
 
   for (int i = 0; i < skia_uniform_types.Size(); ++i) {
-    absl::string_view name =
-        MeshSpecificationData::GetUniformName(uniforms[i].id);
+    AsciiLiteral name = MeshSpecificationData::GetUniformName(uniforms[i].id);
     ABSL_CHECK(!name.empty()) << "Non-enumerator value";
     skia_uniform_types[i] = {.type = ToSkiaUniformType(uniforms[i].type),
                              .name = name};
@@ -155,15 +155,17 @@ absl::Status ValidateUniforms(
   }
 
   for (const auto& expected_uniform : expected_uniforms) {
-    const auto* skia_uniform = spec.findUniform(expected_uniform.name);
+    const auto* skia_uniform =
+        spec.findUniform(expected_uniform.name.ascii_c_str());
     if (skia_uniform == nullptr) {
       return absl::InvalidArgumentError(absl::StrFormat(
           "Created `SkMeshSpecification` does not have uniform named: '%s'",
-          expected_uniform.name));
+          expected_uniform.name.ascii_c_str()));
     }
     if (skia_uniform->type != expected_uniform.type) {
-      return absl::InvalidArgumentError(absl::StrFormat(
-          "Unexpected type for uniform named '%s'", expected_uniform.name));
+      return absl::InvalidArgumentError(
+          absl::StrFormat("Unexpected type for uniform named '%s'",
+                          expected_uniform.name.ascii_c_str()));
     }
   }
 
@@ -180,8 +182,8 @@ absl::StatusOr<sk_sp<SkMeshSpecification>> CreateMeshSpecification(
 
   SkMeshSpecification::Result result = SkMeshSpecification::Make(
       skia_attributes.Values(), data.vertex_stride, skia_varyings.Values(),
-      SkString(data.vertex_shader_source),
-      SkString(data.fragment_shader_source),
+      SkString(data.vertex_shader_source.ascii_c_str()),
+      SkString(data.fragment_shader_source.ascii_c_str()),
       // The shaders work with linear, premultiplied, non-clamped sRGB colors.
       SkColorSpace::MakeSRGBLinear(), kPremul_SkAlphaType);
 

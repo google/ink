@@ -15,6 +15,7 @@
 #include "ink/rendering/skia/common_internal/mesh_specification_data.h"
 
 #include <cstddef>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -114,7 +115,7 @@ bool IsUnpackingTransformUniformId(MeshSpecificationData::UniformId id) {
 }
 
 MATCHER_P2(ShaderAttributeIs, type, name, "") {
-  return arg.type == type && arg.name == name;
+  return arg.type == type && std::string(arg.name.ascii_c_str()) == name;
 }
 
 // Checks that the `MeshSpecificationData` has valid attributes, varyings, and
@@ -131,7 +132,8 @@ MATCHER_P(SpecificationDataHasValidShaderVariableValues, mesh_format, "") {
     if (!IsValidAttributeType(arg.attributes[i].type)) {
       *result_listener << absl::StrFormat(
           "attribute i = %d, name = '%s' has type with non-enumerator value %d",
-          i, arg.attributes[i].name, static_cast<int>(arg.attributes[i].type));
+          i, arg.attributes[i].name.ascii_c_str(),
+          static_cast<int>(arg.attributes[i].type));
       return false;
     }
 
@@ -154,7 +156,8 @@ MATCHER_P(SpecificationDataHasValidShaderVariableValues, mesh_format, "") {
     if (!IsValidVaryingType(arg.varyings[i].type)) {
       *result_listener << absl::StrFormat(
           "varying i = %d, name = '%s' has type with non-enumerator value %d",
-          i, arg.varyings[i].name, static_cast<int>(arg.varyings[i].type));
+          i, arg.varyings[i].name.ascii_c_str(),
+          static_cast<int>(arg.varyings[i].type));
       return false;
     }
   }
@@ -263,8 +266,8 @@ TEST(MeshSpecificationDataTest, CreateForInProgressStroke) {
             StrokeVertex::FullMeshFormat().UnpackedVertexStride());
   EXPECT_GE(data.varyings.Size(), 0);
   EXPECT_GE(data.uniforms.Size(), 0);
-  EXPECT_THAT(data.vertex_shader_source, Not(IsEmpty()));
-  EXPECT_THAT(data.fragment_shader_source, Not(IsEmpty()));
+  EXPECT_THAT(data.vertex_shader_source.ascii_c_str(), Not(IsEmpty()));
+  EXPECT_THAT(data.fragment_shader_source.ascii_c_str(), Not(IsEmpty()));
   EXPECT_THAT(data, SpecificationDataHasValidShaderVariableValues(
                         StrokeVertex::FullMeshFormat()));
 }
@@ -406,8 +409,8 @@ TEST(MeshSpecificationDataTest, CreateForStrokeWithGeneratedShape) {
   EXPECT_EQ(data->vertex_stride, format.PackedVertexStride());
   EXPECT_GE(data->varyings.Size(), 0);
   EXPECT_GE(data->uniforms.Size(), 0);
-  EXPECT_THAT(data->vertex_shader_source, Not(IsEmpty()));
-  EXPECT_THAT(data->fragment_shader_source, Not(IsEmpty()));
+  EXPECT_THAT(data->vertex_shader_source.ascii_c_str(), Not(IsEmpty()));
+  EXPECT_THAT(data->fragment_shader_source.ascii_c_str(), Not(IsEmpty()));
   EXPECT_THAT(*data, SpecificationDataHasValidShaderVariableValues(
                          StrokeVertex::FullMeshFormat()));
 }
@@ -436,9 +439,9 @@ TEST(MeshSpecificationDataTest, CreateForStrokeWithoutHclColorShiftIsOk) {
   absl::StatusOr<MeshSpecificationData> data =
       MeshSpecificationData::CreateForStroke(format_without_hcl);
   ASSERT_THAT(data, IsOk());
-  EXPECT_THAT(data->vertex_shader_source,
+  EXPECT_THAT(data->vertex_shader_source.ascii_c_str(),
               HasSubstr("convertOklabToLinearSrgb(uBrushColorOklab)"));
-  EXPECT_THAT(data->fragment_shader_source,
+  EXPECT_THAT(data->fragment_shader_source.ascii_c_str(),
               Not(HasSubstr("convertOklabToLinearSrgb(varyings.color)")));
 }
 

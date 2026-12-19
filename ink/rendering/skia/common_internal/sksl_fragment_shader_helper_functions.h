@@ -15,7 +15,7 @@
 #ifndef INK_RENDERING_SKIA_COMMON_INTERNAL_SKSL_FRAGMENT_SHADER_HELPER_FUNCTIONS_H_
 #define INK_RENDERING_SKIA_COMMON_INTERNAL_SKSL_FRAGMENT_SHADER_HELPER_FUNCTIONS_H_
 
-#include "absl/strings/string_view.h"
+#include "ink/rendering/skia/common_internal/mesh_specification_data.h"
 
 namespace ink::skia_common_internal {
 
@@ -24,10 +24,10 @@ namespace ink::skia_common_internal {
 // The functions in this file should be pure and not directly depend on the
 // definitions of the mesh SkSL `Attributes` or `Varyings` structs.
 //
-// The source is held in a single string view made of adjacent raw string
+// The source is held in a single `AsciiLiteral` made of adjacent raw string
 // literals concatenated by the compiler, which allows insertion of
 // documentation comments for each function.
-inline constexpr absl::string_view kSkSLFragmentShaderHelpers =
+inline constexpr AsciiLiteral kSkSLFragmentShaderHelpers =
     // Returns the simulated pixel coverage of the current fragment so that it
     // can be used to perform antialiasing.
     //

@@ -15,10 +15,8 @@
 #include <jni.h>
 
 #include <array>
-#include <string>
 
 #include "absl/status/statusor.h"
-#include "absl/strings/string_view.h"
 #include "ink/geometry/mesh_format.h"
 #include "ink/jni/internal/jni_defines.h"
 #include "ink/jni/internal/native_object_helper.h"
@@ -30,6 +28,7 @@ namespace {
 using ::ink::MeshFormat;
 using ::ink::jni::ThrowExceptionFromStatus;
 using ::ink::native::CastToObject;
+using ::ink::skia_common_internal::AsciiLiteral;
 using ::ink::skia_common_internal::MeshSpecificationData;
 
 absl::StatusOr<MeshSpecificationData> GetMeshSpecificationData(
@@ -60,12 +59,6 @@ JNI_METHOD(rendering_android_canvas_internal, CanvasMeshRendererNative, void,
     return;
   }
 
-  // Note that all this code is counting on the renderer source and attribute
-  // names being in the subset of UTF-8 that overlaps with the "modified UTF-8"
-  // accepted by NewStringUTF. This is a reasonable assumption and this is code
-  // we control, as opposed to user-authored strings, so don't want to add the
-  // overhead of full Unicode support here.
-
   // Attributes
   const auto& attributes = spec_data->attributes;
   std::array<int, MeshSpecificationData::kMaxAttributes> attribute_types;
@@ -77,7 +70,7 @@ JNI_METHOD(rendering_android_canvas_internal, CanvasMeshRendererNative, void,
     attribute_offsets[i] = attributes[i].offset;
     env->SetObjectArrayElement(
         attribute_names_out, i,
-        env->NewStringUTF(std::string(attributes[i].name).c_str()));
+        env->NewStringUTF(attributes[i].name.ascii_c_str()));
   }
   env->SetIntArrayRegion(attribute_types_out, 0,
                          MeshSpecificationData::kMaxAttributes,
@@ -97,7 +90,7 @@ JNI_METHOD(rendering_android_canvas_internal, CanvasMeshRendererNative, void,
     varying_types[i] = static_cast<int>(varyings[i].type);
     env->SetObjectArrayElement(
         varying_names_out, i,
-        env->NewStringUTF(std::string(varyings[i].name).c_str()));
+        env->NewStringUTF(varyings[i].name.ascii_c_str()));
   }
   env->SetIntArrayRegion(varying_types_out, 0,
                          MeshSpecificationData::kMaxVaryings,
@@ -115,11 +108,10 @@ JNI_METHOD(rendering_android_canvas_internal, CanvasMeshRendererNative, void,
     if (uniforms[i].unpacking_attribute_index.has_value()) {
       uniform_unpacking_indices[i] = *uniforms[i].unpacking_attribute_index;
     }
-    absl::string_view uniform_name =
+    AsciiLiteral uniform_name =
         MeshSpecificationData::GetUniformName(uniforms[i].id);
-    env->SetObjectArrayElement(
-        uniform_names_out, i,
-        env->NewStringUTF(std::string(uniform_name).c_str()));
+    env->SetObjectArrayElement(uniform_names_out, i,
+                               env->NewStringUTF(uniform_name.ascii_c_str()));
   }
   env->SetIntArrayRegion(uniform_ids_out, 0,
                          MeshSpecificationData::kMaxUniforms,
@@ -131,12 +123,12 @@ JNI_METHOD(rendering_android_canvas_internal, CanvasMeshRendererNative, void,
   // Vertex shader
   env->SetObjectArrayElement(
       vertex_shader_out, 0,
-      env->NewStringUTF(spec_data->vertex_shader_source.c_str()));
+      env->NewStringUTF(spec_data->vertex_shader_source.ascii_c_str()));
 
   // Fragment shader
   env->SetObjectArrayElement(
       fragment_shader_out, 0,
-      env->NewStringUTF(spec_data->fragment_shader_source.c_str()));
+      env->NewStringUTF(spec_data->fragment_shader_source.ascii_c_str()));
 }
 
 }  // extern "C"
