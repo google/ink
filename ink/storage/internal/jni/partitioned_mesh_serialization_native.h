@@ -19,6 +19,7 @@
 #include <stdint.h>
 
 #include "ink/jni/internal/status_native.h"
+#include "ink/storage/internal/jni/storage_types_native.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -42,7 +43,7 @@ int64_t PartitionedMeshSerializationNative_createFromProto(
 // to ink::jni::JvmByteArrayNativeAlloc).
 int8_t* PartitionedMeshSerializationNative_encode(
     void* alloc_native_array_pass_through, int64_t native_pointer,
-    int8_t* (*alloc_native_array_callback)(void* pass_through, int size));
+    StorageNativeAllocByteArrayFn alloc_native_array_callback);
 
 #ifdef __cplusplus
 }

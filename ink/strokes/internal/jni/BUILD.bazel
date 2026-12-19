@@ -37,11 +37,6 @@ filegroup(
     srcs = glob(["*_native.h"]),
 )
 
-filegroup(
-    name = "strokes_types_native_header",
-    srcs = ["strokes_types_native.h"],
-)
-
 cc_library(
     name = "strokes_types_native",
     hdrs = ["strokes_types_native.h"],

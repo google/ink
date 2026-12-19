@@ -12,8 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+load("@bazel_skylib//:bzl_library.bzl", "bzl_library")
 load("@emsdk//emscripten_toolchain:wasm_rules.bzl", "wasm_cc_binary")
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("@rules_cc//cc:cc_static_library.bzl", "cc_static_library")
+load("@rules_cc//cc:cc_test.bzl", "cc_test")
 load(":ink_combine_headers.bzl", "ink_combine_headers")
 
 package(
@@ -50,6 +54,7 @@ cc_static_library(
     name = "ink",
     deps = [
         "//ink/brush/internal/jni:cinterop",
+        "//ink/color/internal/jni:cinterop",
         "//ink/geometry/internal/jni:cinterop",
         "//ink/jni/internal:cinterop",
         "//ink/rendering/metal:cinterop",
@@ -59,10 +64,53 @@ cc_static_library(
     ],
 )
 
+cc_library(
+    name = "combine_headers_lib",
+    srcs = ["combine_headers.cc"],
+    hdrs = ["combine_headers.h"],
+    visibility = ["//visibility:private"],
+    deps = [
+        "@abseil-cpp//absl/container:flat_hash_map",
+        "@abseil-cpp//absl/container:flat_hash_set",
+        "@abseil-cpp//absl/status",
+        "@abseil-cpp//absl/status:statusor",
+        "@abseil-cpp//absl/strings",
+        "@abseil-cpp//absl/strings:string_view",
+        "@abseil-cpp//absl/types:span",
+    ],
+)
+
+cc_binary(
+    name = "combine_headers",
+    srcs = ["combine_headers_main.cc"],
+    deps = [
+        ":combine_headers_lib",
+        "@abseil-cpp//absl/status:statusor",
+    ],
+)
+
+cc_test(
+    name = "combine_headers_test",
+    srcs = ["combine_headers_test.cc"],
+    deps = [
+        ":combine_headers_lib",
+        "@abseil-cpp//absl/status",
+        "@abseil-cpp//absl/status:status_matchers",
+        "@googletest//:gtest_main",
+    ],
+)
+
+bzl_library(
+    name = "ink_combine_headers_bzl",
+    srcs = ["ink_combine_headers.bzl"],
+    visibility = ["//visibility:private"],
+)
+
 ink_combine_headers(
     name = "combined_headers",
     srcs = [
         "//ink/brush/internal/jni:cinterop_headers",
+        "//ink/color/internal/jni:cinterop_headers",
         "//ink/geometry/internal/jni:cinterop_headers",
         "//ink/jni/internal:cinterop_headers",
         "//ink/rendering/metal:cinterop_headers",
@@ -71,9 +119,4 @@ ink_combine_headers(
         "//ink/strokes/internal/jni:cinterop_headers",
     ],
     out = "ink_cinterop.h",
-    base_srcs = [
-        "//ink/jni/internal:status_native_header",
-        "//ink/geometry/internal/jni:geometry_types_native_header",
-        "//ink/strokes/internal/jni:strokes_types_native_header",
-    ],
 )

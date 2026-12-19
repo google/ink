@@ -42,12 +42,6 @@ filegroup(
     visibility = ["//ink:__subpackages__"],
 )
 
-filegroup(
-    name = "geometry_types_native_header",
-    srcs = ["geometry_types_native.h"],
-    visibility = ["//ink:__subpackages__"],
-)
-
 cc_library(
     name = "geometry_types_native",
     hdrs = ["geometry_types_native.h"],

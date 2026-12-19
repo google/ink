@@ -18,6 +18,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "ink/color/internal/jni/color_types_native.h"
 #include "ink/jni/internal/status_native.h"
 
 #ifdef __cplusplus
@@ -141,16 +142,14 @@ float ColorFunctionNative_getLightnessOffset(int64_t native_ptr);
 
 int64_t ColorFunctionNative_computeReplaceColorLong(
     void* compose_color_long_pass_through, int64_t native_ptr,
-    int64_t (*compose_color_long_from_components_callback)(void*, int, float,
-                                                           float, float,
-                                                           float));
+    ColorNativeComposeColorLongFromComponentsFn
+        compose_color_long_from_components_callback);
 
 int64_t ColorFunctionNative_computeTransformedColorLong(
     void* compose_color_long_pass_through, int64_t native_ptr, float color_red,
     float color_green, float color_blue, float color_alpha, int color_space_id,
-    int64_t (*compose_color_long_from_components_callback)(void*, int, float,
-                                                           float, float,
-                                                           float));
+    ColorNativeComposeColorLongFromComponentsFn
+        compose_color_long_from_components_callback);
 
 int BrushPaintNative_calculateMinimumRequiredVersion(int64_t native_ptr);
 int BrushPaintNative_getBlendModeMinimumRequiredVersion(int blend_mode_int);

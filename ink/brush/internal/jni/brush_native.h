@@ -17,6 +17,7 @@
 
 #include <stdint.h>
 
+#include "ink/color/internal/jni/color_types_native.h"
 #include "ink/jni/internal/status_native.h"
 
 #ifdef __cplusplus
@@ -33,8 +34,8 @@ void BrushNative_free(int64_t native_pointer);
 
 int64_t BrushNative_computeComposeColorLong(
     void* compose_color_long_pass_through, int64_t native_pointer,
-    int64_t (*compute_compose_color_long_from_components_callback)(
-        void*, int, float, float, float, float));
+    ColorNativeComposeColorLongFromComponentsFn
+        compute_compose_color_long_from_components_callback);
 
 float BrushNative_getSize(int64_t native_pointer);
 

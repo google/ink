@@ -24,10 +24,16 @@ filegroup(
 )
 
 cc_library(
+    name = "storage_types_native",
+    hdrs = ["storage_types_native.h"],
+)
+
+cc_library(
     name = "cinterop",
     deps = [
         ":brush_family_serialization_native",
         ":partitioned_mesh_serialization_native",
+        ":storage_types_native",
         ":stroke_input_batch_serialization_native",
     ],
 )
@@ -48,6 +54,7 @@ cc_library(
     srcs = ["byte_array_native_helper.cc"],
     hdrs = ["byte_array_native_helper.h"],
     deps = [
+        ":storage_types_native",
         "@abseil-cpp//absl/base:nullability",
         "@abseil-cpp//absl/log:absl_check",
         "@protobuf//:protobuf_lite",
@@ -78,6 +85,7 @@ cc_library(
     hdrs = ["partitioned_mesh_serialization_native.h"],
     deps = [
         ":byte_array_native_helper",
+        ":storage_types_native",
         "//ink/geometry:partitioned_mesh",
         "//ink/jni/internal:native_object_helper",
         "//ink/jni/internal:status_native",
@@ -113,6 +121,7 @@ cc_library(
     hdrs = ["stroke_input_batch_serialization_native.h"],
     deps = [
         ":byte_array_native_helper",
+        ":storage_types_native",
         "//ink/jni/internal:native_object_helper",
         "//ink/jni/internal:status_native",
         "//ink/storage:stroke_input_batch",
@@ -153,6 +162,7 @@ cc_library(
     deps = [
         ":brush_family_serialization_native_helper",
         ":byte_array_native_helper",
+        ":storage_types_native",
         "//ink/brush:brush_family",
         "//ink/brush/internal/jni:brush_native_helper",
         "//ink/jni/internal:native_object_helper",

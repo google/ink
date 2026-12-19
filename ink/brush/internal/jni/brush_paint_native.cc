@@ -26,6 +26,7 @@
 #include "ink/color/color.h"
 #include "ink/color/color_space.h"
 #include "ink/color/internal/jni/color_native_helper.h"
+#include "ink/color/internal/jni/color_types_native.h"
 #include "ink/geometry/angle.h"
 #include "ink/geometry/mesh_format.h"
 #include "ink/geometry/vec.h"
@@ -391,9 +392,8 @@ float ColorFunctionNative_getLightnessOffset(int64_t native_ptr) {
 
 int64_t ColorFunctionNative_computeReplaceColorLong(
     void* compose_color_long_pass_through, int64_t native_ptr,
-    int64_t (*compose_color_long_from_components_callback)(void*, int, float,
-                                                           float, float,
-                                                           float)) {
+    ColorNativeComposeColorLongFromComponentsFn
+        compose_color_long_from_components_callback) {
   return ComputeColorLong(
       compose_color_long_pass_through,
       std::get<ColorFunction::ReplaceColor>(
@@ -405,9 +405,8 @@ int64_t ColorFunctionNative_computeReplaceColorLong(
 int64_t ColorFunctionNative_computeTransformedColorLong(
     void* compose_color_long_pass_through, int64_t native_ptr, float color_red,
     float color_green, float color_blue, float color_alpha, int color_space_id,
-    int64_t (*compose_color_long_from_components_callback)(void*, int, float,
-                                                           float, float,
-                                                           float)) {
+    ColorNativeComposeColorLongFromComponentsFn
+        compose_color_long_from_components_callback) {
   const Color input_color = Color::FromFloat(
       color_red, color_green, color_blue, color_alpha,
       Color::Format::kGammaEncoded, static_cast<ColorSpace>(color_space_id));
