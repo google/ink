@@ -49,20 +49,17 @@ CreateINKMetalRendererState(
     void* absl_nullable texture_bitmap_store_ptr = nullptr);
 
 // Creates a wrapper implementing `INKTextureImageSource` that delegates to a
-// Kotlin callback. `texture_for_id_callback` must return a nullable +1 retained
-// (e.g., via `CFBridgingRetain`) raw pointer to a `UIImage`; ownership of a
-// non-null returned pointer is transferred to the wrapper, which releases it.
-// Returns an opaque pointer to the wrapper, which should be passed to
-// `CreateINKMetalRendererState`.
-// The caller is responsible for releasing the wrapper (e.g. via CFRelease)
-// after passing it to `CreateINKMetalRendererState` (which will retain it).
+// Kotlin callback, forwarding caller-owned `pass_through` on each call.
+// `texture_for_id_callback` must return a nullable +1 retained (e.g., via
+// `CFBridgingRetain`) raw pointer to a `UIImage`; ownership of a non-null
+// returned pointer is transferred to the wrapper, which releases it. Returns a
+// `shared_ptr` owning the wrapper (which releases it via `CFRelease` when
+// reset); `CreateINKMetalRendererState` retains the wrapper for the lifetime of
+// the renderer state.
 std::shared_ptr<void> CreateKotlinTextureStoreWrapper(
-    void* (*texture_for_id_callback)(int64_t metal_renderer_native_ptr,
-                                     const char* texture_id));
-
-// Sets the native pointer of the `MetalRenderer` on the wrapper.
-void SetKotlinMetalRendererNativePtr(void* texture_store_wrapper_ptr,
-                                     int64_t metal_renderer_native_ptr);
+    void* absl_nullable pass_through,
+    void* absl_nullable (*absl_nonnull texture_for_id_callback)(
+        void* absl_nullable pass_through, const char* texture_id));
 
 // The functions below take opaque pointers to ObjC objects:
 // - `renderer_state_ptr` is an opaque pointer to `INKMetalRendererState`.

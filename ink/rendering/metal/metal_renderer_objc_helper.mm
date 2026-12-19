@@ -68,41 +68,46 @@ __attribute__((objc_subclassing_restricted))
 
 __attribute__((objc_subclassing_restricted))
 @interface KotlinTextureStoreWrapper : NSObject<INKTextureImageSource>
-@property(nonatomic) int64_t kotlinMetalRendererNativePtr;
-@property(nonatomic, readonly) void* (*callback)(int64_t, const char*);
 
-// Initializes the wrapper with a callback function that will be used to retrieve textures from
-// the Kotlin side.
+// Initializes the wrapper with a callback function that retrieves textures from Kotlin, forwarding
+// `passThrough` on each invocation.
 //
-// This must be followed by setting `kotlinMetalRendererNativePtr` to the native pointer of the
-// Kotlin Metal renderer.
-//
-// @param callback The callback function to be used to retrieve textures. Must return a nullable
+// @param passThrough Opaque caller-owned context pointer forwarded to `textureForIdCallback`.
+// @param textureForIdCallback The callback function to retrieve textures. Must return a nullable
 //   +1 retained raw pointer to a `UIImage`; ownership of a non-null result is transferred to this
 //   wrapper.
 // @return The initialized wrapper.
-- (instancetype)initWithCallback:(void* (*)(int64_t, const char*))callback
+- (instancetype)initWithPassThrough:(void* absl_nullable)passThrough
+               textureForIdCallback:
+                   (void* absl_nullable (*absl_nonnull)(void* absl_nullable,
+                                                        const char*))textureForIdCallback
     NS_DESIGNATED_INITIALIZER;
 
 - (instancetype)init NS_UNAVAILABLE;
 
 @end
 
-@implementation KotlinTextureStoreWrapper
+@implementation KotlinTextureStoreWrapper {
+  void* absl_nullable _passThrough;
+  void* absl_nullable (*_textureForIdCallback)(void* absl_nullable, const char*);
+}
 
-- (instancetype)initWithCallback:(void* (*)(int64_t, const char*))callback {
+- (instancetype)initWithPassThrough:(void* absl_nullable)passThrough
+               textureForIdCallback:
+                   (void* absl_nullable (*absl_nonnull)(void* absl_nullable,
+                                                        const char*))textureForIdCallback {
   self = [super init];
   if (self) {
-    _callback = callback;
+    _passThrough = passThrough;
+    _textureForIdCallback = textureForIdCallback;
   }
   return self;
 }
 
 - (UIImage*)textureForID:(NSString*)textureId {
-  if (self.callback == nullptr || self.kotlinMetalRendererNativePtr == 0) return nullptr;
+  if (_textureForIdCallback == nullptr) return nullptr;
   const char* c_texture_id = [textureId UTF8String];
-  return (__bridge_transfer UIImage*)(*self.callback)(self.kotlinMetalRendererNativePtr,
-                                                      c_texture_id);
+  return (__bridge_transfer UIImage*)(*_textureForIdCallback)(_passThrough, c_texture_id);
 }
 
 @end
@@ -518,17 +523,13 @@ absl::StatusOr<std::unique_ptr<void, std::function<void(void*)>>> CreateINKMetal
 }
 
 std::shared_ptr<void> CreateKotlinTextureStoreWrapper(
-    void* (*texture_for_id_callback)(int64_t metal_renderer_native_ptr, const char* texture_id)) {
+    void* absl_nullable pass_through,
+    void* absl_nullable (*absl_nonnull texture_for_id_callback)(void* absl_nullable pass_through,
+                                                                const char* texture_id)) {
   KotlinTextureStoreWrapper* wrapper =
-      [[KotlinTextureStoreWrapper alloc] initWithCallback:texture_for_id_callback];
+      [[KotlinTextureStoreWrapper alloc] initWithPassThrough:pass_through
+                                        textureForIdCallback:texture_for_id_callback];
   return std::shared_ptr<void>((__bridge_retained void*)wrapper, &CFRelease);
-}
-
-void SetKotlinMetalRendererNativePtr(void* texture_store_wrapper_ptr,
-                                     int64_t metal_renderer_native_ptr) {
-  KotlinTextureStoreWrapper* wrapper =
-      (__bridge KotlinTextureStoreWrapper*)texture_store_wrapper_ptr;
-  wrapper.kotlinMetalRendererNativePtr = metal_renderer_native_ptr;
 }
 
 absl_nullable std::shared_ptr<void> CreateINKMeshBuffers(void* renderer_state_ptr,

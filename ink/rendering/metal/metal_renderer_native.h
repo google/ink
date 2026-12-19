@@ -25,20 +25,29 @@
 extern "C" {
 #endif
 
+// Callback used to retrieve textures for given texture ID strings.
+// `pass_through` is the opaque `texture_store_pass_through` pointer supplied to
+// `MetalRendererNative_create`. Returns a nullable +1 retained (e.g., via
+// `CFBridgingRetain`) raw pointer to a `UIImage`; ownership of a non-null
+// returned pointer is transferred to the caller, which releases it.
+typedef void* (*MetalRendererNativeTextureForIdFn)(void* pass_through,
+                                                   const char* texture_id);
+
 // Creates a heap-allocated `ink::rendering::MetalRenderer`, returning a raw
 // pointer to it. `device` is a pointer to a MTLDevice to use for rendering.
 // `color_pixel_format` and `stencil_pixel_format` are the `MTLPixelFormat` of
 // the color and stencil textures to render to. `sample_count` is the number of
 // samples per pixel for MSAA. If -1, shader-based antialiasing will be used
-// instead. `texture_for_id_callback` is a callback used to retrieve textures
-// for given texture ID strings, and returns a nullable +1 retained (e.g., via
-// `CFBridgingRetain`) raw pointer to a `UIImage`; ownership of a non-null
-// returned pointer is transferred to the caller, which releases it.
+// instead.
+//
+// `texture_store_pass_through` is an opaque caller-owned pointer (for example,
+// a Kotlin/Native `StableRef`) forwarded to `texture_for_id_callback` during
+// draw calls. If `texture_for_id_callback` is non-null, it must remain valid
+// until `MetalRendererNative_free` completes (or until this call fails).
 int64_t MetalRendererNative_create(
     void* device, uint64_t color_pixel_format, uint64_t stencil_pixel_format,
-    int sample_count,
-    void* (*texture_for_id_callback)(int64_t metal_renderer_native_ptr,
-                                     const char* texture_id),
+    int sample_count, void* texture_store_pass_through,
+    MetalRendererNativeTextureForIdFn texture_for_id_callback,
     StatusNativeThrowFromStatusFn throw_from_status_callback);
 
 // Draws an in-progress stroke using the given render encoder. `render_encoder`

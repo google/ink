@@ -69,15 +69,14 @@ extern "C" {
 
 int64_t MetalRendererNative_create(
     void* device, uint64_t color_pixel_format, uint64_t stencil_pixel_format,
-    int sample_count,
-    void* (*texture_for_id_callback)(int64_t metal_renderer_native_ptr,
-                                     const char* texture_id),
+    int sample_count, void* texture_store_pass_through,
+    MetalRendererNativeTextureForIdFn texture_for_id_callback,
     StatusNativeThrowFromStatusFn throw_from_status_callback) {
   std::shared_ptr<void> texture_bitmap_store;
   if (texture_for_id_callback != nullptr) {
     texture_bitmap_store =
         ink::rendering::metal_objc::CreateKotlinTextureStoreWrapper(
-            texture_for_id_callback);
+            texture_store_pass_through, texture_for_id_callback);
   }
 
   absl::StatusOr<MetalRenderer> metal_renderer = MetalRenderer::Create(
@@ -90,13 +89,7 @@ int64_t MetalRendererNative_create(
                                &metal_renderer.status());
     return 0;
   }
-  int64_t native_ptr =
-      NewNativeObject<MetalRenderer>(*std::move(metal_renderer));
-  if (texture_bitmap_store != nullptr) {
-    ink::rendering::metal_objc::SetKotlinMetalRendererNativePtr(
-        texture_bitmap_store.get(), native_ptr);
-  }
-  return native_ptr;
+  return NewNativeObject<MetalRenderer>(*std::move(metal_renderer));
 }
 
 void MetalRendererNative_drawInProgressStroke(
