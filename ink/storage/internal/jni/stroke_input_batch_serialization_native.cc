@@ -22,6 +22,7 @@
 #include "ink/jni/internal/native_object_helper.h"
 #include "ink/jni/internal/status_native.h"
 #include "ink/storage/internal/jni/byte_array_native_helper.h"
+#include "ink/storage/internal/jni/storage_types_native.h"
 #include "ink/storage/proto/stroke_input_batch.pb.h"
 #include "ink/storage/stroke_input_batch.h"
 #include "ink/strokes/input/stroke_input_batch.h"
@@ -58,7 +59,7 @@ int64_t StrokeInputBatchSerializationNative_createFromProto(
 
 int8_t* StrokeInputBatchSerializationNative_encode(
     void* alloc_native_array_pass_through, int64_t native_pointer,
-    int8_t* (*alloc_native_array_callback)(void* pass_through, int size)) {
+    StorageNativeAllocByteArrayFn alloc_native_array_callback) {
   CodedStrokeInputBatch coded_input;
   EncodeStrokeInputBatch(CastToObject<StrokeInputBatch>(native_pointer),
                          coded_input);

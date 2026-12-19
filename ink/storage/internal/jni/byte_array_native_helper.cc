@@ -18,6 +18,7 @@
 
 #include "absl/base/nullability.h"
 #include "absl/log/absl_check.h"
+#include "ink/storage/internal/jni/storage_types_native.h"
 #include "google/protobuf/message_lite.h"
 
 namespace ink::native {
@@ -25,8 +26,7 @@ namespace ink::native {
 int8_t* NewNativeByteArrayFromProto(
     void* absl_nonnull alloc_native_array_pass_through,
     const google::protobuf::MessageLite& src,
-    int8_t* absl_nullable (*absl_nonnull alloc_native_array_callback)(
-        void* absl_nonnull pass_through, int size)) {
+    StorageNativeAllocByteArrayFn absl_nonnull alloc_native_array_callback) {
   int size = src.ByteSizeLong();
   int8_t* native_array =
       alloc_native_array_callback(alloc_native_array_pass_through, size);

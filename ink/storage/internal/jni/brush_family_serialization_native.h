@@ -18,19 +18,28 @@
 #include <stdint.h>
 
 #include "ink/jni/internal/status_native.h"
+#include "ink/storage/internal/jni/storage_types_native.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
+// Callback invoked during brush family deserialization for each texture in the
+// serialized proto. `pass_through` is the opaque
+// `on_decode_texture_pass_through` pointer, `encoded_id` is the texture ID
+// stored in the proto, and `bitmap` / `bitmap_size` are the PNG bytes of the
+// texture (if present). Returns the client texture ID to associate with the
+// texture (remaining valid until the next callback invocation or until
+// deserialization finishes), or null if an error occurred.
+typedef const char* (*BrushFamilySerializationNativeOnDecodeTextureFn)(
+    void* pass_through, const char* encoded_id, const int8_t* bitmap,
+    int bitmap_size);
+
 int64_t BrushFamilySerializationNative_createFromProto(
     void* throw_from_status_pass_through, void* on_decode_texture_pass_through,
     const int8_t* byte_array, int size, int max_version,
     StatusNativeThrowFromStatusFn throw_from_status_callback,
-    const char* (*on_decode_texture_callback)(void* pass_through,
-                                              const char* encoded_id,
-                                              const int8_t* bitmap,
-                                              int bitmap_size));
+    BrushFamilySerializationNativeOnDecodeTextureFn on_decode_texture_callback);
 
 // Serializes the native brush family to a byte array allocated with
 // `alloc_native_array_callback`. `texture_ids`, `bitmaps`, and `bitmap_lengths`
@@ -44,7 +53,7 @@ int8_t* BrushFamilySerializationNative_encode(
     const char** texture_ids, const int8_t** bitmaps, const int* bitmap_lengths,
     int num_textures, const char** encoded_texture_id_map_keys,
     const char** encoded_texture_id_map_values, int encoded_texture_id_map_size,
-    int8_t* (*alloc_native_array_callback)(void* pass_through, int size));
+    StorageNativeAllocByteArrayFn alloc_native_array_callback);
 
 // Like `BrushFamilySerializationNative_encode`, but serializes multiple native
 // brush families together.
@@ -54,16 +63,13 @@ int8_t* BrushFamilySerializationNative_encodeMultiple(
     const int* bitmap_lengths, int num_textures,
     const char** encoded_texture_id_map_keys,
     const char** encoded_texture_id_map_values, int encoded_texture_id_map_size,
-    int8_t* (*alloc_native_array_callback)(void* pass_through, int size));
+    StorageNativeAllocByteArrayFn alloc_native_array_callback);
 
 int64_t MultipleBrushFamiliesNative_createFromProto(
     void* throw_from_status_pass_through, void* on_decode_texture_pass_through,
     const int8_t* byte_array, int size, int max_version,
     StatusNativeThrowFromStatusFn throw_from_status_callback,
-    const char* (*on_decode_texture_callback)(void* pass_through,
-                                              const char* encoded_id,
-                                              const int8_t* bitmap,
-                                              int bitmap_size));
+    BrushFamilySerializationNativeOnDecodeTextureFn on_decode_texture_callback);
 
 int MultipleBrushFamiliesNative_getBrushFamilyCount(int64_t native_pointer);
 

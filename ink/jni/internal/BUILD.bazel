@@ -130,11 +130,6 @@ filegroup(
     srcs = glob(["*_native.h"]),
 )
 
-filegroup(
-    name = "status_native_header",
-    srcs = ["status_native.h"],
-)
-
 cc_library(
     name = "cinterop",
     deps = [
