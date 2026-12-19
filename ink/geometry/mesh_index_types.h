@@ -34,7 +34,7 @@ struct TriangleIndexPair {
   // The index of the mesh that the triangle belongs to.
   uint16_t mesh_index;
   // The index of the triangle within the mesh.
-  uint16_t triangle_index;
+  uint32_t triangle_index;
 };
 
 }  // namespace ink

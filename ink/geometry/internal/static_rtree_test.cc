@@ -311,6 +311,24 @@ TEST(StaticRTreeTest, CreateWithNormalBranchingFactor) {
   }
 }
 
+TEST(StaticRTree, VisitIntersectedElementsEmptyRTree) {
+  auto fail_visitor = [](Point) {
+    ADD_FAILURE() << "Visitor should not be called for an empty R-Tree";
+    return true;
+  };
+  Rect query = Rect::FromTwoPoints({-1, -1}, {1, 1});
+
+  PointRTree default_rtree;
+  default_rtree.VisitIntersectedElements(query, fail_visitor);
+
+  PointRTree empty_span_rtree(std::vector<Point>(), point_bounds);
+  empty_span_rtree.VisitIntersectedElements(query, fail_visitor);
+
+  PointRTree empty_generator_rtree(
+      0, []() { return Point{0, 0}; }, point_bounds);
+  empty_generator_rtree.VisitIntersectedElements(query, fail_visitor);
+}
+
 TEST(StaticRTree, VisitIntersectedElementsPointsWithRectQuery) {
   // There are 20 points, laid out on an integer grid like so:
   //

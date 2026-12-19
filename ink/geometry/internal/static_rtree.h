@@ -18,6 +18,7 @@
 #include <cmath>
 #include <cstdint>
 #include <functional>
+#include <limits>
 #include <utility>
 #include <vector>
 
@@ -87,7 +88,7 @@ class StaticRTree {
   // is the responsibility of the caller to ensure that that data remains valid
   // for the lifetime of the `StaticRTree`.
   //
-  // This CHECK-fails if `elements` contains more than 2^32 (4294967296)
+  // This CHECK-fails if `elements` contains more than 2^32 - 1 (4294967295)
   // elements, or if `bounds_func` == nullptr.
   StaticRTree(absl::Span<const T> elements,
               std::function<Rect(const T&)> bounds_func);
@@ -300,10 +301,11 @@ StaticRTree<T, kBranchingFactor>::StaticRTree(
     absl::Span<const T> elements, std::function<Rect(const T&)> bounds_func)
     : elements_(elements.begin(), elements.end()),
       bounds_func_(std::move(bounds_func)) {
-  ABSL_CHECK_LE(elements.size(), uint64_t{1} << 32) << absl::Substitute(
-      "StaticRTree supports a maximum of 2^32 (4294967296) elements; $0 were "
-      "given",
-      elements.size());
+  ABSL_CHECK_LE(elements.size(), std::numeric_limits<uint32_t>::max())
+      << absl::Substitute(
+             "StaticRTree supports a maximum of 2^32 - 1 (4294967295) "
+             "elements; $0 were given",
+             elements.size());
   InitializeTree();
 }
 
@@ -382,6 +384,7 @@ void StaticRTree<T, kBranchingFactor>::InitializeTree() {
 template <typename T, uint32_t kBranchingFactor>
 void StaticRTree<T, kBranchingFactor>::VisitIntersectedElements(
     const Rect& bounds, absl::FunctionRef<bool(const T&)> visitor) const {
+  if (branch_nodes_.empty()) return;
   if (!IntersectsInternal(branch_nodes_.front().bounds, bounds)) return;
   VisitIntersectedElementsInSubTree(0, bounds, visitor);
 }

@@ -438,5 +438,21 @@ TEST(MutableMultiMeshTest, TruncatingTrianglesMaintainsIndexMappings) {
   EXPECT_EQ(mesh.GetMeshes()[1].TriangleCount(), 1);
 }
 
+TEST(MutableMultiMeshTest,
+     TriangleIndicesWithMoreThan65535TrianglesInOnePartition) {
+  MutableMultiMesh mesh{MeshFormat()};
+  for (int i = 0; i < 6; ++i) mesh.AppendVertex({static_cast<float>(i), 0});
+  constexpr uint32_t kBaseTriangles = 65536;
+  for (uint32_t i = 0; i < kBaseTriangles; ++i) {
+    mesh.AppendTriangleIndices({0, 1, 2});
+  }
+  mesh.AppendTriangleIndices({3, 4, 5});
+
+  ASSERT_THAT(mesh.GetMeshes(), SizeIs(1));
+  ASSERT_EQ(mesh.TriangleCount(), kBaseTriangles + 1);
+  EXPECT_THAT(mesh.TriangleIndices(0), ElementsAre(0, 1, 2));
+  EXPECT_THAT(mesh.TriangleIndices(kBaseTriangles), ElementsAre(3, 4, 5));
+}
+
 }  // namespace
 }  // namespace ink::strokes_internal
