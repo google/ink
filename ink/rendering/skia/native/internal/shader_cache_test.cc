@@ -242,6 +242,45 @@ TEST(ShaderCacheTest, GetShaderUsesBilinearFiltering) {
   EXPECT_EQ(output.getColor(3, 0), SK_ColorBLUE);
 }
 
+TEST(ShaderCacheTest, GetShaderForStampingTextureUsesClampWrap) {
+  // Create a 2x1 image whose left texel is opaque red and right texel is
+  // transparent. StampingTexture maps UV [0, 1] across the image width.
+  absl::StatusOr<sk_sp<SkImage>> test_image =
+      CreateImageFromSrgbLinearPixelData(
+          /*width=*/2, /*height=*/1,
+          std::vector<uint8_t>{0xff, 0x00, 0x00, 0xff, 0x00, 0x00, 0x00, 0x00});
+  ASSERT_THAT(test_image, IsOk());
+  FakeBitmapStore provider(*test_image);
+  ShaderCache cache(&provider);
+
+  absl::StatusOr<sk_sp<SkShader>> shader = cache.GetShaderForPaint(
+      BrushPaint{{BrushPaint::StampingTexture{
+          .client_texture_id = std::string(kTestTextureId),
+      }}},
+      /*brush_size=*/1, StrokeInputBatch());
+  ASSERT_THAT(shader, IsOkAndHolds(NotNull()));
+
+  SkBitmap output;
+  ASSERT_TRUE(output.tryAllocPixels(SkImageInfo::Make(
+      4, 1, SkColorType::kRGBA_8888_SkColorType,
+      SkAlphaType::kPremul_SkAlphaType, SkColorSpace::MakeSRGBLinear())));
+  output.eraseColor(SK_ColorTRANSPARENT);
+  SkCanvas canvas(output);
+  // Scale by 2 so pixel centers 0.5, 1.5, 2.5, 3.5 sample UVs 0.25, 0.75,
+  // 1.25, 1.75 (texels 0.5, 1.5, 2.5, 3.5).
+  canvas.scale(2, 1);
+  SkPaint paint;
+  paint.setShader(*shader);
+  canvas.drawPaint(paint);
+
+  EXPECT_EQ(output.getColor(0, 0), SK_ColorRED);
+  EXPECT_EQ(output.getColor(1, 0), SK_ColorTRANSPARENT);
+  // UV 1.25 would wrap to opaque red under kRepeat; under kClamp it stays
+  // transparent.
+  EXPECT_EQ(output.getColor(2, 0), SK_ColorTRANSPARENT);
+  EXPECT_EQ(output.getColor(3, 0), SK_ColorTRANSPARENT);
+}
+
 void CanGetShaderForAnyValidInputs(const BrushPaint& brush_paint,
                                    float brush_size,
                                    const StrokeInputBatch& inputs) {

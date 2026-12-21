@@ -201,7 +201,7 @@ BrushPaint::BlendMode GetBlendMode(const BrushPaint::TextureLayer& layer) {
 BrushPaint::TextureWrap GetWrapX(const BrushPaint::TextureLayer& layer) {
   return std::visit(absl::Overload(
                         [](const BrushPaint::StampingTexture& stamping) {
-                          return BrushPaint::TextureWrap::kRepeat;
+                          return BrushPaint::TextureWrap::kClamp;
                         },
                         [](const BrushPaint::TilingTexture& tiling) {
                           return tiling.wrap_x;
@@ -212,7 +212,7 @@ BrushPaint::TextureWrap GetWrapX(const BrushPaint::TextureLayer& layer) {
 BrushPaint::TextureWrap GetWrapY(const BrushPaint::TextureLayer& layer) {
   return std::visit(absl::Overload(
                         [](const BrushPaint::StampingTexture& stamping) {
-                          return BrushPaint::TextureWrap::kRepeat;
+                          return BrushPaint::TextureWrap::kClamp;
                         },
                         [](const BrushPaint::TilingTexture& tiling) {
                           return tiling.wrap_y;
