@@ -71,13 +71,13 @@ bool IntersectionNative_vecBoxIntersects(float vec_x, float vec_y,
 bool IntersectionNative_vecParallelogramIntersects(
     float vec_x, float vec_y, float parallelogram_center_x,
     float parallelogram_center_y, float parallelogram_width,
-    float parallelogram_height, float parallelogram_angle_radian,
+    float parallelogram_height, float parallelogram_rotation_degrees,
     float parallelogram_shear_factor) {
   return Intersects(
       Point{vec_x, vec_y},
       Parallelogram::FromCenterDimensionsRotationAndSkew(
           {parallelogram_center_x, parallelogram_center_y}, parallelogram_width,
-          parallelogram_height, Angle::Radians(parallelogram_angle_radian),
+          parallelogram_height, Angle::Degrees(parallelogram_rotation_degrees),
           parallelogram_shear_factor));
 }
 
@@ -119,14 +119,14 @@ bool IntersectionNative_segmentParallelogramIntersects(
     float segment_start_x, float segment_start_y, float segment_end_x,
     float segment_end_y, float parallelogram_center_x,
     float parallelogram_center_y, float parallelogram_width,
-    float parallelogram_height, float parallelogram_angle_radian,
+    float parallelogram_height, float parallelogram_rotation_degrees,
     float parallelogram_shear_factor) {
   return Intersects(
       Segment{{segment_start_x, segment_start_y},
               {segment_end_x, segment_end_y}},
       Parallelogram::FromCenterDimensionsRotationAndSkew(
           {parallelogram_center_x, parallelogram_center_y}, parallelogram_width,
-          parallelogram_height, Angle::Radians(parallelogram_angle_radian),
+          parallelogram_height, Angle::Degrees(parallelogram_rotation_degrees),
           parallelogram_shear_factor));
 }
 
@@ -159,14 +159,14 @@ bool IntersectionNative_triangleParallelogramIntersects(
     float triangle_p1_y, float triangle_p2_x, float triangle_p2_y,
     float parallelogram_center_x, float parallelogram_center_y,
     float parallelogram_width, float parallelogram_height,
-    float parallelogram_angle_radian, float parallelogram_shear_factor) {
+    float parallelogram_rotation_degrees, float parallelogram_shear_factor) {
   return Intersects(
       Triangle{{triangle_p0_x, triangle_p0_y},
                {triangle_p1_x, triangle_p1_y},
                {triangle_p2_x, triangle_p2_y}},
       Parallelogram::FromCenterDimensionsRotationAndSkew(
           {parallelogram_center_x, parallelogram_center_y}, parallelogram_width,
-          parallelogram_height, Angle::Radians(parallelogram_angle_radian),
+          parallelogram_height, Angle::Degrees(parallelogram_rotation_degrees),
           parallelogram_shear_factor));
 }
 
@@ -184,31 +184,32 @@ bool IntersectionNative_boxParallelogramIntersects(
     float box_x_min, float box_y_min, float box_x_max, float box_y_max,
     float parallelogram_center_x, float parallelogram_center_y,
     float parallelogram_width, float parallelogram_height,
-    float parallelogram_angle_radian, float parallelogram_shear_factor) {
+    float parallelogram_rotation_degrees, float parallelogram_shear_factor) {
   return Intersects(
       Box::FromTwoPoints({box_x_min, box_y_min}, {box_x_max, box_y_max}),
       Parallelogram::FromCenterDimensionsRotationAndSkew(
           {parallelogram_center_x, parallelogram_center_y}, parallelogram_width,
-          parallelogram_height, Angle::Radians(parallelogram_angle_radian),
+          parallelogram_height, Angle::Degrees(parallelogram_rotation_degrees),
           parallelogram_shear_factor));
 }
 
 bool IntersectionNative_parallelogramParallelogramIntersects(
     float parallelogram_1_center_x, float parallelogram_1_center_y,
     float parallelogram_1_width, float parallelogram_1_height,
-    float parallelogram_1_angle_in_radian, float parallelogram_1_shear_factor,
+    float parallelogram_1_rotation_degrees, float parallelogram_1_shear_factor,
     float parallelogram_2_center_x, float parallelogram_2_center_y,
     float parallelogram_2_width, float parallelogram_2_height,
-    float parallelogram_2_angle_in_radian, float parallelogram_2_shear_factor) {
+    float parallelogram_2_rotation_degrees,
+    float parallelogram_2_shear_factor) {
   return Intersects(Parallelogram::FromCenterDimensionsRotationAndSkew(
                         {parallelogram_1_center_x, parallelogram_1_center_y},
                         parallelogram_1_width, parallelogram_1_height,
-                        Angle::Radians(parallelogram_1_angle_in_radian),
+                        Angle::Degrees(parallelogram_1_rotation_degrees),
                         parallelogram_1_shear_factor),
                     Parallelogram::FromCenterDimensionsRotationAndSkew(
                         {parallelogram_2_center_x, parallelogram_2_center_y},
                         parallelogram_2_width, parallelogram_2_height,
-                        Angle::Radians(parallelogram_2_angle_in_radian),
+                        Angle::Degrees(parallelogram_2_rotation_degrees),
                         parallelogram_2_shear_factor));
 }
 
@@ -254,13 +255,13 @@ bool IntersectionNative_partitionedMeshBoxIntersects(
 bool IntersectionNative_partitionedMeshParallelogramIntersects(
     int64_t partitioned_mesh_ptr, float parallelogram_center_x,
     float parallelogram_center_y, float parallelogram_width,
-    float parallelogram_height, float parallelogram_angle_radian,
+    float parallelogram_height, float parallelogram_rotation_degrees,
     float parallelogram_shear_factor, float a, float b, float c, float d,
     float e, float f) {
   return Intersects(
       Parallelogram::FromCenterDimensionsRotationAndSkew(
           {parallelogram_center_x, parallelogram_center_y}, parallelogram_width,
-          parallelogram_height, Angle::Radians(parallelogram_angle_radian),
+          parallelogram_height, Angle::Degrees(parallelogram_rotation_degrees),
           parallelogram_shear_factor),
       CastToObject<PartitionedMesh>(partitioned_mesh_ptr),
       AffineTransform(a, b, c, d, e, f));

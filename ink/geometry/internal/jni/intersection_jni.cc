@@ -48,10 +48,10 @@ JNI_METHOD(geometry, IntersectionNative, jboolean, vecParallelogramIntersects)
 (JNIEnv* env, jobject object, jfloat vec_x, jfloat vec_y,
  jfloat parallelogram_center_x, jfloat parallelogram_center_y,
  jfloat parallelogram_width, jfloat parallelogram_height,
- jfloat parallelogram_angle_radian, jfloat parallelogram_shear_factor) {
+ jfloat parallelogram_rotation_degrees, jfloat parallelogram_shear_factor) {
   return IntersectionNative_vecParallelogramIntersects(
       vec_x, vec_y, parallelogram_center_x, parallelogram_center_y,
-      parallelogram_width, parallelogram_height, parallelogram_angle_radian,
+      parallelogram_width, parallelogram_height, parallelogram_rotation_degrees,
       parallelogram_shear_factor);
 }
 
@@ -90,12 +90,12 @@ JNI_METHOD(geometry, IntersectionNative, jboolean,
 (JNIEnv* env, jobject object, jfloat segment_start_x, jfloat segment_start_y,
  jfloat segment_end_x, jfloat segment_end_y, jfloat parallelogram_center_x,
  jfloat parallelogram_center_y, jfloat parallelogram_width,
- jfloat parallelogram_height, jfloat parallelogram_angle_radian,
+ jfloat parallelogram_height, jfloat parallelogram_rotation_degrees,
  jfloat parallelogram_shear_factor) {
   return IntersectionNative_segmentParallelogramIntersects(
       segment_start_x, segment_start_y, segment_end_x, segment_end_y,
       parallelogram_center_x, parallelogram_center_y, parallelogram_width,
-      parallelogram_height, parallelogram_angle_radian,
+      parallelogram_height, parallelogram_rotation_degrees,
       parallelogram_shear_factor);
 }
 
@@ -127,12 +127,12 @@ JNI_METHOD(geometry, IntersectionNative, jboolean,
  jfloat triangle_p1_x, jfloat triangle_p1_y, jfloat triangle_p2_x,
  jfloat triangle_p2_y, jfloat parallelogram_center_x,
  jfloat parallelogram_center_y, jfloat parallelogram_width,
- jfloat parallelogram_height, jfloat parallelogram_angle_radian,
+ jfloat parallelogram_height, jfloat parallelogram_rotation_degrees,
  jfloat parallelogram_shear_factor) {
   return IntersectionNative_triangleParallelogramIntersects(
       triangle_p0_x, triangle_p0_y, triangle_p1_x, triangle_p1_y, triangle_p2_x,
       triangle_p2_y, parallelogram_center_x, parallelogram_center_y,
-      parallelogram_width, parallelogram_height, parallelogram_angle_radian,
+      parallelogram_width, parallelogram_height, parallelogram_rotation_degrees,
       parallelogram_shear_factor);
 }
 
@@ -149,29 +149,29 @@ JNI_METHOD(geometry, IntersectionNative, jboolean, boxParallelogramIntersects)
 (JNIEnv* env, jobject object, jfloat box_x_min, jfloat box_y_min,
  jfloat box_x_max, jfloat box_y_max, jfloat parallelogram_center_x,
  jfloat parallelogram_center_y, jfloat parallelogram_width,
- jfloat parallelogram_height, jfloat parallelogram_angle_radian,
+ jfloat parallelogram_height, jfloat parallelogram_rotation_degrees,
  jfloat parallelogram_shear_factor) {
   return IntersectionNative_boxParallelogramIntersects(
       box_x_min, box_y_min, box_x_max, box_y_max, parallelogram_center_x,
       parallelogram_center_y, parallelogram_width, parallelogram_height,
-      parallelogram_angle_radian, parallelogram_shear_factor);
+      parallelogram_rotation_degrees, parallelogram_shear_factor);
 }
 
 JNI_METHOD(geometry, IntersectionNative, jboolean,
            parallelogramParallelogramIntersects)
 (JNIEnv* env, jobject object, jfloat parallelogram_1_center_x,
  jfloat parallelogram_1_center_y, jfloat parallelogram_1_width,
- jfloat parallelogram_1_height, jfloat parallelogram_1_angle_in_radian,
+ jfloat parallelogram_1_height, jfloat parallelogram_1_rotation_degrees,
  jfloat parallelogram_1_shear_factor, jfloat parallelogram_2_center_x,
  jfloat parallelogram_2_center_y, jfloat parallelogram_2_width,
- jfloat parallelogram_2_height, jfloat parallelogram_2_angle_in_radian,
+ jfloat parallelogram_2_height, jfloat parallelogram_2_rotation_degrees,
  jfloat parallelogram_2_shear_factor) {
   return IntersectionNative_parallelogramParallelogramIntersects(
       parallelogram_1_center_x, parallelogram_1_center_y, parallelogram_1_width,
-      parallelogram_1_height, parallelogram_1_angle_in_radian,
+      parallelogram_1_height, parallelogram_1_rotation_degrees,
       parallelogram_1_shear_factor, parallelogram_2_center_x,
       parallelogram_2_center_y, parallelogram_2_width, parallelogram_2_height,
-      parallelogram_2_angle_in_radian, parallelogram_2_shear_factor);
+      parallelogram_2_rotation_degrees, parallelogram_2_shear_factor);
 }
 
 JNI_METHOD(geometry, IntersectionNative, jboolean, partitionedMeshVecIntersects)
@@ -253,7 +253,7 @@ JNI_METHOD(geometry, IntersectionNative, jboolean,
 (JNIEnv* env, jobject object, jlong partitioned_mesh_native_pointer,
  jfloat parallelogram_center_x, jfloat parallelogram_center_y,
  jfloat parallelogram_width, jfloat parallelogram_height,
- jfloat parallelogram_angle_radian, jfloat parallelogram_shear_factor,
+ jfloat parallelogram_rotation_degrees, jfloat parallelogram_shear_factor,
  jfloat parallelogram_to_partitionedMesh_transform_a,
  jfloat parallelogram_to_partitionedMesh_transform_b,
  jfloat parallelogram_to_partitionedMesh_transform_c,
@@ -263,7 +263,7 @@ JNI_METHOD(geometry, IntersectionNative, jboolean,
   return IntersectionNative_partitionedMeshParallelogramIntersects(
       partitioned_mesh_native_pointer, parallelogram_center_x,
       parallelogram_center_y, parallelogram_width, parallelogram_height,
-      parallelogram_angle_radian, parallelogram_shear_factor,
+      parallelogram_rotation_degrees, parallelogram_shear_factor,
       parallelogram_to_partitionedMesh_transform_a,
       parallelogram_to_partitionedMesh_transform_b,
       parallelogram_to_partitionedMesh_transform_c,

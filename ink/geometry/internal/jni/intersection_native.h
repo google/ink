@@ -42,7 +42,7 @@ bool IntersectionNative_vecBoxIntersects(float vec_x, float vec_y,
 bool IntersectionNative_vecParallelogramIntersects(
     float vec_x, float vec_y, float parallelogram_center_x,
     float parallelogram_center_y, float parallelogram_width,
-    float parallelogram_height, float parallelogram_angle_radian,
+    float parallelogram_height, float parallelogram_rotation_degrees,
     float parallelogram_shear_factor);
 
 bool IntersectionNative_segmentSegmentIntersects(
@@ -67,7 +67,7 @@ bool IntersectionNative_segmentParallelogramIntersects(
     float segment_start_x, float segment_start_y, float segment_end_x,
     float segment_end_y, float parallelogram_center_x,
     float parallelogram_center_y, float parallelogram_width,
-    float parallelogram_height, float parallelogram_angle_radian,
+    float parallelogram_height, float parallelogram_rotation_degrees,
     float parallelogram_shear_factor);
 
 bool IntersectionNative_triangleTriangleIntersects(
@@ -86,7 +86,7 @@ bool IntersectionNative_triangleParallelogramIntersects(
     float triangle_p1_y, float triangle_p2_x, float triangle_p2_y,
     float parallelogram_center_x, float parallelogram_center_y,
     float parallelogram_width, float parallelogram_height,
-    float parallelogram_angle_radian, float parallelogram_shear_factor);
+    float parallelogram_rotation_degrees, float parallelogram_shear_factor);
 
 bool IntersectionNative_boxBoxIntersects(float box_1_x_min, float box_1_y_min,
                                          float box_1_x_max, float box_1_y_max,
@@ -97,15 +97,15 @@ bool IntersectionNative_boxParallelogramIntersects(
     float box_x_min, float box_y_min, float box_x_max, float box_y_max,
     float parallelogram_center_x, float parallelogram_center_y,
     float parallelogram_width, float parallelogram_height,
-    float parallelogram_angle_radian, float parallelogram_shear_factor);
+    float parallelogram_rotation_degrees, float parallelogram_shear_factor);
 
 bool IntersectionNative_parallelogramParallelogramIntersects(
     float parallelogram_1_center_x, float parallelogram_1_center_y,
     float parallelogram_1_width, float parallelogram_1_height,
-    float parallelogram_1_angle_in_radian, float parallelogram_1_shear_factor,
+    float parallelogram_1_rotation_degrees, float parallelogram_1_shear_factor,
     float parallelogram_2_center_x, float parallelogram_2_center_y,
     float parallelogram_2_width, float parallelogram_2_height,
-    float parallelogram_2_angle_in_radian, float parallelogram_2_shear_factor);
+    float parallelogram_2_rotation_degrees, float parallelogram_2_shear_factor);
 
 bool IntersectionNative_partitionedMeshVecIntersects(
     int64_t partitioned_mesh_ptr, float vec_x, float vec_y, float a, float b,
@@ -129,7 +129,7 @@ bool IntersectionNative_partitionedMeshBoxIntersects(
 bool IntersectionNative_partitionedMeshParallelogramIntersects(
     int64_t partitioned_mesh_ptr, float parallelogram_center_x,
     float parallelogram_center_y, float parallelogram_width,
-    float parallelogram_height, float parallelogram_angle_radian,
+    float parallelogram_height, float parallelogram_rotation_degrees,
     float parallelogram_shear_factor, float a, float b, float c, float d,
     float e, float f);
 

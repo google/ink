@@ -76,7 +76,7 @@ float PartitionedMeshNative_boxCoverage(int64_t native_ptr, float x_min,
 
 float PartitionedMeshNative_parallelogramCoverage(
     int64_t native_ptr, float center_x, float center_y, float width,
-    float height, float angle_radian, float shear_factor, float a, float b,
+    float height, float rotation_degrees, float shear_factor, float a, float b,
     float c, float d, float e, float f);
 
 // other_ptr contains the pointer address of another PartitionedMesh.
@@ -97,7 +97,7 @@ bool PartitionedMeshNative_boxCoverageIsGreaterThan(
 
 bool PartitionedMeshNative_parallelogramCoverageIsGreaterThan(
     int64_t native_ptr, float center_x, float center_y, float width,
-    float height, float angle_radian, float shear_factor, float threshold,
+    float height, float rotation_degrees, float shear_factor, float threshold,
     float a, float b, float c, float d, float e, float f);
 
 bool PartitionedMeshNative_partitionedMeshCoverageIsGreaterThan(
