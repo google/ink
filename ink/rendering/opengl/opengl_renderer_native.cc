@@ -19,7 +19,9 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
+#include "absl/log/absl_check.h"
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
@@ -80,35 +82,36 @@ int64_t OpenGlRendererNative_create(
     bool has_stencil_buffer, int32_t framebuffer_color_encoding,
     void* texture_callback_pass_through,
     OpenGlNativeGetTextureFn get_texture_callback,
-    OpenGlNativeReleasePixelsFn release_pixels_callback,
     StatusNativeThrowFromStatusFn throw_from_status_callback) {
   std::shared_ptr<OpenGlTextureStore> texture_store;
   if (get_texture_callback != nullptr) {
     texture_store = std::make_shared<OpenGlTextureStore>(
-        [texture_callback_pass_through, get_texture_callback,
-         release_pixels_callback](
+        [texture_callback_pass_through, get_texture_callback](
             absl::string_view texture_id) -> std::optional<OpenGlTextureData> {
-          OpenGlNativeTextureResult result{};
           std::string id_str(texture_id);
+          OpenGlNativeTextureResult result{};
+          OpenGlTextureData data;
+          // This can't be a lambda capture since it needs to go through the C
+          // interface, so data.rgba8_pixels is passed through void*.
+          auto* pixels_ptr = &data.rgba8_pixels;
+          auto pixel_alloc_callback = [](void* pass_through,
+                                         int32_t size) -> uint8_t* {
+            ABSL_CHECK_NE(pass_through, nullptr);
+            ABSL_CHECK_GE(size, 0);
+            auto& pixels = *static_cast<decltype(pixels_ptr)>(pass_through);
+            pixels.resize(size);
+            return pixels.data();
+          };
           if (!get_texture_callback(texture_callback_pass_through,
-                                    id_str.c_str(), &result)) {
+                                    id_str.c_str(), &result, pixels_ptr,
+                                    pixel_alloc_callback)) {
             return std::nullopt;
           }
-          OpenGlTextureData data;
+
           data.gl_texture_id = result.gl_texture_id;
           data.width = result.width;
           data.height = result.height;
           data.is_premultiplied = result.is_premultiplied;
-          if (result.rgba8_pixels != nullptr && result.rgba8_byte_count > 0) {
-            data.rgba8_pixels.assign(
-                result.rgba8_pixels,
-                result.rgba8_pixels + result.rgba8_byte_count);
-          }
-          if (result.rgba8_pixels != nullptr &&
-              release_pixels_callback != nullptr) {
-            release_pixels_callback(texture_callback_pass_through,
-                                    result.rgba8_pixels);
-          }
           return data;
         });
   }

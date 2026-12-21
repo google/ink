@@ -43,24 +43,24 @@ typedef struct OpenGlNativeTextureResult {
   uint32_t gl_texture_id;
   int32_t width;
   int32_t height;
-  const uint8_t* rgba8_pixels;
-  int32_t rgba8_byte_count;
   bool is_premultiplied;
 } OpenGlNativeTextureResult;
+
+// Callback signature for allocating a pixel buffer of the given size in bytes.
+// `alloc_pass_through` is the opaque pointer registered alongside the callback.
+// `size` must be non-negative.
+typedef uint8_t* (*OpenGlNativeAllocPixelsFn)(void* alloc_pass_through,
+                                              int32_t size);
 
 // Callback signature for supplying texture metadata or pixel data for
 // `texture_id`. Populates `*out_result` and returns `true` if found; returns
 // `false` otherwise. `pass_through` is the opaque pointer registered alongside
-// the callback.
-typedef bool (*OpenGlNativeGetTextureFn)(void* pass_through,
-                                         const char* texture_id,
-                                         OpenGlNativeTextureResult* out_result);
-
-// Callback signature for releasing a non-null `rgba8_pixels` buffer returned by
-// `OpenGlNativeGetTextureFn`. `pass_through` is the opaque pointer registered
-// alongside the callback.
-typedef void (*OpenGlNativeReleasePixelsFn)(void* pass_through,
-                                            const uint8_t* pixels);
+// the callback. `alloc_pixels` is a callback for allocating the pixel buffer,
+// and `alloc_pass_through` is the pass-through pointer for that callback.
+typedef bool (*OpenGlNativeGetTextureFn)(
+    void* pass_through, const char* texture_id,
+    OpenGlNativeTextureResult* out_result, void* alloc_pass_through,
+    OpenGlNativeAllocPixelsFn alloc_pixels);
 
 // Creates a heap-allocated `ink::rendering::opengl::OpenGlRenderer` in the
 // currently bound OpenGL ES 3.0+ context, returning a raw pointer to it (or 0
@@ -75,22 +75,20 @@ typedef void (*OpenGlNativeReleasePixelsFn)(void* pass_through,
 //   invalid-argument error.
 // * `texture_callback_pass_through`: Opaque caller-owned pointer (for example,
 //   a Kotlin/Native `StableRef`) forwarded as `pass_through` to
-//   `get_texture_callback` and `release_pixels_callback` during draw calls. If
-//   non-null, it must remain valid until `OpenGlRendererNative_destroy`
-//   completes (or `OpenGlRendererNative_free` if `OpenGlRendererNative_destroy`
-//   is not called).
-// * `get_texture_callback` / `release_pixels_callback`: Optional lazy texture
-//   lookup hooks. Whenever `get_texture_callback` returns `true` with a
-//   non-null `out_result->rgba8_pixels`, the renderer copies
-//   `out_result->rgba8_byte_count` bytes (when `> 0`) and immediately invokes
-//   `release_pixels_callback` (if non-null) with
-//   `texture_callback_pass_through` and `out_result->rgba8_pixels`.
+//   `get_texture_callback` during draw calls. If non-null, it must remain valid
+//   until `OpenGlRendererNative_destroy` completes (or
+//   `OpenGlRendererNative_free` if `OpenGlRendererNative_destroy` is not
+//   called).
+// * `get_texture_callback`: Whenever `get_texture_callback` returns `true`
+//   populates `out_result` with texture metadata. Takes a pixel allocation
+//   callback and pass-through parameter for allocating a pixel buffer. When
+//   needed, that function is called passing it the pass-through pointer and the
+//   size in bytes of the required buffer.
 int64_t OpenGlRendererNative_create(
     void* throw_from_status_pass_through, int32_t sample_count,
     bool has_stencil_buffer, int32_t framebuffer_color_encoding,
     void* texture_callback_pass_through,
     OpenGlNativeGetTextureFn get_texture_callback,
-    OpenGlNativeReleasePixelsFn release_pixels_callback,
     StatusNativeThrowFromStatusFn throw_from_status_callback);
 
 // Draws an `InProgressStroke` into the currently bound framebuffer.
