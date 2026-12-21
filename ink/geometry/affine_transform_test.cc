@@ -15,6 +15,7 @@
 #include "ink/geometry/affine_transform.h"
 
 #include <array>
+#include <cmath>
 #include <optional>
 
 #include "gmock/gmock.h"
@@ -775,6 +776,103 @@ TEST(AffineTransformTest, ApplyPointLikeQuad) {
   EXPECT_THAT(skewy_corners[1], PointNear({4.0f, 11.0f}, 0.0001f));
   EXPECT_THAT(skewy_corners[2], PointNear({4.0f, 11.0f}, 0.0001f));
   EXPECT_THAT(skewy_corners[3], PointNear({4.0f, 11.0f}, 0.0001f));
+}
+
+TEST(AffineTransformTest, ApplyScaleXZeroToUprightRect) {
+  Rect upright = Rect::FromCenterAndDimensions({2.0f, 3.0f}, 6.0f, 8.0f);
+  EXPECT_THAT(AffineTransform::ScaleX(0.0f).Apply(upright),
+              QuadEq(Quad::FromCenterAndDimensions({0.0f, 3.0f}, 0.0f, 8.0f)));
+}
+
+TEST(AffineTransformTest, ApplyScaleXZeroAndFlipYToUprightRect) {
+  // Collapsing the width axis preserves the height extent and exact corner
+  // order even when the height axis is flipped.
+  Rect upright = Rect::FromCenterAndDimensions({2.0f, 3.0f}, 6.0f, 8.0f);
+  AffineTransform flip_y = AffineTransform::Scale(0.0f, -1.0f);
+  Quad flipped = flip_y.Apply(upright);
+  EXPECT_THAT(flipped, QuadNear(Quad::FromCenterDimensionsAndRotation(
+                                    {0.0f, -3.0f}, 0.0f, 8.0f, kHalfTurn),
+                                1e-5f));
+  std::array<Point, 4> upright_corners = upright.Corners();
+  std::array<Point, 4> flipped_corners = flipped.Corners();
+  for (int i = 0; i < 4; ++i) {
+    EXPECT_THAT(flipped_corners[i],
+                PointNear(flip_y.Apply(upright_corners[i]), 1e-5f));
+  }
+}
+
+TEST(AffineTransformTest, ApplyScaleXZeroToNegativeHeightQuad) {
+  // Negative-height quad preserves exact corner order when width collapses.
+  Quad neg_height = Quad::FromCenterAndDimensions({1.0f, 2.0f}, 4.0f, -6.0f);
+  Quad neg_collapsed = AffineTransform::ScaleX(0.0f).Apply(neg_height);
+  for (int i = 0; i < 4; ++i) {
+    EXPECT_THAT(
+        neg_collapsed.Corners()[i],
+        PointNear(AffineTransform::ScaleX(0.0f).Apply(neg_height.Corners()[i]),
+                  1e-5f));
+  }
+}
+
+TEST(AffineTransformTest, ApplyScaleXZeroToZeroWidthRotatedQuad) {
+  // Zero-width quad under a rank-1 transform keeps only its height axis (and
+  // does not include the synthetic unit width axis).
+  Quad zero_width_rotated = Quad::FromCenterDimensionsAndRotation(
+      {4.0f, 1.0f}, 0.0f, 4.0f * std::sqrt(2.0f), kQuarterTurn / 2);
+  EXPECT_THAT(
+      AffineTransform::ScaleX(0.0f).Apply(zero_width_rotated),
+      QuadNear(Quad::FromCenterAndDimensions({0.0f, 1.0f}, 0.0f, 4.0f), 1e-5f));
+}
+
+TEST(AffineTransformTest, ApplyRankOneTransformToZeroHeightQuad) {
+  // Zero-height quads keep only their width axis.
+  Quad zero_height_upright =
+      Quad::FromCenterAndDimensions({4.0f, 1.0f}, 6.0f, 0.0f);
+  EXPECT_THAT(AffineTransform::ScaleY(0.0f).Apply(zero_height_upright),
+              QuadEq(Quad::FromCenterAndDimensions({4.0f, 0.0f}, 6.0f, 0.0f)));
+  Quad zero_height_rotated = Quad::FromCenterDimensionsAndRotation(
+      {4.0f, 1.0f}, 4.0f * std::sqrt(2.0f), 0.0f, kQuarterTurn / 2);
+  EXPECT_THAT(AffineTransform::ScaleX(0.0f).Apply(zero_height_rotated),
+              QuadNear(Quad::FromCenterDimensionsAndRotation(
+                           {0.0f, 1.0f}, 4.0f, 0.0f, kQuarterTurn),
+                       1e-5f));
+}
+
+TEST(AffineTransformTest, ApplyScaleXZeroToRotatedQuad) {
+  // Rotated quad under ScaleX(0) maps both semi-axes onto the same line; the
+  // result spans the combined extent `2 * (|u_axis| + |v_axis|)`.
+  Quad rotated = Quad::FromCenterDimensionsAndRotation(
+      {0.0f, 0.0f}, 2.0f * std::sqrt(2.0f), 4.0f * std::sqrt(2.0f),
+      kQuarterTurn / 2);
+  Quad rotated_collapsed = AffineTransform::ScaleX(0.0f).Apply(rotated);
+  EXPECT_THAT(rotated_collapsed,
+              QuadNear(Quad::FromCenterDimensionsAndRotation(
+                           {0.0f, 0.0f}, 6.0f, 0.0f, kQuarterTurn),
+                       1e-5f));
+}
+
+TEST(AffineTransformTest, ApplyRankOneTransformWithAntiparallelAxes) {
+  // Antiparallel transformed semi-axes also span `±(|u_axis| + |v_axis|)`.
+  AffineTransform antiparallel(1.0f, -1.0f, 0.0f, 2.0f, -2.0f, 0.0f);
+  Quad base = Quad::FromCenterAndDimensions({0.0f, 0.0f}, 4.0f, 6.0f);
+  Quad antiparallel_collapsed = antiparallel.Apply(base);
+  std::array<Point, 4> antiparallel_corners = antiparallel_collapsed.Corners();
+  EXPECT_THAT(antiparallel_corners[0], PointNear({-5.0f, -10.0f}, 1e-5f));
+  EXPECT_THAT(antiparallel_corners[1], PointNear({5.0f, 10.0f}, 1e-5f));
+  EXPECT_THAT(antiparallel_corners[2], PointNear({5.0f, 10.0f}, 1e-5f));
+  EXPECT_THAT(antiparallel_corners[3], PointNear({-5.0f, -10.0f}, 1e-5f));
+}
+
+TEST(AffineTransformTest, ApplySingularTransformCollapsingToPoint) {
+  // Point-like quad under a rank-1 transform and general quad under a rank-0
+  // transform both produce a 0x0 quad at the transformed center.
+  Quad point_like = Quad::FromCenterDimensionsRotationAndSkew(
+      {2.0f, 3.0f}, 0.0f, 0.0f, kQuarterTurn, 0.5f);
+  EXPECT_THAT(AffineTransform::ScaleX(0.0f).Apply(point_like),
+              QuadEq(Quad::FromCenterAndDimensions({0.0f, 3.0f}, 0.0f, 0.0f)));
+  Quad general = Quad::FromCenterDimensionsRotationAndSkew(
+      {2.0f, 3.0f}, 6.0f, 8.0f, kQuarterTurn, 0.5f);
+  EXPECT_THAT(AffineTransform::Scale(0.0f).Apply(general),
+              QuadEq(Quad::FromCenterAndDimensions({0.0f, 0.0f}, 0.0f, 0.0f)));
 }
 
 TEST(AffineTransformTest, FindSegmentSimpleTransforms) {

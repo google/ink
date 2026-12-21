@@ -81,16 +81,38 @@ Quad AffineTransform::Apply(const Quad& q) const {
   u = ApplyAffineTransformToVec(*this, u);
   v = ApplyAffineTransformToVec(*this, v);
 
+  float u_cross_v = Vec::Determinant(u, v);
+  // Handle singular transforms (or underflow) where the axes are collinear.
+  if (u_cross_v == 0) {
+    // Discard the synthetic unit/orthogonal axes used above for zero-width or
+    // zero-height quads.
+    Vec u_axis = q.Width() == 0 ? Vec{0, 0} : u;
+    Vec v_axis = q.Height() == 0 ? Vec{0, 0} : v;
+    if (u_axis == Vec{0, 0}) {
+      if (v_axis == Vec{0, 0}) {
+        return Quad::FromCenterAndDimensions(new_center, 0, 0);
+      }
+      // Rotate by -kQuarterTurn so the height axis aligns with `v_axis` and
+      // preserves the exact 4-corner order.
+      return Quad::FromCenterDimensionsAndRotation(
+          new_center, 0, 2 * v_axis.Magnitude(),
+          v_axis.Direction() - kQuarterTurn);
+    }
+    // `u_axis` and `v_axis` are collinear, so the transformed quad spans the
+    // segment `new_center ± (|u_axis| + |v_axis|) * unit(u_axis)`.
+    return Quad::FromCenterDimensionsAndRotation(
+        new_center, 2 * (u_axis.Magnitude() + v_axis.Magnitude()), 0,
+        u_axis.Direction());
+  }
+
   float u_magnitude = u.Magnitude();
   float u_dot_v = Vec::DotProduct(u, v);
-  float u_cross_v = Vec::Determinant(u, v);
 
   float new_width = q.Width() == 0 ? 0 : 2 * u_magnitude;
-  float new_height =
-      q.Height() == 0 || u_cross_v == 0 ? 0 : 2 * u_cross_v / u_magnitude;
+  float new_height = q.Height() == 0 ? 0 : 2 * u_cross_v / u_magnitude;
 
   Angle new_rotation = u.Direction();
-  float new_shear = u_cross_v == 0 ? 0 : u_dot_v / u_cross_v;
+  float new_shear = u_dot_v / u_cross_v;
 
   return Quad::FromCenterDimensionsRotationAndSkew(
       new_center, new_width, new_height, new_rotation, new_shear);
