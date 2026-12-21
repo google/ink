@@ -30,6 +30,7 @@
 #include "ink/storage/brush.h"
 #include "ink/storage/internal/jni/brush_family_serialization_native_helper.h"
 #include "ink/storage/internal/jni/byte_array_native_helper.h"
+#include "ink/storage/internal/jni/storage_types_native.h"
 #include "ink/storage/proto/brush.pb.h"
 #include "ink/storage/proto/brush_family.pb.h"
 
@@ -77,10 +78,8 @@ int64_t BrushFamilySerializationNative_createFromProto(
     void* throw_from_status_pass_through, void* on_decode_texture_pass_through,
     const int8_t* byte_array, int size, int max_version,
     StatusNativeThrowFromStatusFn throw_from_status_callback,
-    const char* (*on_decode_texture_callback)(void* pass_through,
-                                              const char* encoded_id,
-                                              const int8_t* bitmap,
-                                              int bitmap_size)) {
+    BrushFamilySerializationNativeOnDecodeTextureFn
+        on_decode_texture_callback) {
   ink::proto::BrushFamily brush_family_proto;
   if (!ParseBrushFamilyProtoFromByteArray(
           throw_from_status_pass_through, byte_array, size,
@@ -105,7 +104,7 @@ int8_t* BrushFamilySerializationNative_encode(
     const char** texture_ids, const int8_t** bitmaps, const int* bitmap_lengths,
     int num_textures, const char** encoded_texture_id_map_keys,
     const char** encoded_texture_id_map_values, int encoded_texture_id_map_size,
-    int8_t* (*alloc_native_array_callback)(void* pass_through, int size)) {
+    StorageNativeAllocByteArrayFn alloc_native_array_callback) {
   TextureBitmapProvider texture_bitmap_provider =
       TextureBitmapProviderFromNativeArrays(texture_ids, bitmaps,
                                             bitmap_lengths, num_textures);
@@ -128,7 +127,7 @@ int8_t* BrushFamilySerializationNative_encodeMultiple(
     const int* bitmap_lengths, int num_textures,
     const char** encoded_texture_id_map_keys,
     const char** encoded_texture_id_map_values, int encoded_texture_id_map_size,
-    int8_t* (*alloc_native_array_callback)(void* pass_through, int size)) {
+    StorageNativeAllocByteArrayFn alloc_native_array_callback) {
   TextureBitmapProvider texture_bitmap_provider =
       TextureBitmapProviderFromNativeArrays(texture_ids, bitmaps,
                                             bitmap_lengths, num_textures);
@@ -154,10 +153,8 @@ int64_t MultipleBrushFamiliesNative_createFromProto(
     void* throw_from_status_pass_through, void* on_decode_texture_pass_through,
     const int8_t* byte_array, int size, int max_version,
     StatusNativeThrowFromStatusFn throw_from_status_callback,
-    const char* (*on_decode_texture_callback)(void* pass_through,
-                                              const char* encoded_id,
-                                              const int8_t* bitmap,
-                                              int bitmap_size)) {
+    BrushFamilySerializationNativeOnDecodeTextureFn
+        on_decode_texture_callback) {
   ink::proto::BrushFamily brush_family_proto;
   if (!ParseBrushFamilyProtoFromByteArray(
           throw_from_status_pass_through, byte_array, size,

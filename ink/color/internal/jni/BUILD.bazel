@@ -18,6 +18,24 @@ package(
     default_visibility = ["//ink:__subpackages__"],
 )
 
+filegroup(
+    name = "cinterop_headers",
+    srcs = glob(["*_native.h"]),
+)
+
+cc_library(
+    name = "color_types_native",
+    hdrs = ["color_types_native.h"],
+)
+
+cc_library(
+    name = "cinterop",
+    tags = ["keep_dep"],
+    deps = [
+        ":color_types_native",
+    ],
+)
+
 cc_library(
     name = "color_jni_helper",
     srcs = ["color_jni_helper.cc"],
@@ -41,6 +59,7 @@ cc_library(
     srcs = ["color_native_helper.cc"],
     hdrs = ["color_native_helper.h"],
     deps = [
+        ":color_types_native",
         "//ink/color",
         "//ink/color:color_space",
     ],

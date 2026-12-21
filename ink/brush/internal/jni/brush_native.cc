@@ -23,6 +23,7 @@
 #include "ink/color/color.h"
 #include "ink/color/color_space.h"
 #include "ink/color/internal/jni/color_native_helper.h"
+#include "ink/color/internal/jni/color_types_native.h"
 #include "ink/jni/internal/native_object_helper.h"
 #include "ink/jni/internal/status_native.h"
 
@@ -63,9 +64,8 @@ void BrushNative_free(int64_t native_pointer) {
 
 int64_t BrushNative_computeComposeColorLong(
     void* compose_color_long_pass_through, int64_t native_pointer,
-    int64_t (*compose_color_long_from_components_callback)(void*, int, float,
-                                                           float, float,
-                                                           float)) {
+    ColorNativeComposeColorLongFromComponentsFn
+        compose_color_long_from_components_callback) {
   return ComputeColorLong(compose_color_long_pass_through,
                           CastToObject<Brush>(native_pointer).GetColor(),
                           compose_color_long_from_components_callback);

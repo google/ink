@@ -18,13 +18,14 @@
 #include <cstdint>
 
 #include "ink/color/color.h"
+#include "ink/color/internal/jni/color_types_native.h"
 
 namespace ink::native {
 
 int64_t ComputeColorLong(
     void* compose_color_long_pass_through, const Color& color,
-    int64_t (*compute_compose_color_long_from_components_callback)(
-        void*, int, float, float, float, float));
+    ColorNativeComposeColorLongFromComponentsFn
+        compute_compose_color_long_from_components_callback);
 
 }  // namespace ink::native
 
