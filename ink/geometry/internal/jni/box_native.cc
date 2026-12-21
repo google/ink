@@ -14,40 +14,36 @@
 
 #include "ink/geometry/internal/jni/box_native.h"
 
+#include "ink/geometry/box.h"
 #include "ink/geometry/internal/jni/geometry_types_native.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 
+using ::ink::Box;
 using ::ink::Point;
-using ::ink::Rect;
 
 extern "C" {
 
-GeometryNative_Vec BoxNative_createCenter(float rect_x_min, float rect_y_min,
-                                          float rect_x_max, float rect_y_max) {
-  Rect rect =
-      Rect::FromTwoPoints({rect_x_min, rect_y_min}, {rect_x_max, rect_y_max});
-  Point center = rect.Center();
+GeometryNative_Vec BoxNative_createCenter(float box_x_min, float box_y_min,
+                                          float box_x_max, float box_y_max) {
+  Box box = Box::FromTwoPoints({box_x_min, box_y_min}, {box_x_max, box_y_max});
+  Point center = box.Center();
   return {center.x, center.y};
 }
 
-bool BoxNative_containsPoint(float rect_x_min, float rect_y_min,
-                             float rect_x_max, float rect_y_max, float point_x,
-                             float point_y) {
-  Rect rect =
-      Rect::FromTwoPoints({rect_x_min, rect_y_min}, {rect_x_max, rect_y_max});
-  return rect.Contains(Point{point_x, point_y});
+bool BoxNative_containsPoint(float box_x_min, float box_y_min, float box_x_max,
+                             float box_y_max, float point_x, float point_y) {
+  Box box = Box::FromTwoPoints({box_x_min, box_y_min}, {box_x_max, box_y_max});
+  return box.Contains(Point{point_x, point_y});
 }
 
-bool BoxNative_containsBox(float rect_x_min, float rect_y_min, float rect_x_max,
-                           float rect_y_max, float other_x_min,
+bool BoxNative_containsBox(float box_x_min, float box_y_min, float box_x_max,
+                           float box_y_max, float other_x_min,
                            float other_y_min, float other_x_max,
                            float other_y_max) {
-  Rect rect =
-      Rect::FromTwoPoints({rect_x_min, rect_y_min}, {rect_x_max, rect_y_max});
-  Rect other_rect = Rect::FromTwoPoints({other_x_min, other_y_min},
-                                        {other_x_max, other_y_max});
-  return rect.Contains(other_rect);
+  Box box = Box::FromTwoPoints({box_x_min, box_y_min}, {box_x_max, box_y_max});
+  Box other_box = Box::FromTwoPoints({other_x_min, other_y_min},
+                                     {other_x_max, other_y_max});
+  return box.Contains(other_box);
 }
 
 }  // extern "C"

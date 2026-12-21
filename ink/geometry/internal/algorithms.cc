@@ -24,12 +24,12 @@
 #include "absl/log/absl_check.h"
 #include "absl/types/span.h"
 #include "ink/geometry/affine_transform.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/envelope.h"
 #include "ink/geometry/internal/intersects_internal.h"
 #include "ink/geometry/mesh.h"
 #include "ink/geometry/mutable_mesh.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
 #include "ink/geometry/vec.h"
@@ -191,7 +191,7 @@ std::optional<Point> SegmentIntersection(const Segment& a, const Segment& b) {
 }
 
 Segment CalculateCollapsedSegment(
-    absl::Span<const Mesh> meshes, const Rect& bounds,
+    absl::Span<const Mesh> meshes, const Box& bounds,
     const AffineTransform& non_invertible_transform) {
   ABSL_DCHECK(!non_invertible_transform.Inverse().has_value());
 
@@ -217,7 +217,7 @@ Segment CalculateCollapsedSegment(
   float max_value = -std::numeric_limits<float>::infinity();
   for (const Mesh& mesh : meshes) {
     ABSL_DCHECK(mesh.Bounds().IsEmpty() ||
-                bounds.Contains(*mesh.Bounds().AsRect()));
+                bounds.Contains(*mesh.Bounds().AsBox()));
     for (uint32_t t_idx = 0; t_idx < mesh.TriangleCount(); ++t_idx) {
       for (uint32_t v_idx : mesh.TriangleIndices(t_idx)) {
         Point transformed_vertex =

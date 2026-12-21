@@ -22,12 +22,12 @@
 #include <vector>
 
 #include "absl/types/span.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/distance.h"
 #include "ink/geometry/envelope.h"
 #include "ink/geometry/internal/algorithms.h"
 #include "ink/geometry/internal/static_rtree.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 
 namespace ink::geometry_internal {
@@ -89,8 +89,8 @@ PolylineData CreateNewPolylineData(absl::Span<const Point> points) {
 
 // function for use in rtree traversals.
 auto segment_bounds = [](SegmentBundle segment_data) {
-  return Rect::FromTwoPoints(segment_data.segment.start,
-                             segment_data.segment.end);
+  return Box::FromTwoPoints(segment_data.segment.start,
+                            segment_data.segment.end);
 };
 
 void FindFirstAndLastIntersections(
@@ -105,8 +105,8 @@ void FindFirstAndLastIntersections(
     // intersect each other.
     SegmentBundle current_segment_bundle = polyline.segments[i];
     rtree.VisitIntersectedElements(
-        Rect::FromTwoPoints(current_segment_bundle.segment.start,
-                            current_segment_bundle.segment.end),
+        Box::FromTwoPoints(current_segment_bundle.segment.start,
+                           current_segment_bundle.segment.end),
         [&earliest_intersected_segment, &earliest_intersection_ratios,
          &current_segment_bundle, &polyline](SegmentBundle other_segment) {
           // Only check segments that are after the next segment.
@@ -169,8 +169,8 @@ void FindFirstAndLastIntersections(
     // index -1.
     SegmentBundle current_segment_bundle = polyline.segments[i];
     rtree.VisitIntersectedElements(
-        Rect::FromTwoPoints(current_segment_bundle.segment.start,
-                            current_segment_bundle.segment.end),
+        Box::FromTwoPoints(current_segment_bundle.segment.start,
+                           current_segment_bundle.segment.end),
         [&polyline, &largest_intersection_ratio,
          &current_segment_bundle](SegmentBundle other_segment) {
           // Only check segments that are before the preceding segment.
@@ -305,9 +305,9 @@ void FindBestEndpointConnections(
   // find the first endpoint connections first
   Point first_point = polyline.segments.front().segment.start;
   rtree.VisitIntersectedElements(
-      Rect::FromCenterAndDimensions(first_point,
-                                    polyline.max_connection_distance * 2,
-                                    polyline.max_connection_distance * 2),
+      Box::FromCenterAndDimensions(first_point,
+                                   polyline.max_connection_distance * 2,
+                                   polyline.max_connection_distance * 2),
       [&first_point, &polyline, &best_first_point_connection,
        &best_first_point_connection_length](SegmentBundle current_segment) {
         float distance = ink::Distance(first_point, current_segment.segment);
@@ -341,9 +341,9 @@ void FindBestEndpointConnections(
   // find the last endpoint connections first
   Point last_point = polyline.segments.back().segment.end;
   rtree.VisitIntersectedElements(
-      Rect::FromCenterAndDimensions(last_point,
-                                    polyline.max_connection_distance * 2,
-                                    polyline.max_connection_distance * 2),
+      Box::FromCenterAndDimensions(last_point,
+                                   polyline.max_connection_distance * 2,
+                                   polyline.max_connection_distance * 2),
       [&last_point, &polyline, &best_last_point_connection,
        &best_last_point_connection_length](SegmentBundle current_segment) {
         float distance = ink::Distance(last_point, current_segment.segment);
@@ -472,7 +472,7 @@ std::vector<Point> CreateClosedShape(absl::Span<const Point> points) {
   Envelope envelope;
   envelope.Add(points);
   polyline.max_straight_line_distance =
-      std::hypot(envelope.AsRect()->Width(), envelope.AsRect()->Height());
+      std::hypot(envelope.AsBox()->Width(), envelope.AsBox()->Height());
 
   polyline.min_walk_distance =
       polyline.total_walk_distance * kTotalWalkDistanceToMinWalkDistanceRatio;

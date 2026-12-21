@@ -19,16 +19,16 @@
 #include <optional>
 #include <string>
 
+#include "ink/geometry/box.h"
 #include "ink/geometry/parallelogram.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
 
 namespace ink {
 
 // This class represents the minimum bounding rectangle of zero or more objects.
-// It is effectively a wrapper around a std::optional<Rect>, with convenience
+// It is effectively a wrapper around a std::optional<Box>, with convenience
 // functions for expanding to include other objects.
 class Envelope {
  public:
@@ -39,7 +39,7 @@ class Envelope {
   explicit Envelope(Point p) { Add(p); }
   explicit Envelope(const Segment& s) { Add(s); }
   explicit Envelope(const Triangle& t) { Add(t); }
-  explicit Envelope(const Rect& r) { Add(r); }
+  explicit Envelope(const Box& r) { Add(r); }
   explicit Envelope(const Parallelogram& p) { Add(p); }
 
   // Constructs an envelope from the bounds of the objects in the
@@ -70,19 +70,19 @@ class Envelope {
   // Returns the accumulated bounding rectangle of the objects that have been
   // added to the envelope since it was constructed or reset, or std::nullopt
   // if no objects have been added.
-  const std::optional<Rect>& AsRect() const { return rect_; }
+  const std::optional<Box>& AsBox() const { return box_; }
 
   // Returns true if the envelope is empty. This is equivalent to:
   //   !envelope.Bounds().has_value();
-  bool IsEmpty() const { return !rect_.has_value(); }
+  bool IsEmpty() const { return !box_.has_value(); }
 
   // Clears the accumulated bounding rectangle.
-  void Reset() { rect_ = std::nullopt; }
+  void Reset() { box_ = std::nullopt; }
 
   // Expands the accumulated bounding rectangle (if necessary) such that it also
   // contains the given object.
   void Add(Point p);
-  void Add(const Rect& r);
+  void Add(const Box& r);
   void Add(const Segment& s);
   void Add(const Triangle& t);
   void Add(const Parallelogram& p);
@@ -113,7 +113,7 @@ class Envelope {
  private:
   std::string ToFormattedString() const;
 
-  std::optional<Rect> rect_ = std::nullopt;
+  std::optional<Box> box_ = std::nullopt;
 };
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -122,49 +122,49 @@ class Envelope {
 
 inline void Envelope::Add(Point p) {
   if (IsEmpty()) {
-    rect_ = Rect::FromCenterAndDimensions(p, 0, 0);
+    box_ = Box::FromCenterAndDimensions(p, 0, 0);
   } else {
-    rect_->Join(p);
+    box_->Join(p);
   }
 }
 
 inline void Envelope::Add(const Segment& s) {
   if (IsEmpty()) {
-    rect_ = Rect::FromTwoPoints(s.start, s.end);
+    box_ = Box::FromTwoPoints(s.start, s.end);
   } else {
-    rect_->Join(s.start);
-    rect_->Join(s.end);
+    box_->Join(s.start);
+    box_->Join(s.end);
   }
 }
 
 inline void Envelope::Add(const Triangle& t) {
   if (IsEmpty()) {
-    rect_ = Rect::FromTwoPoints(t.p0, t.p1);
-    rect_->Join(t.p2);
+    box_ = Box::FromTwoPoints(t.p0, t.p1);
+    box_->Join(t.p2);
   } else {
-    rect_->Join(t.p0);
-    rect_->Join(t.p1);
-    rect_->Join(t.p2);
+    box_->Join(t.p0);
+    box_->Join(t.p1);
+    box_->Join(t.p2);
   }
 }
 
-inline void Envelope::Add(const Rect& r) {
+inline void Envelope::Add(const Box& r) {
   if (IsEmpty()) {
-    rect_ = r;
+    box_ = r;
   } else {
-    rect_->Join(r);
+    box_->Join(r);
   }
 }
 
 inline void Envelope::Add(const Parallelogram& p) {
   std::array<Point, 4> corners = p.Corners();
   if (IsEmpty()) {
-    rect_ = Rect::FromTwoPoints(corners[0], corners[1]);
-    rect_->Join(corners[2]);
-    rect_->Join(corners[3]);
+    box_ = Box::FromTwoPoints(corners[0], corners[1]);
+    box_->Join(corners[2]);
+    box_->Join(corners[3]);
   } else {
     for (Point p : corners) {
-      rect_->Join(p);
+      box_->Join(p);
     }
   }
 }
@@ -174,9 +174,9 @@ inline void Envelope::Add(const Envelope& e) {
     return;
   }
   if (IsEmpty()) {
-    rect_ = e.AsRect();
+    box_ = e.AsBox();
   } else {
-    rect_->Join(e.AsRect().value());
+    box_->Join(e.AsBox().value());
   }
 }
 

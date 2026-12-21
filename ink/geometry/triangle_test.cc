@@ -19,9 +19,9 @@
 #include "gtest/gtest.h"
 #include "fuzztest/fuzztest.h"
 #include "absl/strings/str_cat.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/fuzz_domains.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 
 namespace ink {
@@ -192,7 +192,7 @@ FUZZ_TEST(TriangleTest, TriangleContainsItsCorners)
     .WithDomains(
         // This currently doesn't work for Triangles with extreme corner
         // positions, due to float overflow.
-        TriangleInRect(Rect::FromCenterAndDimensions(kOrigin, 1e19f, 1e19f)));
+        TriangleInBox(Box::FromCenterAndDimensions(kOrigin, 1e19f, 1e19f)));
 
 TEST(TriangleTest, GetEdge) {
   Triangle triangle{{1, 2}, {3, 4}, {5, 6}};

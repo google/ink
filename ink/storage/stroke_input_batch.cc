@@ -23,7 +23,7 @@
 #include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
 #include "ink/geometry/angle.h"
-#include "ink/geometry/rect.h"
+#include "ink/geometry/box.h"
 #include "ink/storage/input_batch.h"
 #include "ink/storage/proto/coded_numeric_run.pb.h"
 #include "ink/storage/proto/stroke_input_batch.pb.h"
@@ -112,8 +112,8 @@ void EncodeStrokeInputBatch(const StrokeInputBatch& input_batch,
   }
   // Determine the envelope for the input positions and the maximum input time
   // value.
-  Rect stroke_space_bounds =
-      Rect::FromCenterAndDimensions(input_batch.First().position, 0, 0);
+  Box stroke_space_bounds =
+      Box::FromCenterAndDimensions(input_batch.First().position, 0, 0);
   float elapsed_time_seconds_max = 0.0f;
   for (auto input : input_batch) {
     stroke_space_bounds.Join(input.position);

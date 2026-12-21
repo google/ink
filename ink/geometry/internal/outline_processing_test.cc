@@ -20,17 +20,17 @@
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "fuzztest/fuzztest.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/fuzz_domains.h"
 #include "ink/geometry/internal/test_matchers.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/triangle.h"
 
 namespace ink::geometry_internal {
 namespace {
 
 constexpr float kFloatTolerance = 1e-6f;
-constexpr auto FromTwoPoints = Rect::FromTwoPoints;
+constexpr auto FromTwoPoints = Box::FromTwoPoints;
 
 TEST(ComputeOutlineTest, BasicTriangle) {
   //         C
@@ -378,7 +378,7 @@ TEST(IntersectionTests, PointAndPolygonWithHole) {
   EXPECT_FALSE(Intersects(outline, Point{2, 13}));
 }
 
-TEST(IntersectionTests, RectAndTriangle) {
+TEST(IntersectionTests, BoxAndTriangle) {
   //         C
   //        / \
   //       /   \
@@ -412,11 +412,11 @@ TEST(IntersectionTests, RectAndTriangle) {
   // Touching vertex C.
   EXPECT_TRUE(Intersects(outline, FromTwoPoints({2, 4}, {4, 6})));
 
-  // Rect completely contains the triangle.
+  // Box completely contains the triangle.
   EXPECT_TRUE(Intersects(outline, FromTwoPoints({-1, -1}, {7, 5})));
 }
 
-TEST(IntersectionTests, RectAndPolygonWithHole) {
+TEST(IntersectionTests, BoxAndPolygonWithHole) {
   //         D-------------------C
   //         |                   |
   //         |      H-----I      |
@@ -451,18 +451,18 @@ TEST(IntersectionTests, RectAndPolygonWithHole) {
   EXPECT_TRUE(Intersects(outline, FromTwoPoints({1, -2}, {3, 0})));
   // Touching from the right, overlapping polygon's right boundary.
   EXPECT_TRUE(Intersects(outline, FromTwoPoints({14, 2}, {16, 5})));
-  // Rect's top boundary contained in polygon's bottom boundary.
+  // Box's top boundary contained in polygon's bottom boundary.
   EXPECT_TRUE(Intersects(outline, FromTwoPoints({-2, -5}, {16, 0})));
-  // Rect's right boundary contains polygon's left boundary.
+  // Box's right boundary contains polygon's left boundary.
   EXPECT_TRUE(Intersects(outline, FromTwoPoints({-5, -2}, {0, 8})));
-  // Rect's left boundary contains polygon's right boundary.
+  // Box's left boundary contains polygon's right boundary.
   EXPECT_TRUE(Intersects(outline, FromTwoPoints({14, -2}, {18, 15})));
   // Touching at a single vertex (0, 0).
   EXPECT_TRUE(Intersects(outline, FromTwoPoints({-2, -2}, {0, 0})));
 
-  // Rect completely covers the hole.
+  // Box completely covers the hole.
   EXPECT_TRUE(Intersects(outline, FromTwoPoints({6, 5}, {11, 10})));
-  // Rect completely contains the outer polygon.
+  // Box completely contains the outer polygon.
   EXPECT_TRUE(Intersects(outline, FromTwoPoints({-1, -1}, {15, 13})));
 }
 

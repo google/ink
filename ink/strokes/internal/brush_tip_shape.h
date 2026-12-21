@@ -18,9 +18,9 @@
 #include <utility>
 
 #include "absl/types/span.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/internal/circle.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/vec.h"
 #include "ink/strokes/internal/brush_tip_state.h"
 #include "ink/strokes/internal/extrusion_points.h"
@@ -148,8 +148,8 @@ class BrushTipShape {
   // the positive z-axis.
   int GetNextPerimeterIndexCw(int index) const;
 
-  // Returns the minimum bounding rectangle of the `BrushTipShape`.
-  Rect Bounds() const;
+  // Returns the minimum bounding box of the `BrushTipShape`.
+  Box Bounds() const;
 
  private:
   Point center_;

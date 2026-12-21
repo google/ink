@@ -6,9 +6,9 @@
 #include "absl/container/inlined_vector.h"
 #include "absl/log/absl_check.h"
 #include "absl/types/span.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/distance.h"
 #include "ink/geometry/internal/circle.h"
-#include "ink/geometry/rect.h"
 #include "ink/strokes/internal/brush_tip_shape.h"
 #include "ink/strokes/internal/brush_tip_state.h"
 #include "ink/strokes/internal/rounded_polygon.h"
@@ -99,8 +99,8 @@ BrushTipExtrusion::TangentQuality EvaluateTangentQualityInternal(
   // In order to avoid false-negatives from `RoundedPolygon::ContainsCircle` due
   // to floating-point precision issues, we test containment using a small
   // tolerance.
-  Rect first_bounds = first.Bounds();
-  Rect second_bounds = second.Bounds();
+  Box first_bounds = first.Bounds();
+  Box second_bounds = second.Bounds();
   float max_absolute_coordinate = std::max(
       {std::abs(first_bounds.XMin()), std::abs(first_bounds.XMax()),
        std::abs(first_bounds.YMin()), std::abs(first_bounds.YMax()),

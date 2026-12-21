@@ -17,11 +17,11 @@
 #include "gtest/gtest.h"
 #include "ink/geometry/affine_transform.h"
 #include "ink/geometry/angle.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/mesh_test_helpers.h"
 #include "ink/geometry/parallelogram.h"
 #include "ink/geometry/partitioned_mesh.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
 
@@ -132,34 +132,34 @@ TEST(IntersectsTest, PointToTriangle) {
   EXPECT_TRUE(Intersects(left_winding_triangle, Point{10, -8}));
 }
 
-TEST(IntersectsTest, PointToRect) {
-  Rect test_rect = Rect::FromCenterAndDimensions(Point{5, 5}, 2, 2);
+TEST(IntersectsTest, PointToBox) {
+  Box test_box = Box::FromCenterAndDimensions(Point{5, 5}, 2, 2);
   // Centered Points are contained
-  EXPECT_TRUE(Intersects(test_rect, Point{5, 5}));
-  EXPECT_TRUE(Intersects(test_rect, Point{5.5, 5.5}));
-  EXPECT_TRUE(Intersects(test_rect, Point{4.5, 4.5}));
+  EXPECT_TRUE(Intersects(test_box, Point{5, 5}));
+  EXPECT_TRUE(Intersects(test_box, Point{5.5, 5.5}));
+  EXPECT_TRUE(Intersects(test_box, Point{4.5, 4.5}));
 
   // Sides are contained
-  EXPECT_TRUE(Intersects(test_rect, Point{4, 5}));
-  EXPECT_TRUE(Intersects(test_rect, Point{6, 5}));
-  EXPECT_TRUE(Intersects(test_rect, Point{5, 4}));
-  EXPECT_TRUE(Intersects(test_rect, Point{5, 6}));
+  EXPECT_TRUE(Intersects(test_box, Point{4, 5}));
+  EXPECT_TRUE(Intersects(test_box, Point{6, 5}));
+  EXPECT_TRUE(Intersects(test_box, Point{5, 4}));
+  EXPECT_TRUE(Intersects(test_box, Point{5, 6}));
 
   // Corners are contained
-  EXPECT_TRUE(Intersects(test_rect, Point{4, 4}));
-  EXPECT_TRUE(Intersects(test_rect, Point{6, 4}));
-  EXPECT_TRUE(Intersects(test_rect, Point{4, 6}));
-  EXPECT_TRUE(Intersects(test_rect, Point{6, 6}));
+  EXPECT_TRUE(Intersects(test_box, Point{4, 4}));
+  EXPECT_TRUE(Intersects(test_box, Point{6, 4}));
+  EXPECT_TRUE(Intersects(test_box, Point{4, 6}));
+  EXPECT_TRUE(Intersects(test_box, Point{6, 6}));
 
   // 8 outer areas are excluded
-  EXPECT_FALSE(Intersects(test_rect, Point{3, 3}));
-  EXPECT_FALSE(Intersects(test_rect, Point{3, 5}));
-  EXPECT_FALSE(Intersects(test_rect, Point{3, 7}));
-  EXPECT_FALSE(Intersects(test_rect, Point{5, 3}));
-  EXPECT_FALSE(Intersects(test_rect, Point{5, 7}));
-  EXPECT_FALSE(Intersects(test_rect, Point{7, 3}));
-  EXPECT_FALSE(Intersects(test_rect, Point{7, 5}));
-  EXPECT_FALSE(Intersects(test_rect, Point{7, 7}));
+  EXPECT_FALSE(Intersects(test_box, Point{3, 3}));
+  EXPECT_FALSE(Intersects(test_box, Point{3, 5}));
+  EXPECT_FALSE(Intersects(test_box, Point{3, 7}));
+  EXPECT_FALSE(Intersects(test_box, Point{5, 3}));
+  EXPECT_FALSE(Intersects(test_box, Point{5, 7}));
+  EXPECT_FALSE(Intersects(test_box, Point{7, 3}));
+  EXPECT_FALSE(Intersects(test_box, Point{7, 5}));
+  EXPECT_FALSE(Intersects(test_box, Point{7, 7}));
 }
 
 TEST(IntersectsTest, PointToParallelogram) {
@@ -396,79 +396,79 @@ TEST(IntersectsTest, SegmentToTriangleOutside) {
                           Segment{{-100, -50}, {50, 100}}));
 }
 
-TEST(IntersectsTest, SegmentToRectOverlap) {
-  // Segment is fully overlapping an edge of the Rect.
-  EXPECT_TRUE(Intersects(Rect::FromCenterAndDimensions({5, 3}, 12, 8),
+TEST(IntersectsTest, SegmentToBoxOverlap) {
+  // Segment is fully overlapping an edge of the Box.
+  EXPECT_TRUE(Intersects(Box::FromCenterAndDimensions({5, 3}, 12, 8),
                          Segment{{-1, -1}, {11, -1}}));
-  EXPECT_TRUE(Intersects(Rect::FromCenterAndDimensions({4, -8}, 14, 22),
+  EXPECT_TRUE(Intersects(Box::FromCenterAndDimensions({4, -8}, 14, 22),
                          Segment{{-3, -19}, {-3, 3}}));
-  EXPECT_TRUE(Intersects(Rect::FromCenterAndDimensions({5, 3}, 12, 8),
+  EXPECT_TRUE(Intersects(Box::FromCenterAndDimensions({5, 3}, 12, 8),
                          Segment{{-1, -1}, {-1, 7}}));
-  EXPECT_TRUE(Intersects(Rect::FromCenterAndDimensions({4, -8}, 14, 22),
+  EXPECT_TRUE(Intersects(Box::FromCenterAndDimensions({4, -8}, 14, 22),
                          Segment{{-3, -19}, {11, -19}}));
-  EXPECT_FALSE(Intersects(Rect::FromCenterAndDimensions({5, 3}, 12, 8),
+  EXPECT_FALSE(Intersects(Box::FromCenterAndDimensions({5, 3}, 12, 8),
                           Segment{{-1.1, -1}, {-1.1, 7}}));
-  EXPECT_FALSE(Intersects(Rect::FromCenterAndDimensions({4, -8}, 14, 22),
+  EXPECT_FALSE(Intersects(Box::FromCenterAndDimensions({4, -8}, 14, 22),
                           Segment{{-3, -19.1}, {11, -19.1}}));
 
-  // Segment is partially overlapping an edge of the Rect.
-  EXPECT_TRUE(Intersects(Rect::FromCenterAndDimensions({5, 3}, 12, 8),
+  // Segment is partially overlapping an edge of the Box.
+  EXPECT_TRUE(Intersects(Box::FromCenterAndDimensions({5, 3}, 12, 8),
                          Segment{{6, -1}, {61, -1}}));
-  EXPECT_TRUE(Intersects(Rect::FromCenterAndDimensions({4, -8}, 14, 22),
+  EXPECT_TRUE(Intersects(Box::FromCenterAndDimensions({4, -8}, 14, 22),
                          Segment{{-3, -5}, {-3, 25}}));
-  EXPECT_TRUE(Intersects(Rect::FromCenterAndDimensions({5, 3}, 12, 8),
+  EXPECT_TRUE(Intersects(Box::FromCenterAndDimensions({5, 3}, 12, 8),
                          Segment{{-1, 9}, {-1, 5}}));
-  EXPECT_TRUE(Intersects(Rect::FromCenterAndDimensions({4, -8}, 14, 22),
+  EXPECT_TRUE(Intersects(Box::FromCenterAndDimensions({4, -8}, 14, 22),
                          Segment{{-1, -19}, {-15, -19}}));
-  EXPECT_FALSE(Intersects(Rect::FromCenterAndDimensions({5, 3}, 12, 8),
+  EXPECT_FALSE(Intersects(Box::FromCenterAndDimensions({5, 3}, 12, 8),
                           Segment{{-1.1, -1}, {-9, -1}}));
-  EXPECT_FALSE(Intersects(Rect::FromCenterAndDimensions({4, -8}, 14, 22),
+  EXPECT_FALSE(Intersects(Box::FromCenterAndDimensions({4, -8}, 14, 22),
                           Segment{{-3, -19.1}, {-3, -22}}));
 }
 
-TEST(IntersectsTest, SegmentToRectCrossing) {
-  // Segment crosses through the Rect.
-  EXPECT_TRUE(Intersects(Rect::FromCenterAndDimensions({5, 3}, 12, 8),
+TEST(IntersectsTest, SegmentToBoxCrossing) {
+  // Segment crosses through the Box.
+  EXPECT_TRUE(Intersects(Box::FromCenterAndDimensions({5, 3}, 12, 8),
                          Segment{{-4, -3}, {14, 9}}));
-  EXPECT_TRUE(Intersects(Rect::FromCenterAndDimensions({4, -8}, 14, 22),
+  EXPECT_TRUE(Intersects(Box::FromCenterAndDimensions({4, -8}, 14, 22),
                          Segment{{-10, 14}, {18, -30}}));
-  EXPECT_TRUE(Intersects(Rect::FromCenterAndDimensions({5, 3}, 12, 8),
+  EXPECT_TRUE(Intersects(Box::FromCenterAndDimensions({5, 3}, 12, 8),
                          Segment{{-5, 6}, {14, 1}}));
-  EXPECT_TRUE(Intersects(Rect::FromCenterAndDimensions({4, -8}, 14, 22),
+  EXPECT_TRUE(Intersects(Box::FromCenterAndDimensions({4, -8}, 14, 22),
                          Segment{{-12, -15}, {18, 0}}));
 
-  // Segment crosses one side of the Rect.
-  EXPECT_TRUE(Intersects(Rect::FromCenterAndDimensions({5, 3}, 12, 8),
+  // Segment crosses one side of the Box.
+  EXPECT_TRUE(Intersects(Box::FromCenterAndDimensions({5, 3}, 12, 8),
                          Segment{{2, 1}, {14, 9}}));
-  EXPECT_TRUE(Intersects(Rect::FromCenterAndDimensions({4, -8}, 14, 22),
+  EXPECT_TRUE(Intersects(Box::FromCenterAndDimensions({4, -8}, 14, 22),
                          Segment{{-10, 14}, {4, -8}}));
-  EXPECT_TRUE(Intersects(Rect::FromCenterAndDimensions({5, 3}, 12, 8),
+  EXPECT_TRUE(Intersects(Box::FromCenterAndDimensions({5, 3}, 12, 8),
                          Segment{{8, 5}, {14, 1}}));
-  EXPECT_TRUE(Intersects(Rect::FromCenterAndDimensions({4, -8}, 14, 22),
+  EXPECT_TRUE(Intersects(Box::FromCenterAndDimensions({4, -8}, 14, 22),
                          Segment{{-12, -15}, {5, 2}}));
 }
 
-TEST(IntersectsTest, SegmentToRectInside) {
-  // Segment is fully inside the Rect.
-  EXPECT_TRUE(Intersects(Rect::FromCenterAndDimensions({5, 3}, 12, 8),
+TEST(IntersectsTest, SegmentToBoxInside) {
+  // Segment is fully inside the Box.
+  EXPECT_TRUE(Intersects(Box::FromCenterAndDimensions({5, 3}, 12, 8),
                          Segment{{0, 0}, {2, 2}}));
-  EXPECT_TRUE(Intersects(Rect::FromCenterAndDimensions({4, -8}, 14, 22),
+  EXPECT_TRUE(Intersects(Box::FromCenterAndDimensions({4, -8}, 14, 22),
                          Segment{{-2, 2}, {9, -2}}));
-  EXPECT_TRUE(Intersects(Rect::FromCenterAndDimensions({5, 3}, 12, 8),
+  EXPECT_TRUE(Intersects(Box::FromCenterAndDimensions({5, 3}, 12, 8),
                          Segment{{4, 6}, {10, 1}}));
-  EXPECT_TRUE(Intersects(Rect::FromCenterAndDimensions({4, -8}, 14, 22),
+  EXPECT_TRUE(Intersects(Box::FromCenterAndDimensions({4, -8}, 14, 22),
                          Segment{{5, -17}, {6, -17}}));
 }
 
-TEST(IntersectsTest, SegmentToRectOutside) {
-  // Segment is fully outside the Rect.
-  EXPECT_FALSE(Intersects(Rect::FromCenterAndDimensions({5, 3}, 12, 8),
+TEST(IntersectsTest, SegmentToBoxOutside) {
+  // Segment is fully outside the Box.
+  EXPECT_FALSE(Intersects(Box::FromCenterAndDimensions({5, 3}, 12, 8),
                           Segment{{-1000, -3}, {1000, -3}}));
-  EXPECT_FALSE(Intersects(Rect::FromCenterAndDimensions({4, -8}, 14, 22),
+  EXPECT_FALSE(Intersects(Box::FromCenterAndDimensions({4, -8}, 14, 22),
                           Segment{{-1000, 5}, {1000, 5}}));
-  EXPECT_FALSE(Intersects(Rect::FromCenterAndDimensions({5, 3}, 12, 8),
+  EXPECT_FALSE(Intersects(Box::FromCenterAndDimensions({5, 3}, 12, 8),
                           Segment{{-100, -50}, {50, 100}}));
-  EXPECT_FALSE(Intersects(Rect::FromCenterAndDimensions({4, -8}, 14, 22),
+  EXPECT_FALSE(Intersects(Box::FromCenterAndDimensions({4, -8}, 14, 22),
                           Segment{{-100, -50}, {50, 100}}));
 }
 
@@ -732,175 +732,175 @@ TEST(IntersectsTest, TriangleToTriangleCornerTouchingEdge) {
                          Triangle{{10, -10}, {10, -10}, {10, -10}}));
 }
 
-TEST(IntersectsTest, TriangleToRectEdgeIntersecting) {
-  // Intersections where a Point of the Triangle is inside the Rect.
-  // Intersects the "right" side of the Rect.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-20, -13}, {30, 5}),
+TEST(IntersectsTest, TriangleToBoxEdgeIntersecting) {
+  // Intersections where a Point of the Triangle is inside the Box.
+  // Intersects the "right" side of the Box.
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-20, -13}, {30, 5}),
                          Triangle{{28, 2}, {40, -30}, {50, -20}}));
   EXPECT_TRUE(Intersects(Triangle{{40, -30}, {28, 2}, {50, -20}},
-                         Rect::FromTwoPoints({-20, -13}, {30, 5})));
-  // Intersects the "bottom" of the Rect.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-20, -13}, {30, 5}),
+                         Box::FromTwoPoints({-20, -13}, {30, 5})));
+  // Intersects the "bottom" of the Box.
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-20, -13}, {30, 5}),
                          Triangle{{-16, -10}, {40, -30}, {50, -20}}));
   EXPECT_TRUE(Intersects(Triangle{{40, -30}, {50, -20}, {-16, -10}},
-                         Rect::FromTwoPoints({-20, -13}, {30, 5})));
-  // Intersects the "top" of the Rect.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-20, -13}, {30, 5}),
+                         Box::FromTwoPoints({-20, -13}, {30, 5})));
+  // Intersects the "top" of the Box.
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-20, -13}, {30, 5}),
                          Triangle{{-19, -5}, {-26, 20}, {-30, 10}}));
   EXPECT_TRUE(Intersects(Triangle{{-30, 10}, {-26, 20}, {-19, -5}},
-                         Rect::FromTwoPoints({-20, -13}, {30, 5})));
-  // Intersects the "left" side of the Rect.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-20, -13}, {30, 5}),
+                         Box::FromTwoPoints({-20, -13}, {30, 5})));
+  // Intersects the "left" side of the Box.
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-20, -13}, {30, 5}),
                          Triangle{{-10, 4}, {-26, 20}, {-30, 10}}));
   EXPECT_TRUE(Intersects(Triangle{{-26, 20}, {-10, 4}, {-30, 10}},
-                         Rect::FromTwoPoints({-20, -13}, {30, 5})));
+                         Box::FromTwoPoints({-20, -13}, {30, 5})));
 
-  // Intersections where the Triangle crosses through the Rect but does not have
+  // Intersections where the Triangle crosses through the Box but does not have
   // a Point within it.
-  // Intersects the "left" and "top" sides of the Rect.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-20, -13}, {30, 5}),
+  // Intersects the "left" and "top" sides of the Box.
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-20, -13}, {30, 5}),
                          Triangle{{-35, 30}, {55, 40}, {-25, -10}}));
   EXPECT_TRUE(Intersects(Triangle{{55, 40}, {-35, 30}, {-25, -10}},
-                         Rect::FromTwoPoints({-20, -13}, {30, 5})));
-  // Intersects the "left" and "bottom" sides of the Rect.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-20, -13}, {30, 5}),
+                         Box::FromTwoPoints({-20, -13}, {30, 5})));
+  // Intersects the "left" and "bottom" sides of the Box.
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-20, -13}, {30, 5}),
                          Triangle{{-40, -40}, {-24, 2}, {5, -20}}));
   EXPECT_TRUE(Intersects(Triangle{{-24, 2}, {5, -20}, {-40, -40}},
-                         Rect::FromTwoPoints({-20, -13}, {30, 5})));
-  // Intersects the "left" and "right" sides of the Rect.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-20, -13}, {30, 5}),
+                         Box::FromTwoPoints({-20, -13}, {30, 5})));
+  // Intersects the "left" and "right" sides of the Box.
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-20, -13}, {30, 5}),
                          Triangle{{65, -15}, {60, 60}, {-50, 10}}));
   EXPECT_TRUE(Intersects(Triangle{{-50, 10}, {65, -15}, {60, 60}},
-                         Rect::FromTwoPoints({-20, -13}, {30, 5})));
-  // Intersects the "top" and "right" sides of the Rect.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-20, -13}, {30, 5}),
+                         Box::FromTwoPoints({-20, -13}, {30, 5})));
+  // Intersects the "top" and "right" sides of the Box.
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-20, -13}, {30, 5}),
                          Triangle{{65, -15}, {60, 60}, {-10, 10}}));
   EXPECT_TRUE(Intersects(Triangle{{60, 60}, {-10, 10}, {65, -15}},
-                         Rect::FromTwoPoints({-20, -13}, {30, 5})));
-  // Intersects the "bottom" and "right" sides of the Rect.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-20, -13}, {30, 5}),
+                         Box::FromTwoPoints({-20, -13}, {30, 5})));
+  // Intersects the "bottom" and "right" sides of the Box.
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-20, -13}, {30, 5}),
                          Triangle{{25, -15}, {60, 60}, {65, -15}}));
   EXPECT_TRUE(Intersects(Triangle{{65, -15}, {60, 60}, {25, -15}},
-                         Rect::FromTwoPoints({-20, -13}, {30, 5})));
-  // Intersects the "top" and "bottom" sides of the Rect.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-20, -13}, {30, 5}),
+                         Box::FromTwoPoints({-20, -13}, {30, 5})));
+  // Intersects the "top" and "bottom" sides of the Box.
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-20, -13}, {30, 5}),
                          Triangle{{20, 40}, {100, 0}, {0, -60}}));
   EXPECT_TRUE(Intersects(Triangle{{0, -60}, {20, 40}, {100, 0}},
-                         Rect::FromTwoPoints({-20, -13}, {30, 5})));
+                         Box::FromTwoPoints({-20, -13}, {30, 5})));
 }
 
-TEST(IntersectsTest, TriangleToRectFullyContained) {
-  // The Triangle is contained within the Rect.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-100, 50}, {-45, 95}),
+TEST(IntersectsTest, TriangleToBoxFullyContained) {
+  // The Triangle is contained within the Box.
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-100, 50}, {-45, 95}),
                          Triangle{{-99, 80}, {-60, 94}, {-46, 52}}));
   EXPECT_TRUE(Intersects(Triangle{{-60, 94}, {-46, 52}, {-99, 80}},
-                         Rect::FromTwoPoints({-100, 50}, {-45, 95})));
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-1000, -500}, {450, 950}),
+                         Box::FromTwoPoints({-100, 50}, {-45, 95})));
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-1000, -500}, {450, 950}),
                          Triangle{{-99, 80}, {-99, 81}, {-98, 80}}));
   EXPECT_TRUE(Intersects(Triangle{{-98, 80}, {-99, 80}, {-99, 81}},
-                         Rect::FromTwoPoints({-1000, -500}, {450, 950})));
+                         Box::FromTwoPoints({-1000, -500}, {450, 950})));
 
-  // The Rect is contained within the Triangle.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-100, 50}, {-45, 95}),
+  // The Box is contained within the Triangle.
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-100, 50}, {-45, 95}),
                          Triangle{{-50, 200}, {-200, 40}, {100, 30}}));
   EXPECT_TRUE(Intersects(Triangle{{100, 30}, {-50, 200}, {-200, 40}},
-                         Rect::FromTwoPoints({-100, 50}, {-45, 95})));
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-80, -50}, {-10, -8}),
+                         Box::FromTwoPoints({-100, 50}, {-45, 95})));
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-80, -50}, {-10, -8}),
                          Triangle{{0, 0}, {-200, 0}, {0, -200}}));
   EXPECT_TRUE(Intersects(Triangle{{-200, 0}, {0, -200}, {0, 0}},
-                         Rect::FromTwoPoints({-80, -50}, {-10, -8})));
+                         Box::FromTwoPoints({-80, -50}, {-10, -8})));
 }
 
-TEST(IntersectsTest, TriangleToRectFullyOutside) {
+TEST(IntersectsTest, TriangleToBoxFullyOutside) {
   EXPECT_FALSE(
-      Intersects(Rect::FromTwoPoints({-100, -50}, {50, 100}),
+      Intersects(Box::FromTwoPoints({-100, -50}, {50, 100}),
                  Triangle{{-100.01f, -500}, {-100.01f, 500}, {-101, 0}}));
   EXPECT_FALSE(
       Intersects(Triangle{{-101, 0}, {-100.01f, -500}, {-100.01f, 500}},
-                 Rect::FromTwoPoints({-100, -50}, {50, 100})));
-  EXPECT_FALSE(Intersects(Rect::FromTwoPoints({-100, -50}, {50, 100}),
+                 Box::FromTwoPoints({-100, -50}, {50, 100})));
+  EXPECT_FALSE(Intersects(Box::FromTwoPoints({-100, -50}, {50, 100}),
                           Triangle{{50.01f, -500}, {50.01f, 500}, {501, 0}}));
   EXPECT_FALSE(Intersects(Triangle{{501, 0}, {50.01f, -500}, {50.01f, 500}},
-                          Rect::FromTwoPoints({-100, -50}, {50, 100})));
+                          Box::FromTwoPoints({-100, -50}, {50, 100})));
   EXPECT_FALSE(
-      Intersects(Rect::FromTwoPoints({-100, -50}, {50, 100}),
+      Intersects(Box::FromTwoPoints({-100, -50}, {50, 100}),
                  Triangle{{-200, -50.01f}, {200, -50.01f}, {0, -100}}));
   EXPECT_FALSE(Intersects(Triangle{{0, -100}, {-200, -50.01f}, {200, -50.01f}},
-                          Rect::FromTwoPoints({-100, -50}, {50, 100})));
+                          Box::FromTwoPoints({-100, -50}, {50, 100})));
   EXPECT_FALSE(
-      Intersects(Rect::FromTwoPoints({-100, -50}, {50, 100}),
+      Intersects(Box::FromTwoPoints({-100, -50}, {50, 100}),
                  Triangle{{-200, 100.01f}, {200, 100.01f}, {0, 1000}}));
   EXPECT_FALSE(Intersects(Triangle{{200, 100.01f}, {0, 1000}, {-200, 100.01f}},
-                          Rect::FromTwoPoints({-100, -50}, {50, 100})));
+                          Box::FromTwoPoints({-100, -50}, {50, 100})));
 }
 
-TEST(IntersectsTest, TriangleToRectOverlappingEdges) {
-  // A side of the Triangle overlaps the "bottom" of the Rect.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-100, -50}, {50, 100}),
+TEST(IntersectsTest, TriangleToBoxOverlappingEdges) {
+  // A side of the Triangle overlaps the "bottom" of the Box.
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-100, -50}, {50, 100}),
                          Triangle{{-100, -500}, {-100, 500}, {-101, 0}}));
   EXPECT_TRUE(Intersects(Triangle{{-101, 0}, {-100, -500}, {-100, 500}},
-                         Rect::FromTwoPoints({-100, -50}, {50, 100})));
-  // A side of the Triangle overlaps the "right" side of the Rect.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-100, -50}, {50, 100}),
+                         Box::FromTwoPoints({-100, -50}, {50, 100})));
+  // A side of the Triangle overlaps the "right" side of the Box.
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-100, -50}, {50, 100}),
                          Triangle{{50, -500}, {50, 500}, {501, 0}}));
   EXPECT_TRUE(Intersects(Triangle{{501, 0}, {50, -500}, {50, 500}},
-                         Rect::FromTwoPoints({-100, -50}, {50, 100})));
-  // A side of the Triangle overlaps the "left" side of the Rect.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-100, -50}, {50, 100}),
+                         Box::FromTwoPoints({-100, -50}, {50, 100})));
+  // A side of the Triangle overlaps the "left" side of the Box.
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-100, -50}, {50, 100}),
                          Triangle{{-200, -50}, {200, -50}, {0, -100}}));
   EXPECT_TRUE(Intersects(Triangle{{0, -100}, {-200, -50}, {200, -50}},
-                         Rect::FromTwoPoints({-100, -50}, {50, 100})));
-  // A side of the Triangle overlaps the "top" of the Rect.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-100, -50}, {50, 100}),
+                         Box::FromTwoPoints({-100, -50}, {50, 100})));
+  // A side of the Triangle overlaps the "top" of the Box.
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-100, -50}, {50, 100}),
                          Triangle{{-200, 100}, {200, 100}, {0, 1000}}));
   EXPECT_TRUE(Intersects(Triangle{{200, 100}, {0, 1000}, {-200, 100}},
-                         Rect::FromTwoPoints({-100, -50}, {50, 100})));
+                         Box::FromTwoPoints({-100, -50}, {50, 100})));
 }
 
-TEST(IntersectsTest, TriangleToRectTouchingCorners) {
-  // Intersects the "bottom-right" corner of the Rect.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-20, -13}, {30, 5}),
+TEST(IntersectsTest, TriangleToBoxTouchingCorners) {
+  // Intersects the "bottom-right" corner of the Box.
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-20, -13}, {30, 5}),
                          Triangle{{30, -13}, {40, -30}, {50, -20}}));
   EXPECT_TRUE(Intersects(Triangle{{40, -30}, {30, -13}, {50, -20}},
-                         Rect::FromTwoPoints({-20, -13}, {30, 5})));
-  // Intersects the "top-right" corner of the Rect.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-20, -13}, {30, 5}),
+                         Box::FromTwoPoints({-20, -13}, {30, 5})));
+  // Intersects the "top-right" corner of the Box.
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-20, -13}, {30, 5}),
                          Triangle{{30, 5}, {40, -30}, {50, -20}}));
   EXPECT_TRUE(Intersects(Triangle{{40, -30}, {50, -20}, {30, 5}},
-                         Rect::FromTwoPoints({-20, -13}, {30, 5})));
-  // Intersects the "top-left" corner of the Rect.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-20, -13}, {30, 5}),
+                         Box::FromTwoPoints({-20, -13}, {30, 5})));
+  // Intersects the "top-left" corner of the Box.
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-20, -13}, {30, 5}),
                          Triangle{{-20, 5}, {-26, 20}, {-30, 10}}));
   EXPECT_TRUE(Intersects(Triangle{{-30, 10}, {-26, 20}, {-20, 5}},
-                         Rect::FromTwoPoints({-20, -13}, {30, 5})));
-  // Intersects the "bottom-left" corner of the Rect.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-20, -13}, {30, 5}),
+                         Box::FromTwoPoints({-20, -13}, {30, 5})));
+  // Intersects the "bottom-left" corner of the Box.
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-20, -13}, {30, 5}),
                          Triangle{{-20, -13}, {-26, 20}, {-30, 10}}));
   EXPECT_TRUE(Intersects(Triangle{{-26, 20}, {-20, -13}, {-30, 10}},
-                         Rect::FromTwoPoints({-20, -13}, {30, 5})));
+                         Box::FromTwoPoints({-20, -13}, {30, 5})));
 }
 
-TEST(IntersectsTest, TriangleToRectCornerTouchingEdge) {
-  // Touches the "right" edge of the Rect.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-20, -13}, {30, 5}),
+TEST(IntersectsTest, TriangleToBoxCornerTouchingEdge) {
+  // Touches the "right" edge of the Box.
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-20, -13}, {30, 5}),
                          Triangle{{30, -2}, {40, -30}, {50, -20}}));
   EXPECT_TRUE(Intersects(Triangle{{40, -30}, {30, -2}, {50, -20}},
-                         Rect::FromTwoPoints({-20, -13}, {30, 5})));
-  // Touches the "bottom" edge of the Rect.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-20, -13}, {30, 5}),
+                         Box::FromTwoPoints({-20, -13}, {30, 5})));
+  // Touches the "bottom" edge of the Box.
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-20, -13}, {30, 5}),
                          Triangle{{-10, -13}, {40, -30}, {50, -20}}));
   EXPECT_TRUE(Intersects(Triangle{{40, -30}, {50, -20}, {-10, -13}},
-                         Rect::FromTwoPoints({-20, -13}, {30, 5})));
-  // Intersects the "top-left" corner of the Rect.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-20, -13}, {30, 5}),
+                         Box::FromTwoPoints({-20, -13}, {30, 5})));
+  // Intersects the "top-left" corner of the Box.
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-20, -13}, {30, 5}),
                          Triangle{{5, 5}, {-26, 20}, {-30, 10}}));
   EXPECT_TRUE(Intersects(Triangle{{-30, 10}, {-26, 20}, {5, 5}},
-                         Rect::FromTwoPoints({-20, -13}, {30, 5})));
-  // Intersects the "bottom-left" corner of the Rect.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-20, -13}, {30, 5}),
+                         Box::FromTwoPoints({-20, -13}, {30, 5})));
+  // Intersects the "bottom-left" corner of the Box.
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-20, -13}, {30, 5}),
                          Triangle{{-10, -5}, {-26, 20}, {-30, 10}}));
   EXPECT_TRUE(Intersects(Triangle{{-26, 20}, {-10, -5}, {-30, 10}},
-                         Rect::FromTwoPoints({-20, -13}, {30, 5})));
+                         Box::FromTwoPoints({-20, -13}, {30, 5})));
 }
 
 TEST(IntersectsTest, TriangleToParallelogramEdgeIntersecting) {
@@ -1073,349 +1073,347 @@ TEST(IntersectsTest, TriangleToParallelogramCornerTouchingEdge) {
                      {-40.0f, -25.0f}, 10.0f, 16.0f, kFullTurn, 1.0f)));
 }
 
-TEST(IntersectsTest, RectToRectEdgeIntersecting) {
-  // Intersections where one Rect crosses only one side of the other Rect.
-  // One Rect Intersects the "right" side of the other Rect.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-100, -100}, {100, 100}),
-                         Rect::FromTwoPoints({20, 10}, {200, 20})));
-  // One Rect Intersects the "left" side of the other Rect.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-20, 10}, {-200, 20}),
-                         Rect::FromTwoPoints({-100, -100}, {100, 100})));
-  // One Rect Intersects the "top" of the other Rect.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-100, -100}, {100, 100}),
-                         Rect::FromTwoPoints({-10, 10}, {10, 200})));
-  // One Rect Intersects the "bottom" of the other Rect.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-10, 10}, {10, -200}),
-                         Rect::FromTwoPoints({-100, -100}, {100, 100})));
+TEST(IntersectsTest, BoxToBoxEdgeIntersecting) {
+  // Intersections where one Box crosses only one side of the other Box.
+  // One Box Intersects the "right" side of the other Box.
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-100, -100}, {100, 100}),
+                         Box::FromTwoPoints({20, 10}, {200, 20})));
+  // One Box Intersects the "left" side of the other Box.
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-20, 10}, {-200, 20}),
+                         Box::FromTwoPoints({-100, -100}, {100, 100})));
+  // One Box Intersects the "top" of the other Box.
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-100, -100}, {100, 100}),
+                         Box::FromTwoPoints({-10, 10}, {10, 200})));
+  // One Box Intersects the "bottom" of the other Box.
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-10, 10}, {10, -200}),
+                         Box::FromTwoPoints({-100, -100}, {100, 100})));
 
-  // Intersections where one Rect contains a full side of the other and
+  // Intersections where one Box contains a full side of the other and
   // intersects the 2 adjacent sides.
-  // One Rect contains the "right" side and intersects the "top" and "bottom" of
-  // the other Rect.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-100, -100}, {100, 100}),
-                         Rect::FromTwoPoints({20, -200}, {200, 200})));
-  // One Rect Contains the "left" side and intersects the "top" and "bottom" of
-  // the other Rect.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-20, -200}, {-200, 200}),
-                         Rect::FromTwoPoints({-100, -100}, {100, 100})));
-  // One Rect contains the "top" side and intersects the "right" and "left"
-  // sides of the other Rect.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-100, -100}, {100, 100}),
-                         Rect::FromTwoPoints({-200, 20}, {200, 200})));
-  // One Rect contains the "bottom" side and intersects the "right" and "left"
-  // sides of the other Rect.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-200, -20}, {200, -200}),
-                         Rect::FromTwoPoints({-100, -100}, {100, 100})));
+  // One Box contains the "right" side and intersects the "top" and "bottom" of
+  // the other Box.
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-100, -100}, {100, 100}),
+                         Box::FromTwoPoints({20, -200}, {200, 200})));
+  // One Box Contains the "left" side and intersects the "top" and "bottom" of
+  // the other Box.
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-20, -200}, {-200, 200}),
+                         Box::FromTwoPoints({-100, -100}, {100, 100})));
+  // One Box contains the "top" side and intersects the "right" and "left"
+  // sides of the other Box.
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-100, -100}, {100, 100}),
+                         Box::FromTwoPoints({-200, 20}, {200, 200})));
+  // One Box contains the "bottom" side and intersects the "right" and "left"
+  // sides of the other Box.
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-200, -20}, {200, -200}),
+                         Box::FromTwoPoints({-100, -100}, {100, 100})));
 }
 
-TEST(IntersectsTest, RectToRectFullyContained) {
-  // The first Rect contains the second Rect.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-100, 50}, {100, -50}),
-                         Rect::FromTwoPoints({-99, 49}, {99, -49})));
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-99999, -99999}, {99999, 99999}),
-                         Rect::FromTwoPoints({-.001, -.001}, {.001, .001})));
-  // The second Rect contains the first Rect.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-99, 49}, {99, -49}),
-                         Rect::FromTwoPoints({-100, 50}, {100, -50})));
-  EXPECT_TRUE(
-      Intersects(Rect::FromTwoPoints({-.001, -.001}, {.001, .001}),
-                 Rect::FromTwoPoints({-99999, -99999}, {99999, 99999})));
+TEST(IntersectsTest, BoxToBoxFullyContained) {
+  // The first Box contains the second Box.
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-100, 50}, {100, -50}),
+                         Box::FromTwoPoints({-99, 49}, {99, -49})));
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-99999, -99999}, {99999, 99999}),
+                         Box::FromTwoPoints({-.001, -.001}, {.001, .001})));
+  // The second Box contains the first Box.
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-99, 49}, {99, -49}),
+                         Box::FromTwoPoints({-100, 50}, {100, -50})));
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-.001, -.001}, {.001, .001}),
+                         Box::FromTwoPoints({-99999, -99999}, {99999, 99999})));
 
-  // Point-like Rects.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-100, 50}, {100, -50}),
-                         Rect::FromTwoPoints({-1, 10}, {-1, 10})));
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-1, 10}, {-1, 10}),
-                         Rect::FromTwoPoints({-100, 50}, {100, -50})));
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-1, 10}, {-1, 10}),
-                         Rect::FromTwoPoints({-1, 10}, {-1, 10})));
+  // Point-like Boxes.
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-100, 50}, {100, -50}),
+                         Box::FromTwoPoints({-1, 10}, {-1, 10})));
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-1, 10}, {-1, 10}),
+                         Box::FromTwoPoints({-100, 50}, {100, -50})));
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-1, 10}, {-1, 10}),
+                         Box::FromTwoPoints({-1, 10}, {-1, 10})));
 }
 
-TEST(IntersectsTest, RectToRectFullyOutside) {
-  // The Rects cover the same range in the x direction but do not overlap y
+TEST(IntersectsTest, BoxToBoxFullyOutside) {
+  // The Boxes cover the same range in the x direction but do not overlap y
   // direction.
-  EXPECT_FALSE(Intersects(Rect::FromTwoPoints({-1000, -35}, {1000, -1000}),
-                          Rect::FromTwoPoints({-1000, -34}, {1000, 1000})));
-  EXPECT_FALSE(Intersects(Rect::FromTwoPoints({-1000, 72}, {1000, 1000}),
-                          Rect::FromTwoPoints({-1000, 71}, {1000, -1000})));
-  // The Rects cover the same range in the y direction but do not overlap x
+  EXPECT_FALSE(Intersects(Box::FromTwoPoints({-1000, -35}, {1000, -1000}),
+                          Box::FromTwoPoints({-1000, -34}, {1000, 1000})));
+  EXPECT_FALSE(Intersects(Box::FromTwoPoints({-1000, 72}, {1000, 1000}),
+                          Box::FromTwoPoints({-1000, 71}, {1000, -1000})));
+  // The Boxes cover the same range in the y direction but do not overlap x
   // direction.
+  EXPECT_FALSE(Intersects(Box::FromTwoPoints({525.555, -1000}, {1000, 1000}),
+                          Box::FromTwoPoints({525.554, -1000}, {-1000, 1000})));
   EXPECT_FALSE(
-      Intersects(Rect::FromTwoPoints({525.555, -1000}, {1000, 1000}),
-                 Rect::FromTwoPoints({525.554, -1000}, {-1000, 1000})));
-  EXPECT_FALSE(
-      Intersects(Rect::FromTwoPoints({-123.456f, -1000}, {-1000, 1000}),
-                 Rect::FromTwoPoints({-123.455f, -1000}, {1000, 1000})));
+      Intersects(Box::FromTwoPoints({-123.456f, -1000}, {-1000, 1000}),
+                 Box::FromTwoPoints({-123.455f, -1000}, {1000, 1000})));
 }
 
-TEST(IntersectsTest, RectToRectOverlappingEdges) {
-  // The right side of one Rect is overlapping the left side of the other.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-100, -100}, {100, 100}),
-                         Rect::FromTwoPoints({100, -100}, {200, 100})));
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-2.211f, -100}, {200, 100}),
-                         Rect::FromTwoPoints({-100, -100}, {-2.211f, 100})));
-  EXPECT_FALSE(Intersects(Rect::FromTwoPoints({-100, -100}, {100, 100}),
-                          Rect::FromTwoPoints({100.001f, -100}, {200, 100})));
-  EXPECT_FALSE(Intersects(Rect::FromTwoPoints({-2.211f, -100}, {200, 100}),
-                          Rect::FromTwoPoints({-100, -100}, {-2.2111f, 100})));
+TEST(IntersectsTest, BoxToBoxOverlappingEdges) {
+  // The right side of one Box is overlapping the left side of the other.
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-100, -100}, {100, 100}),
+                         Box::FromTwoPoints({100, -100}, {200, 100})));
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-2.211f, -100}, {200, 100}),
+                         Box::FromTwoPoints({-100, -100}, {-2.211f, 100})));
+  EXPECT_FALSE(Intersects(Box::FromTwoPoints({-100, -100}, {100, 100}),
+                          Box::FromTwoPoints({100.001f, -100}, {200, 100})));
+  EXPECT_FALSE(Intersects(Box::FromTwoPoints({-2.211f, -100}, {200, 100}),
+                          Box::FromTwoPoints({-100, -100}, {-2.2111f, 100})));
 
-  // The top of one Rect is overlapping the bottom of the other.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-100, -100}, {100, 100}),
-                         Rect::FromTwoPoints({-100, 100}, {100, 200})));
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-100, 32.222f}, {100, 200}),
-                         Rect::FromTwoPoints({-100, -100}, {100, 32.222f})));
-  EXPECT_FALSE(Intersects(Rect::FromTwoPoints({-100, -100}, {100, 100}),
-                          Rect::FromTwoPoints({-100, 100.001f}, {100, 200})));
-  EXPECT_FALSE(Intersects(Rect::FromTwoPoints({-100, 32.222f}, {100, 200}),
-                          Rect::FromTwoPoints({-100, -100}, {100, 32.2219f})));
+  // The top of one Box is overlapping the bottom of the other.
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-100, -100}, {100, 100}),
+                         Box::FromTwoPoints({-100, 100}, {100, 200})));
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-100, 32.222f}, {100, 200}),
+                         Box::FromTwoPoints({-100, -100}, {100, 32.222f})));
+  EXPECT_FALSE(Intersects(Box::FromTwoPoints({-100, -100}, {100, 100}),
+                          Box::FromTwoPoints({-100, 100.001f}, {100, 200})));
+  EXPECT_FALSE(Intersects(Box::FromTwoPoints({-100, 32.222f}, {100, 200}),
+                          Box::FromTwoPoints({-100, -100}, {100, 32.2219f})));
 }
 
-TEST(IntersectsTest, RectToRectTouchingCorners) {
+TEST(IntersectsTest, BoxToBoxTouchingCorners) {
   // top-right/bottom-left side is overlapping.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-100, -100}, {100, 100}),
-                         Rect::FromTwoPoints({100, 100}, {200, 200})));
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({100, 100}, {101, 101}),
-                         Rect::FromTwoPoints({-1, -1}, {100, 100})));
-  EXPECT_FALSE(Intersects(Rect::FromTwoPoints({-100, -100}, {100, 100}),
-                          Rect::FromTwoPoints({100.001f, 100}, {200, 200})));
-  EXPECT_FALSE(Intersects(Rect::FromTwoPoints({100, 100.001f}, {200, 200}),
-                          Rect::FromTwoPoints({-100, -100}, {100, 100})));
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-100, -100}, {100, 100}),
+                         Box::FromTwoPoints({100, 100}, {200, 200})));
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({100, 100}, {101, 101}),
+                         Box::FromTwoPoints({-1, -1}, {100, 100})));
+  EXPECT_FALSE(Intersects(Box::FromTwoPoints({-100, -100}, {100, 100}),
+                          Box::FromTwoPoints({100.001f, 100}, {200, 200})));
+  EXPECT_FALSE(Intersects(Box::FromTwoPoints({100, 100.001f}, {200, 200}),
+                          Box::FromTwoPoints({-100, -100}, {100, 100})));
 
   // top-left/bottom-right side is overlapping.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({100, 100}, {-100, -100}),
-                         Rect::FromTwoPoints({-100, 100}, {-200, 200})));
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-100, 100}, {-100.01f, 100.01f}),
-                         Rect::FromTwoPoints({100, 100}, {-100, -100})));
-  EXPECT_FALSE(Intersects(Rect::FromTwoPoints({-100, 100}, {100, -100}),
-                          Rect::FromTwoPoints({-100.001f, 100}, {-200, 200})));
-  EXPECT_FALSE(Intersects(Rect::FromTwoPoints({-100, 100.001f}, {-200, 200}),
-                          Rect::FromTwoPoints({-100, 100}, {100, -100})));
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({100, 100}, {-100, -100}),
+                         Box::FromTwoPoints({-100, 100}, {-200, 200})));
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-100, 100}, {-100.01f, 100.01f}),
+                         Box::FromTwoPoints({100, 100}, {-100, -100})));
+  EXPECT_FALSE(Intersects(Box::FromTwoPoints({-100, 100}, {100, -100}),
+                          Box::FromTwoPoints({-100.001f, 100}, {-200, 200})));
+  EXPECT_FALSE(Intersects(Box::FromTwoPoints({-100, 100.001f}, {-200, 200}),
+                          Box::FromTwoPoints({-100, 100}, {100, -100})));
 }
 
-TEST(IntersectsTest, RectToParallelogramEdgeIntersecting) {
+TEST(IntersectsTest, BoxToParallelogramEdgeIntersecting) {
   // Parallelogram 1 Corners: (-53,-33), (-43,-33), (-27,-17), (-37,-17)
   Parallelogram test_parallelogram_1 =
       Parallelogram::FromCenterDimensionsRotationAndSkew(
           {-40.0f, -25.0f}, 10.0f, 16.0f, kFullTurn, 1.0f);
 
-  // The Rect intersects just the "right" side of test_parallelogram_1.
+  // The Box intersects just the "right" side of test_parallelogram_1.
   EXPECT_TRUE(Intersects(test_parallelogram_1,
-                         Rect::FromTwoPoints({-41, -30}, {-30, -25})));
-  // test_parallelogram_1 intersects just the "right" side of the Rect.
+                         Box::FromTwoPoints({-41, -30}, {-30, -25})));
+  // test_parallelogram_1 intersects just the "right" side of the Box.
   EXPECT_TRUE(Intersects(test_parallelogram_1,
-                         Rect::FromTwoPoints({-60, -35}, {-50, -25})));
-  // The Rect intersects just the "left" side of test_parallelogram_1.
+                         Box::FromTwoPoints({-60, -35}, {-50, -25})));
+  // The Box intersects just the "left" side of test_parallelogram_1.
   EXPECT_TRUE(Intersects(test_parallelogram_1,
-                         Rect::FromTwoPoints({-50, -28}, {-40, -25})));
-  // test_parallelogram_1 intersects just the "left" side of the Rect.
+                         Box::FromTwoPoints({-50, -28}, {-40, -25})));
+  // test_parallelogram_1 intersects just the "left" side of the Box.
   EXPECT_TRUE(Intersects(test_parallelogram_1,
-                         Rect::FromTwoPoints({-30, -25}, {-20, -15})));
+                         Box::FromTwoPoints({-30, -25}, {-20, -15})));
 
-  // The Rect intersects just the "top" of test_parallelogram_1.
+  // The Box intersects just the "top" of test_parallelogram_1.
   EXPECT_TRUE(Intersects(test_parallelogram_1,
-                         Rect::FromTwoPoints({-35, -20}, {-32, -15})));
-  // test_parallelogram_1 intersects just the "top" of the Rect.
+                         Box::FromTwoPoints({-35, -20}, {-32, -15})));
+  // test_parallelogram_1 intersects just the "top" of the Box.
   EXPECT_TRUE(Intersects(test_parallelogram_1,
-                         Rect::FromTwoPoints({-60, -40}, {-30, -30})));
-  // The Rect intersects just the "bottom" of test_parallelogram_1.
+                         Box::FromTwoPoints({-60, -40}, {-30, -30})));
+  // The Box intersects just the "bottom" of test_parallelogram_1.
   EXPECT_TRUE(Intersects(test_parallelogram_1,
-                         Rect::FromTwoPoints({-48, -40}, {-45, -30})));
-  // test_parallelogram_1 intersects just the "bottom" of the Rect.
+                         Box::FromTwoPoints({-48, -40}, {-45, -30})));
+  // test_parallelogram_1 intersects just the "bottom" of the Box.
   EXPECT_TRUE(Intersects(test_parallelogram_1,
-                         Rect::FromTwoPoints({-45, -20}, {-25, -15})));
+                         Box::FromTwoPoints({-45, -20}, {-25, -15})));
 
   // Parallelogram 2 Corners: (2, -14), (2, 6), (-2, 14), (-2, -6),
   Parallelogram test_parallelogram_2 =
       Parallelogram::FromCenterDimensionsRotationAndSkew(
           {0.0f, 0.0f}, 20.0f, 4.0f, kQuarterTurn, 2.0f);
 
-  // The Rect intersects just the "right" side of test_parallelogram_2.
+  // The Box intersects just the "right" side of test_parallelogram_2.
   EXPECT_TRUE(
-      Intersects(test_parallelogram_2, Rect::FromTwoPoints({-1, -5}, {5, 5})));
-  // test_parallelogram_2 intersects just the "right" side of the Rect.
-  EXPECT_TRUE(Intersects(test_parallelogram_2,
-                         Rect::FromTwoPoints({-5, -20}, {1, 20})));
-  // The Rect intersects just the "left" side of test_parallelogram_2.
+      Intersects(test_parallelogram_2, Box::FromTwoPoints({-1, -5}, {5, 5})));
+  // test_parallelogram_2 intersects just the "right" side of the Box.
   EXPECT_TRUE(
-      Intersects(test_parallelogram_2, Rect::FromTwoPoints({-5, -5}, {1, 5})));
-  // test_parallelogram_2 intersects just the "left" side of the Rect.
-  EXPECT_TRUE(Intersects(test_parallelogram_2,
-                         Rect::FromTwoPoints({-1, -20}, {5, 20})));
+      Intersects(test_parallelogram_2, Box::FromTwoPoints({-5, -20}, {1, 20})));
+  // The Box intersects just the "left" side of test_parallelogram_2.
+  EXPECT_TRUE(
+      Intersects(test_parallelogram_2, Box::FromTwoPoints({-5, -5}, {1, 5})));
+  // test_parallelogram_2 intersects just the "left" side of the Box.
+  EXPECT_TRUE(
+      Intersects(test_parallelogram_2, Box::FromTwoPoints({-1, -20}, {5, 20})));
 
-  // The Rect intersects just the "top" of test_parallelogram_2.
+  // The Box intersects just the "top" of test_parallelogram_2.
   EXPECT_TRUE(
-      Intersects(test_parallelogram_2, Rect::FromTwoPoints({-1, -5}, {1, 20})));
-  // test_parallelogram_2 intersects just the "top" of the Rect.
+      Intersects(test_parallelogram_2, Box::FromTwoPoints({-1, -5}, {1, 20})));
+  // test_parallelogram_2 intersects just the "top" of the Box.
   EXPECT_TRUE(
-      Intersects(test_parallelogram_2, Rect::FromTwoPoints({-5, -20}, {5, 5})));
-  // The Rect intersects just the "bottom" of test_parallelogram_2.
+      Intersects(test_parallelogram_2, Box::FromTwoPoints({-5, -20}, {5, 5})));
+  // The Box intersects just the "bottom" of test_parallelogram_2.
   EXPECT_TRUE(
-      Intersects(test_parallelogram_2, Rect::FromTwoPoints({-1, -20}, {1, 5})));
-  // test_parallelogram_2 intersects just the "bottom" of the Rect.
+      Intersects(test_parallelogram_2, Box::FromTwoPoints({-1, -20}, {1, 5})));
+  // test_parallelogram_2 intersects just the "bottom" of the Box.
   EXPECT_TRUE(
-      Intersects(test_parallelogram_2, Rect::FromTwoPoints({-5, -5}, {5, 20})));
+      Intersects(test_parallelogram_2, Box::FromTwoPoints({-5, -5}, {5, 20})));
 }
 
-TEST(IntersectsTest, RectToParallelogramFullyContained) {
-  // The Rect is contained within the Parallelogram.
+TEST(IntersectsTest, BoxToParallelogramFullyContained) {
+  // The Box is contained within the Parallelogram.
   EXPECT_TRUE(Intersects(Parallelogram::FromCenterDimensionsRotationAndSkew(
                              {-40.0f, -25.0f}, 10.0f, 16.0f, kFullTurn, 1.0f),
-                         Rect::FromTwoPoints({-49, -32}, {-43, -30})));
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-42, -26}, {-38, -24}),
+                         Box::FromTwoPoints({-49, -32}, {-43, -30})));
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-42, -26}, {-38, -24}),
                          Parallelogram::FromCenterDimensionsRotationAndSkew(
                              {-40.0f, -25.0f}, 10.0f, 16.0f, kFullTurn, 1.0f)));
   EXPECT_TRUE(Intersects(Parallelogram::FromCenterDimensionsRotationAndSkew(
                              {0.0f, 0.0f}, 20.0f, 4.0f, kQuarterTurn, 2.0f),
-                         Rect::FromTwoPoints({-1, -7}, {1, -2})));
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({1, -3}, {-1, 6}),
+                         Box::FromTwoPoints({-1, -7}, {1, -2})));
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({1, -3}, {-1, 6}),
                          Parallelogram::FromCenterDimensionsRotationAndSkew(
                              {0.0f, 0.0f}, 20.0f, 4.0f, kQuarterTurn, 2.0f)));
 
-  // The Parallelogram is contained within the Rect.
+  // The Parallelogram is contained within the Box.
   EXPECT_TRUE(
-      Intersects(Rect::FromTwoPoints({-6000, -4000}, {-20, -10}),
+      Intersects(Box::FromTwoPoints({-6000, -4000}, {-20, -10}),
                  Parallelogram::FromCenterDimensionsRotationAndSkew(
                      Point{-40.0f, -25.0f}, 10.0f, 16.0f, kFullTurn, 1.0f)));
   EXPECT_TRUE(Intersects(Parallelogram::FromCenterDimensionsRotationAndSkew(
                              {0.0f, 0.0f}, 20.0f, 4.0f, kQuarterTurn, 2.0f),
-                         Rect::FromTwoPoints({-1000, -2000}, {10, 20})));
+                         Box::FromTwoPoints({-1000, -2000}, {10, 20})));
 }
 
-TEST(IntersectsTest, RectToParallelogramFullyOutside) {
+TEST(IntersectsTest, BoxToParallelogramFullyOutside) {
   EXPECT_FALSE(Intersects(Parallelogram::FromCenterDimensionsRotationAndSkew(
                               {-40.0f, -25.0f}, 10.0f, 16.0f, kFullTurn, 1.0f),
-                          Rect::FromTwoPoints({-36, -32}, {-29, -27})));
+                          Box::FromTwoPoints({-36, -32}, {-29, -27})));
   EXPECT_FALSE(
-      Intersects(Rect::FromTwoPoints({-51, -23}, {-44, -18}),
+      Intersects(Box::FromTwoPoints({-51, -23}, {-44, -18}),
                  Parallelogram::FromCenterDimensionsRotationAndSkew(
                      {-40.0f, -25.0f}, 10.0f, 16.0f, kFullTurn, 1.0f)));
   EXPECT_FALSE(Intersects(Parallelogram::FromCenterDimensionsRotationAndSkew(
                               {0.0f, 0.0f}, 20.0f, 4.0f, kQuarterTurn, 2.0f),
-                          Rect::FromTwoPoints({0, 11}, {5, 20})));
-  EXPECT_FALSE(Intersects(Rect::FromTwoPoints({3, -20}, {5, 20}),
+                          Box::FromTwoPoints({0, 11}, {5, 20})));
+  EXPECT_FALSE(Intersects(Box::FromTwoPoints({3, -20}, {5, 20}),
                           Parallelogram::FromCenterDimensionsRotationAndSkew(
                               {0.0f, 0.0f}, 20.0f, 4.0f, kQuarterTurn, 2.0f)));
 }
 
-TEST(IntersectsTest, RectToParallelogramOverlappingEdges) {
-  // The "left" side of the Rect is overlapping the "right" side of the
+TEST(IntersectsTest, BoxToParallelogramOverlappingEdges) {
+  // The "left" side of the Box is overlapping the "right" side of the
   // Parallelogram.
   EXPECT_TRUE(Intersects(Parallelogram::FromCenterDimensionsRotationAndSkew(
                              {0.0f, 0.0f}, 20.0f, 4.0f, kQuarterTurn, 2.0f),
-                         Rect::FromTwoPoints({2, -14}, {5, 6})));
-  // The "right" side of the Rect is overlapping the "left" side of the
+                         Box::FromTwoPoints({2, -14}, {5, 6})));
+  // The "right" side of the Box is overlapping the "left" side of the
   // Parallelogram.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-5, -6}, {-2, 14}),
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-5, -6}, {-2, 14}),
                          Parallelogram::FromCenterDimensionsRotationAndSkew(
                              {0.0f, 0.0f}, 20.0f, 4.0f, kQuarterTurn, 2.0f)));
-  // The "bottom" of the Rect is overlapping the "top" of the Parallelogram.
+  // The "bottom" of the Box is overlapping the "top" of the Parallelogram.
   EXPECT_TRUE(Intersects(Parallelogram::FromCenterDimensionsRotationAndSkew(
                              {-40.0f, -25.0f}, 10.0f, 16.0f, kFullTurn, 1.0f),
-                         Rect::FromTwoPoints({-37, -17}, {-27, 40})));
-  // The "top" of the Rect is overlapping the "bottom" of the Parallelogram.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-53, -33}, {-43, -50}),
+                         Box::FromTwoPoints({-37, -17}, {-27, 40})));
+  // The "top" of the Box is overlapping the "bottom" of the Parallelogram.
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-53, -33}, {-43, -50}),
                          Parallelogram::FromCenterDimensionsRotationAndSkew(
                              {-40.0f, -25.0f}, 10.0f, 16.0f, kFullTurn, 1.0f)));
 
-  // The "left" side of the Rect is slightly too far in the positive x direction
+  // The "left" side of the Box is slightly too far in the positive x direction
   // to overlap the "right" side of the Parallelogram.
   EXPECT_FALSE(Intersects(Parallelogram::FromCenterDimensionsRotationAndSkew(
                               {0.0f, 0.0f}, 20.0f, 4.0f, kQuarterTurn, 2.0f),
-                          Rect::FromTwoPoints({2.001f, -14}, {5, 6})));
-  // The "right" side of the Rect is slightly too far in the negative x
+                          Box::FromTwoPoints({2.001f, -14}, {5, 6})));
+  // The "right" side of the Box is slightly too far in the negative x
   // direction to overlap the "left" side of the Parallelogram.
-  EXPECT_FALSE(Intersects(Rect::FromTwoPoints({-5, -6}, {-2.001f, 14}),
+  EXPECT_FALSE(Intersects(Box::FromTwoPoints({-5, -6}, {-2.001f, 14}),
                           Parallelogram::FromCenterDimensionsRotationAndSkew(
                               {0.0f, 0.0f}, 20.0f, 4.0f, kQuarterTurn, 2.0f)));
-  // The "bottom" of the Rect is slightly too far in the positive y direction to
+  // The "bottom" of the Box is slightly too far in the positive y direction to
   // overlap the "top" of the Parallelogram.
   EXPECT_FALSE(Intersects(Parallelogram::FromCenterDimensionsRotationAndSkew(
                               {-40.0f, -25.0f}, 10.0f, 16.0f, kFullTurn, 1.0f),
-                          Rect::FromTwoPoints({-37, -16.999f}, {-27, 40})));
-  // The "top" of the Rect is slightly too far in the negative y direction to
+                          Box::FromTwoPoints({-37, -16.999f}, {-27, 40})));
+  // The "top" of the Box is slightly too far in the negative y direction to
   // overlap the "bottom" of the Parallelogram.
   EXPECT_FALSE(
-      Intersects(Rect::FromTwoPoints({-53, -33.001f}, {-43, -50}),
+      Intersects(Box::FromTwoPoints({-53, -33.001f}, {-43, -50}),
                  Parallelogram::FromCenterDimensionsRotationAndSkew(
                      {-40.0f, -25.0f}, 10.0f, 16.0f, kFullTurn, 1.0f)));
 }
 
-TEST(IntersectsTest, RectToParallelogramTouchingCorners) {
-  // The "top-left" corner of the Rect is overlapping the "bottom-right" corner
+TEST(IntersectsTest, BoxToParallelogramTouchingCorners) {
+  // The "top-left" corner of the Box is overlapping the "bottom-right" corner
   // of the Parallelogram.
   EXPECT_TRUE(Intersects(Parallelogram::FromCenterDimensionsRotationAndSkew(
                              {0.0f, 0.0f}, 20.0f, 4.0f, kQuarterTurn, 2.0f),
-                         Rect::FromTwoPoints({2, -14}, {5, -20})));
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-43, -33}, {-20, -50}),
+                         Box::FromTwoPoints({2, -14}, {5, -20})));
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-43, -33}, {-20, -50}),
                          Parallelogram::FromCenterDimensionsRotationAndSkew(
                              {-40.0f, -25.0f}, 10.0f, 16.0f, kFullTurn, 1.0f)));
-  // The "top-right" corner of the Rect is overlapping the "bottom-left" corner
+  // The "top-right" corner of the Box is overlapping the "bottom-left" corner
   // of the Parallelogram.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-1.99f, -6}, {-10, -14}),
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-1.99f, -6}, {-10, -14}),
                          Parallelogram::FromCenterDimensionsRotationAndSkew(
                              {0.0f, 0.0f}, 20.0f, 4.0f, kQuarterTurn, 2.0f)));
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-53, -33}, {-80, -50}),
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-53, -33}, {-80, -50}),
                          Parallelogram::FromCenterDimensionsRotationAndSkew(
                              {-40.0f, -25.0f}, 10.0f, 16.0f, kFullTurn, 1.0f)));
-  // The "bottom-left" corner of the Rect is overlapping the "top-right" corner
+  // The "bottom-left" corner of the Box is overlapping the "top-right" corner
   // of the Parallelogram.
   EXPECT_TRUE(Intersects(Parallelogram::FromCenterDimensionsRotationAndSkew(
                              {-40.0f, -25.0f}, 10.0f, 16.0f, kFullTurn, 1.0f),
-                         Rect::FromTwoPoints({-27, -17}, {-10, 40})));
+                         Box::FromTwoPoints({-27, -17}, {-10, 40})));
   EXPECT_TRUE(Intersects(Parallelogram::FromCenterDimensionsRotationAndSkew(
                              {0.0f, 0.0f}, 20.0f, 4.0f, kQuarterTurn, 2.0f),
-                         Rect::FromTwoPoints({1.99f, 6}, {5, 20})));
-  // The "bottom-right" corner of the Rect is overlapping the "top-left" corner
+                         Box::FromTwoPoints({1.99f, 6}, {5, 20})));
+  // The "bottom-right" corner of the Box is overlapping the "top-left" corner
   // of the Parallelogram.
   EXPECT_TRUE(Intersects(Parallelogram::FromCenterDimensionsRotationAndSkew(
                              {-40.0f, -25.0f}, 10.0f, 16.0f, kFullTurn, 1.0f),
-                         Rect::FromTwoPoints({-37, -17}, {-50, 40})));
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-2, 14}, {-10, 20}),
+                         Box::FromTwoPoints({-37, -17}, {-50, 40})));
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-2, 14}, {-10, 20}),
                          Parallelogram::FromCenterDimensionsRotationAndSkew(
                              {0.0f, 0.0f}, 20.0f, 4.0f, kQuarterTurn, 2.0f)));
 }
 
-TEST(IntersectsTest, RectToParallelogramCornerTouchingEdge) {
-  // The "left" side of the Rect is overlapped by the "top-right" corner of the
+TEST(IntersectsTest, BoxToParallelogramCornerTouchingEdge) {
+  // The "left" side of the Box is overlapped by the "top-right" corner of the
   // Parallelogram.
   EXPECT_TRUE(Intersects(Parallelogram::FromCenterDimensionsRotationAndSkew(
                              {-40.0f, -25.0f}, 10.0f, 16.0f, kFullTurn, 1.0f),
-                         Rect::FromTwoPoints({-27, -30}, {-10, -10})));
-  // The "right" side of the Rect is overlapped by the "bottom-left" corner of
+                         Box::FromTwoPoints({-27, -30}, {-10, -10})));
+  // The "right" side of the Box is overlapped by the "bottom-left" corner of
   // the Parallelogram.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-53, -20}, {-80, -50}),
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-53, -20}, {-80, -50}),
                          Parallelogram::FromCenterDimensionsRotationAndSkew(
                              {-40.0f, -25.0f}, 10.0f, 16.0f, kFullTurn, 1.0f)));
-  // The "bottom" of the Rect is overlapped by the "top-left" corner of the
+  // The "bottom" of the Box is overlapped by the "top-left" corner of the
   // Parallelogram.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-10, 14}, {10, 20}),
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-10, 14}, {10, 20}),
                          Parallelogram::FromCenterDimensionsRotationAndSkew(
                              {0.0f, 0.0f}, 20.0f, 4.0f, kQuarterTurn, 2.0f)));
-  // The "top" of the Rect is overlapped by the "bottom-right" corner of the
+  // The "top" of the Box is overlapped by the "bottom-right" corner of the
   // Parallelogram.
-  EXPECT_TRUE(Intersects(Rect::FromTwoPoints({-10, -14}, {10, -20}),
+  EXPECT_TRUE(Intersects(Box::FromTwoPoints({-10, -14}, {10, -20}),
                          Parallelogram::FromCenterDimensionsRotationAndSkew(
                              {0.0f, 0.0f}, 20.0f, 4.0f, kQuarterTurn, 2.0f)));
 
-  // The "left" side of the Rect is slightly too far in the positive x direction
+  // The "left" side of the Box is slightly too far in the positive x direction
   // to be overlapped by the "top-right" corner of the Parallelogram.
   EXPECT_FALSE(Intersects(Parallelogram::FromCenterDimensionsRotationAndSkew(
                               {-40.0f, -25.0f}, 10.0f, 16.0f, kFullTurn, 1.0f),
-                          Rect::FromTwoPoints({-26.999f, -30}, {-10, -10})));
-  // The "right" side of the Rect is slightly too far in the negative x
+                          Box::FromTwoPoints({-26.999f, -30}, {-10, -10})));
+  // The "right" side of the Box is slightly too far in the negative x
   // direction to be overlapped by the "bottom-left" corner of the
   // Parallelogram.
   EXPECT_FALSE(
-      Intersects(Rect::FromTwoPoints({-53.001f, -20}, {-80, -50}),
+      Intersects(Box::FromTwoPoints({-53.001f, -20}, {-80, -50}),
                  Parallelogram::FromCenterDimensionsRotationAndSkew(
                      {-40.0f, -25.0f}, 10.0f, 16.0f, kFullTurn, 1.0f)));
-  // The "bottom" of the Rect is slightly too far in the positive y direction to
+  // The "bottom" of the Box is slightly too far in the positive y direction to
   // be overlapped by the "top-left" corner of the Parallelogram.
-  EXPECT_FALSE(Intersects(Rect::FromTwoPoints({-10, 14.001f}, {10, 20}),
+  EXPECT_FALSE(Intersects(Box::FromTwoPoints({-10, 14.001f}, {10, 20}),
                           Parallelogram::FromCenterDimensionsRotationAndSkew(
                               {0.0f, 0.0f}, 20.0f, 4.0f, kQuarterTurn, 2.0f)));
-  // The "top" of the Rect is slightly too far in the negative y direction to
+  // The "top" of the Box is slightly too far in the negative y direction to
   // be overlapped by the "bottom-right" corner of the Parallelogram.
-  EXPECT_FALSE(Intersects(Rect::FromTwoPoints({-10, -14.001f}, {10, -20}),
+  EXPECT_FALSE(Intersects(Box::FromTwoPoints({-10, -14.001f}, {10, -20}),
                           Parallelogram::FromCenterDimensionsRotationAndSkew(
                               {0.0f, 0.0f}, 20.0f, 4.0f, kQuarterTurn, 2.0f)));
 }
@@ -1804,10 +1802,10 @@ TEST(IntersectsTest, PartitionedMeshToTriangleEmptyShape) {
   EXPECT_FALSE(Intersects(shape, AffineTransform{0, 0, 1, 1, 1, 1}, t));
 }
 
-TEST(IntersectsTest, PartitionedMeshToRectWithIdentityTransform) {
+TEST(IntersectsTest, PartitionedMeshToBoxWithIdentityTransform) {
   PartitionedMesh shape = MakeStraightLinePartitionedMesh(3);
-  Rect r0 = Rect::FromTwoPoints({1, 1}, {1, -1});
-  Rect r1 = Rect::FromTwoPoints({3, 4}, {4, 5});
+  Box r0 = Box::FromTwoPoints({1, 1}, {1, -1});
+  Box r1 = Box::FromTwoPoints({3, 4}, {4, 5});
 
   EXPECT_TRUE(Intersects(r0, shape, AffineTransform::Identity()));
   EXPECT_TRUE(Intersects(shape, AffineTransform::Identity(), r0));
@@ -1815,10 +1813,10 @@ TEST(IntersectsTest, PartitionedMeshToRectWithIdentityTransform) {
   EXPECT_FALSE(Intersects(shape, AffineTransform::Identity(), r1));
 }
 
-TEST(IntersectsTest, PartitionedMeshToRectWithNormalTransform) {
+TEST(IntersectsTest, PartitionedMeshToBoxWithNormalTransform) {
   PartitionedMesh shape = MakeStraightLinePartitionedMesh(3);
-  Rect r0 = Rect::FromTwoPoints({3, -1.5}, {5, -2});
-  Rect r1 = Rect::FromTwoPoints({0, 0}, {-1, 5});
+  Box r0 = Box::FromTwoPoints({3, -1.5}, {5, -2});
+  Box r1 = Box::FromTwoPoints({0, 0}, {-1, 5});
   AffineTransform transform0 = AffineTransform::Scale(2);
   AffineTransform transform1 = AffineTransform::Translate({2, 0});
 
@@ -1828,9 +1826,9 @@ TEST(IntersectsTest, PartitionedMeshToRectWithNormalTransform) {
   EXPECT_FALSE(Intersects(shape, transform1, r1));
 }
 
-TEST(IntersectsTest, PartitionedMeshToRectWithNonInvertibleTransform) {
+TEST(IntersectsTest, PartitionedMeshToBoxWithNonInvertibleTransform) {
   PartitionedMesh shape = MakeStraightLinePartitionedMesh(3);
-  Rect r = Rect::FromTwoPoints({3, 3}, {5, 5});
+  Box r = Box::FromTwoPoints({3, 3}, {5, 5});
   // This transform collapses the mesh to the segment (1, 4)-(5, 4).
   AffineTransform transform0{1, 0, 1, 0, 0, 4};
   // This transform collapses the mesh to the point (10, 5).
@@ -1842,9 +1840,9 @@ TEST(IntersectsTest, PartitionedMeshToRectWithNonInvertibleTransform) {
   EXPECT_FALSE(Intersects(shape, transform1, r));
 }
 
-TEST(IntersectsTest, PartitionedMeshToRectEmptyShape) {
+TEST(IntersectsTest, PartitionedMeshToBoxEmptyShape) {
   PartitionedMesh shape;
-  Rect r = Rect::FromTwoPoints({5, 10}, {10, 20});
+  Box r = Box::FromTwoPoints({5, 10}, {10, 20});
 
   EXPECT_FALSE(Intersects(r, shape, AffineTransform::Identity()));
   EXPECT_FALSE(Intersects(shape, AffineTransform::Identity(), r));
@@ -2036,7 +2034,7 @@ TEST(IntersectsTest,
   EXPECT_FALSE(Intersects(line, AffineTransform::Identity(),
                           Triangle{{20, 20}, {22, 20}, {20, 22}}));
   EXPECT_FALSE(Intersects(line, AffineTransform::Identity(),
-                          Rect::FromTwoPoints({20, 20}, {22, 22})));
+                          Box::FromTwoPoints({20, 20}, {22, 22})));
   EXPECT_FALSE(
       Intersects(line, AffineTransform::Identity(),
                  Parallelogram::FromCenterAndDimensions({20, 20}, 2, 2)));

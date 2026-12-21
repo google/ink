@@ -25,15 +25,14 @@
 extern "C" {
 #endif
 
-GeometryNative_Vec BoxNative_createCenter(float rect_x_min, float rect_y_min,
-                                          float rect_x_max, float rect_y_max);
+GeometryNative_Vec BoxNative_createCenter(float box_x_min, float box_y_min,
+                                          float box_x_max, float box_y_max);
 
-bool BoxNative_containsPoint(float rect_x_min, float rect_y_min,
-                             float rect_x_max, float rect_y_max, float point_x,
-                             float point_y);
+bool BoxNative_containsPoint(float box_x_min, float box_y_min, float box_x_max,
+                             float box_y_max, float point_x, float point_y);
 
-bool BoxNative_containsBox(float rect_x_min, float rect_y_min, float rect_x_max,
-                           float rect_y_max, float other_x_min,
+bool BoxNative_containsBox(float box_x_min, float box_y_min, float box_x_max,
+                           float box_y_max, float other_x_min,
                            float other_y_min, float other_x_max,
                            float other_y_max);
 

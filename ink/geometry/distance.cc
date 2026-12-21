@@ -16,10 +16,10 @@
 
 #include <algorithm>
 
+#include "ink/geometry/box.h"
 #include "ink/geometry/intersects.h"
 #include "ink/geometry/parallelogram.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
 
@@ -43,22 +43,22 @@ float Distance(Point point, const Triangle& triangle) {
                    Distance(point, triangle.GetEdge(2))});
 }
 
-float Distance(Point point, const Rect& rect) {
-  // NOMUTANTS -- Reroute to a simpler function when the rect is point-like.
-  if (rect.Width() == 0 && rect.Height() == 0) {
-    return Distance(rect.Center(), point);
+float Distance(Point point, const Box& box) {
+  // NOMUTANTS -- Reroute to a simpler function when the box is point-like.
+  if (box.Width() == 0 && box.Height() == 0) {
+    return Distance(box.Center(), point);
   }
 
-  // If the point and the rect intersect then the distance between them is 0.
-  if (Intersects(point, rect)) {
+  // If the point and the box intersect then the distance between them is 0.
+  if (Intersects(point, box)) {
     return 0.0f;
   }
 
-  // If the point and rect do not intersect then the minimum distance will be
-  // the shortest distance from the point to one of the rect's edges.
+  // If the point and box do not intersect then the minimum distance will be
+  // the shortest distance from the point to one of the box's edges.
   return std::min(
-      {Distance(point, rect.GetEdge(0)), Distance(point, rect.GetEdge(1)),
-       Distance(point, rect.GetEdge(2)), Distance(point, rect.GetEdge(3))});
+      {Distance(point, box.GetEdge(0)), Distance(point, box.GetEdge(1)),
+       Distance(point, box.GetEdge(2)), Distance(point, box.GetEdge(3))});
 }
 
 float Distance(Point point, const Parallelogram& parallelogram) {
@@ -105,27 +105,27 @@ float Distance(const Segment& segment, const Triangle& triangle) {
                    Distance(segment, triangle.GetEdge(2))});
 }
 
-float Distance(const Segment& segment, const Rect& rect) {
-  // If the Segment is point-like, defer to Point-to-Rect distance.
+float Distance(const Segment& segment, const Box& box) {
+  // If the Segment is point-like, defer to Point-to-Box distance.
   // NOMUTANTS -- This produces the same result, but is slightly faster.
-  if (segment.start == segment.end) return Distance(segment.start, rect);
+  if (segment.start == segment.end) return Distance(segment.start, box);
 
-  // If the Rect is point-like, defer to Point-to-Segment distance.
+  // If the Box is point-like, defer to Point-to-Segment distance.
   // NOMUTANTS -- This produces the same result, but is slightly faster.
-  if (rect.Width() == 0 && rect.Height() == 0) {
-    return Distance(rect.Center(), segment);
+  if (box.Width() == 0 && box.Height() == 0) {
+    return Distance(box.Center(), segment);
   }
 
-  // If the Segment and Rect intersect then the distance between them is 0.
-  if (Intersects(segment, rect)) {
+  // If the Segment and Box intersect then the distance between them is 0.
+  if (Intersects(segment, box)) {
     return 0.0f;
   }
 
-  // If the Segment and Rect do not intersect then the distance will be the
-  // minimum distance from the Segment to any of the Rect's edges.
+  // If the Segment and Box do not intersect then the distance will be the
+  // minimum distance from the Segment to any of the Box's edges.
   return std::min(
-      {Distance(segment, rect.GetEdge(0)), Distance(segment, rect.GetEdge(1)),
-       Distance(segment, rect.GetEdge(2)), Distance(segment, rect.GetEdge(3))});
+      {Distance(segment, box.GetEdge(0)), Distance(segment, box.GetEdge(1)),
+       Distance(segment, box.GetEdge(2)), Distance(segment, box.GetEdge(3))});
 }
 
 float Distance(const Segment& segment, const Parallelogram& parallelogram) {
@@ -176,29 +176,29 @@ float Distance(const Triangle& a, const Triangle& b) {
                    Distance(a, b.GetEdge(2))});
 }
 
-float Distance(const Triangle& triangle, const Rect& rect) {
-  // If the Triangle is point-like, defer to Point-to-Rect distance.
+float Distance(const Triangle& triangle, const Box& box) {
+  // If the Triangle is point-like, defer to Point-to-Box distance.
   // NOMUTANTS -- This produces the same result, but is slightly faster.
   if (triangle.p0 == triangle.p1 && triangle.p1 == triangle.p2) {
-    return Distance(triangle.p0, rect);
+    return Distance(triangle.p0, box);
   }
 
-  // If the Rect is point-like, defer to Point-to-Triangle distance.
+  // If the Box is point-like, defer to Point-to-Triangle distance.
   // NOMUTANTS -- This produces the same result, but is slightly faster.
-  if (rect.Width() == 0 && rect.Height() == 0) {
-    return Distance(rect.Center(), triangle);
+  if (box.Width() == 0 && box.Height() == 0) {
+    return Distance(box.Center(), triangle);
   }
 
-  // If the Triangle and Rect intersect then the distance between them is 0.
-  if (Intersects(triangle, rect)) {
+  // If the Triangle and Box intersect then the distance between them is 0.
+  if (Intersects(triangle, box)) {
     return 0.0f;
   }
 
-  // If the Triangle and Rect do not intersect then the distance will be the
-  // minimum distance from one of the edges of the Triangle to the Rect.
-  return std::min({Distance(triangle.GetEdge(0), rect),
-                   Distance(triangle.GetEdge(1), rect),
-                   Distance(triangle.GetEdge(2), rect)});
+  // If the Triangle and Box do not intersect then the distance will be the
+  // minimum distance from one of the edges of the Triangle to the Box.
+  return std::min({Distance(triangle.GetEdge(0), box),
+                   Distance(triangle.GetEdge(1), box),
+                   Distance(triangle.GetEdge(2), box)});
 }
 
 float Distance(const Triangle& triangle, const Parallelogram& parallelogram) {
@@ -228,8 +228,8 @@ float Distance(const Triangle& triangle, const Parallelogram& parallelogram) {
                    Distance(triangle.GetEdge(2), parallelogram)});
 }
 
-float Distance(const Rect& a, const Rect& b) {
-  // If either Rect is point-like, defer to Point-to-Rect distance.
+float Distance(const Box& a, const Box& b) {
+  // If either Box is point-like, defer to Point-to-Box distance.
   // NOMUTANTS -- This produces the same result, but is slightly faster.
   if (a.Width() == 0 && a.Height() == 0) {
     return Distance(a.Center(), b);
@@ -239,43 +239,43 @@ float Distance(const Rect& a, const Rect& b) {
     return Distance(b.Center(), a);
   }
 
-  // If the Rects intersect then the distance between them is 0.
+  // If the Boxes intersect then the distance between them is 0.
   if (Intersects(a, b)) {
     return 0.0f;
   }
 
-  // If the Rects do not intersect then the distance will be the minimum
-  // distance from one of the edges of one Rect to the other Rect.
+  // If the Boxes do not intersect then the distance will be the minimum
+  // distance from one of the edges of one Box to the other Box.
   return std::min({Distance(a.GetEdge(0), b), Distance(a.GetEdge(1), b),
                    Distance(a.GetEdge(2), b), Distance(a.GetEdge(3), b)});
 }
 
-float Distance(const Rect& rect, const Parallelogram& parallelogram) {
-  // If the Rect is point-like, defer to Point-to-Parallelogram distance.
+float Distance(const Box& box, const Parallelogram& parallelogram) {
+  // If the Box is point-like, defer to Point-to-Parallelogram distance.
   // NOMUTANTS -- This produces the same result, but is slightly faster.
-  if (rect.Width() == 0 && rect.Height() == 0) {
-    return Distance(rect.Center(), parallelogram);
+  if (box.Width() == 0 && box.Height() == 0) {
+    return Distance(box.Center(), parallelogram);
   }
 
-  // If the Parallelogram is point-like, defer to Point-to-Rect distance.
+  // If the Parallelogram is point-like, defer to Point-to-Box distance.
   // NOMUTANTS -- This produces the same result, but is slightly faster.
   if (parallelogram.Width() == 0 && parallelogram.Height() == 0) {
-    return Distance(parallelogram.Center(), rect);
+    return Distance(parallelogram.Center(), box);
   }
 
-  // If the Rect and Parallelogram intersect then the distance between them is
+  // If the Box and Parallelogram intersect then the distance between them is
   // 0.
-  if (Intersects(rect, parallelogram)) {
+  if (Intersects(box, parallelogram)) {
     return 0.0f;
   }
 
-  // If the Rect and Parallelogram do not intersect then the distance will be
-  // the minimum distance from one of the edges of the Rect to the
+  // If the Box and Parallelogram do not intersect then the distance will be
+  // the minimum distance from one of the edges of the Box to the
   // Parallelogram.
-  return std::min({Distance(rect.GetEdge(0), parallelogram),
-                   Distance(rect.GetEdge(1), parallelogram),
-                   Distance(rect.GetEdge(2), parallelogram),
-                   Distance(rect.GetEdge(3), parallelogram)});
+  return std::min({Distance(box.GetEdge(0), parallelogram),
+                   Distance(box.GetEdge(1), parallelogram),
+                   Distance(box.GetEdge(2), parallelogram),
+                   Distance(box.GetEdge(3), parallelogram)});
 }
 
 float Distance(const Parallelogram& a, const Parallelogram& b) {

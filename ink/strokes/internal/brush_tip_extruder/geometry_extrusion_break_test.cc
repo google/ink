@@ -18,10 +18,10 @@
 #include "gtest/gtest.h"
 #include "absl/strings/str_cat.h"
 #include "absl/types/span.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/envelope.h"
 #include "ink/geometry/mutable_mesh.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/type_matchers.h"
 #include "ink/strokes/internal/brush_tip_extruder/geometry.h"
 #include "ink/strokes/internal/brush_tip_extruder/mutable_mesh_view.h"
@@ -112,7 +112,7 @@ TEST_F(GeometryExtrusionBreakTest, WithoutSelfIntersections) {
 
   geometry_.AddExtrusionBreak();
   EXPECT_THAT(geometry_.CalculateVisuallyUpdatedRegion(),
-              EnvelopeEq(Rect::FromTwoPoints({0, 0}, {1, 2})));
+              EnvelopeEq(Box::FromTwoPoints({0, 0}, {1, 2})));
 
   // Adding an extrusion break should not affect the mesh or existing side
   // indices:
@@ -205,7 +205,7 @@ TEST_F(GeometryExtrusionBreakTest, ProcessOnlyLeftVerticesAfterExtrusionBreak) {
 
   EXPECT_EQ(mesh_.TriangleCount(), 4);
   EXPECT_THAT(geometry_.CalculateVisuallyUpdatedRegion(),
-              EnvelopeEq(Rect::FromTwoPoints({2, 0}, {3, 1})));
+              EnvelopeEq(Box::FromTwoPoints({2, 0}, {3, 1})));
 }
 
 TEST_F(GeometryExtrusionBreakTest,
@@ -224,7 +224,7 @@ TEST_F(GeometryExtrusionBreakTest,
 
   EXPECT_EQ(mesh_.TriangleCount(), 4);
   EXPECT_THAT(geometry_.CalculateVisuallyUpdatedRegion(),
-              EnvelopeEq(Rect::FromTwoPoints({2, 0}, {3, 1})));
+              EnvelopeEq(Box::FromTwoPoints({2, 0}, {3, 1})));
 }
 
 TEST_F(GeometryExtrusionBreakTest, ClearIsNoOpWhenEmpty) {
@@ -257,8 +257,8 @@ TEST_F(GeometryExtrusionBreakTest, ClearWithoutAddingExtrusionBreaks) {
 
   EXPECT_EQ(mesh_.TriangleCount(), 0);
   EXPECT_EQ(mesh_.VertexCount(), 0);
-  EXPECT_THAT(geometry_.CalculateVisuallyUpdatedRegion().AsRect(),
-              Optional(RectEq(Rect::FromTwoPoints({0, 0}, {1, 1}))));
+  EXPECT_THAT(geometry_.CalculateVisuallyUpdatedRegion().AsBox(),
+              Optional(BoxEq(Box::FromTwoPoints({0, 0}, {1, 1}))));
 }
 
 TEST_F(GeometryExtrusionBreakTest, ClearAfterExtrusionBreak) {
@@ -273,8 +273,8 @@ TEST_F(GeometryExtrusionBreakTest, ClearAfterExtrusionBreak) {
 
   EXPECT_EQ(mesh_.TriangleCount(), n_tris);
   EXPECT_EQ(mesh_.VertexCount(), n_verts);
-  EXPECT_THAT(geometry_.CalculateVisuallyUpdatedRegion().AsRect(),
-              Optional(RectEq(Rect::FromTwoPoints({2, 0}, {3, 1}))));
+  EXPECT_THAT(geometry_.CalculateVisuallyUpdatedRegion().AsBox(),
+              Optional(BoxEq(Box::FromTwoPoints({2, 0}, {3, 1}))));
 }
 
 TEST_F(GeometryExtrusionBreakTest, ClearWithOnlyNewLeftVertices) {
@@ -295,7 +295,7 @@ TEST_F(GeometryExtrusionBreakTest, ClearWithOnlyNewLeftVertices) {
   EXPECT_EQ(mesh_.TriangleCount(), n_tris + 2);
   EXPECT_EQ(mesh_.VertexCount(), n_verts + 4);
   EXPECT_THAT(geometry_.CalculateVisuallyUpdatedRegion(),
-              EnvelopeEq(Rect::FromTwoPoints({5, 4}, {6, 5})));
+              EnvelopeEq(Box::FromTwoPoints({5, 4}, {6, 5})));
 }
 
 TEST_F(GeometryExtrusionBreakTest, ClearWithOnlyNewRightVertices) {
@@ -316,7 +316,7 @@ TEST_F(GeometryExtrusionBreakTest, ClearWithOnlyNewRightVertices) {
   EXPECT_EQ(mesh_.TriangleCount(), n_tris + 2);
   EXPECT_EQ(mesh_.VertexCount(), n_verts + 4);
   EXPECT_THAT(geometry_.CalculateVisuallyUpdatedRegion(),
-              EnvelopeEq(Rect::FromTwoPoints({5, 4}, {6, 5})));
+              EnvelopeEq(Box::FromTwoPoints({5, 4}, {6, 5})));
 }
 
 TEST_F(GeometryExtrusionBreakTest,
@@ -336,8 +336,8 @@ TEST_F(GeometryExtrusionBreakTest,
 
   EXPECT_EQ(mesh_.TriangleCount(), n_saved_tris);
   EXPECT_EQ(mesh_.VertexCount(), n_saved_verts);
-  EXPECT_THAT(geometry_.CalculateVisuallyUpdatedRegion().AsRect(),
-              Optional(RectEq(Rect::FromTwoPoints({1, 0}, {4, 2}))));
+  EXPECT_THAT(geometry_.CalculateVisuallyUpdatedRegion().AsBox(),
+              Optional(BoxEq(Box::FromTwoPoints({1, 0}, {4, 2}))));
 }
 
 TEST_F(GeometryExtrusionBreakTest,
@@ -357,8 +357,8 @@ TEST_F(GeometryExtrusionBreakTest,
 
   EXPECT_EQ(mesh_.TriangleCount(), n_saved_tris);
   EXPECT_EQ(mesh_.VertexCount(), n_saved_verts);
-  EXPECT_THAT(geometry_.CalculateVisuallyUpdatedRegion().AsRect(),
-              Optional(RectEq(Rect::FromTwoPoints({1, 0}, {5, 2}))));
+  EXPECT_THAT(geometry_.CalculateVisuallyUpdatedRegion().AsBox(),
+              Optional(BoxEq(Box::FromTwoPoints({1, 0}, {5, 2}))));
 }
 
 TEST_F(GeometryExtrusionBreakTest,
@@ -377,8 +377,8 @@ TEST_F(GeometryExtrusionBreakTest,
 
   EXPECT_EQ(mesh_.TriangleCount(), n_saved_tris);
   EXPECT_EQ(mesh_.VertexCount(), n_saved_verts);
-  EXPECT_THAT(geometry_.CalculateVisuallyUpdatedRegion().AsRect(),
-              Optional(RectEq(Rect::FromTwoPoints({3, 0}, {5, 2}))));
+  EXPECT_THAT(geometry_.CalculateVisuallyUpdatedRegion().AsBox(),
+              Optional(BoxEq(Box::FromTwoPoints({3, 0}, {5, 2}))));
 }
 
 TEST_F(GeometryExtrusionBreakTest,
@@ -397,8 +397,8 @@ TEST_F(GeometryExtrusionBreakTest,
 
   EXPECT_EQ(mesh_.TriangleCount(), n_saved_tris);
   EXPECT_EQ(mesh_.VertexCount(), n_saved_verts);
-  EXPECT_THAT(geometry_.CalculateVisuallyUpdatedRegion().AsRect(),
-              Optional(RectEq(Rect::FromTwoPoints({3, 0}, {5, 2}))));
+  EXPECT_THAT(geometry_.CalculateVisuallyUpdatedRegion().AsBox(),
+              Optional(BoxEq(Box::FromTwoPoints({3, 0}, {5, 2}))));
 }
 
 TEST_F(GeometryExtrusionBreakTest, ClearAndRestoreIntersectionDiscontinuities) {

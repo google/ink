@@ -21,10 +21,10 @@
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/distance.h"
 #include "ink/geometry/envelope.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/type_matchers.h"
 #include "ink/strokes/internal/brush_tip_extruder/extruded_vertex.h"
@@ -235,7 +235,7 @@ TEST(GeometryTest, AppendVerticesAndProcess) {
 
   line_geometry.ProcessNewVertices(0.f, PositionToTipState({0, 0}));
   EXPECT_THAT(line_geometry.CalculateVisuallyUpdatedRegion(),
-              EnvelopeEq(Rect::FromCenterAndDimensions({0, 1}, 2, 2)));
+              EnvelopeEq(Box::FromCenterAndDimensions({0, 1}, 2, 2)));
 
   EXPECT_EQ(line_geometry.GetMeshView().TriangleCount(), 3);
   EXPECT_EQ(mesh_data.triangle_indices, std::vector<MutableMeshView::IndexType>(
@@ -283,7 +283,7 @@ TEST(GeometryTest, Reset) {
 
   line_geometry.ProcessNewVertices(0.f, PositionToTipState({2, 2}));
   EXPECT_THAT(line_geometry.CalculateVisuallyUpdatedRegion(),
-              EnvelopeEq(Rect::FromCenterAndDimensions({2, 2}, 2, 2)));
+              EnvelopeEq(Box::FromCenterAndDimensions({2, 2}, 2, 2)));
 
   EXPECT_EQ(line_geometry.GetMeshView().TriangleCount(), 2);
   EXPECT_EQ(final_mesh_data.triangle_indices,
@@ -312,7 +312,7 @@ TEST(GeometryTest, Fans) {
     line_geometry.AppendRightVertex(Point{0, 0});
     line_geometry.ProcessNewVertices(0.f, PositionToTipState({0, 0}));
     EXPECT_THAT(line_geometry.CalculateVisuallyUpdatedRegion(),
-                EnvelopeEq(Rect::FromCenterAndDimensions({0, 0}, 2, 2)));
+                EnvelopeEq(Box::FromCenterAndDimensions({0, 0}, 2, 2)));
 
     EXPECT_EQ(line_geometry.GetMeshView().TriangleCount(), 3);
     EXPECT_EQ(
@@ -336,7 +336,7 @@ TEST(GeometryTest, Fans) {
     line_geometry.AppendLeftVertex(Point{0, 0});
     line_geometry.ProcessNewVertices(0.f, PositionToTipState({0, 0}));
     EXPECT_THAT(line_geometry.CalculateVisuallyUpdatedRegion(),
-                EnvelopeEq(Rect::FromCenterAndDimensions({0, 0}, 2, 2)));
+                EnvelopeEq(Box::FromCenterAndDimensions({0, 0}, 2, 2)));
 
     EXPECT_EQ(line_geometry.GetMeshView().TriangleCount(), 3);
     EXPECT_EQ(
@@ -374,7 +374,7 @@ TEST(GeometryTest, VisuallyUpdatedRegionWithUnchangedIntersectingTriangle) {
   Envelope visually_mutated_region =
       line_geometry.CalculateVisuallyUpdatedRegion();
   EXPECT_THAT(visually_mutated_region,
-              EnvelopeEq(Rect::FromCenterAndDimensions({0, 1.25}, 2, 2.5)));
+              EnvelopeEq(Box::FromCenterAndDimensions({0, 1.25}, 2, 2.5)));
 
   // The region should include all of the triangles in the intersection because
   // the central pivot vertex has moved:

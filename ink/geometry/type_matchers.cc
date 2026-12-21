@@ -25,6 +25,7 @@
 #include "absl/strings/substitute.h"
 #include "ink/geometry/affine_transform.h"
 #include "ink/geometry/angle.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/envelope.h"
 #include "ink/geometry/mesh.h"
 #include "ink/geometry/mesh_format.h"
@@ -33,7 +34,6 @@
 #include "ink/geometry/parallelogram.h"
 #include "ink/geometry/partitioned_mesh.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
 #include "ink/geometry/vec.h"
@@ -215,53 +215,52 @@ MATCHER_P2(ParallelogramNearMatcher, expected, tolerance,
       arg, result_listener);
 }
 
-MATCHER_P4(RectEqMatcher, x_min, y_min, x_max, y_max,
+MATCHER_P4(BoxEqMatcher, x_min, y_min, x_max, y_max,
            absl::StrCat(negation ? "doesn't equal" : "equals",
-                        " Rect (expected: (", x_min, ", ", y_min, ", ", x_max,
+                        " Box (expected: (", x_min, ", ", y_min, ", ", x_max,
                         ", ", y_max, ")")) {
   return ExplainMatchResult(
-      AllOf(Property("x_min", &Rect::XMin, FloatEq(x_min)),
-            Property("y_min", &Rect::YMin, FloatEq(y_min)),
-            Property("x_max", &Rect::XMax, FloatEq(x_max)),
-            Property("y_max", &Rect::YMax, FloatEq(y_max))),
+      AllOf(Property("x_min", &Box::XMin, FloatEq(x_min)),
+            Property("y_min", &Box::YMin, FloatEq(y_min)),
+            Property("x_max", &Box::XMax, FloatEq(x_max)),
+            Property("y_max", &Box::YMax, FloatEq(y_max))),
       arg, result_listener);
 }
 
-MATCHER_P(RectEqMatcher, expected,
+MATCHER_P(BoxEqMatcher, expected,
           absl::StrCat(negation ? "doesn't equal" : "equals",
-                       " Rect (expected: ", PrintToString(expected), ")")) {
+                       " Box (expected: ", PrintToString(expected), ")")) {
   return ExplainMatchResult(
-      AllOf(Property("x_min", &Rect::XMin, FloatEq(expected.XMin())),
-            Property("y_min", &Rect::YMin, FloatEq(expected.YMin())),
-            Property("x_max", &Rect::XMax, FloatEq(expected.XMax())),
-            Property("y_max", &Rect::YMax, FloatEq(expected.YMax()))),
+      AllOf(Property("x_min", &Box::XMin, FloatEq(expected.XMin())),
+            Property("y_min", &Box::YMin, FloatEq(expected.YMin())),
+            Property("x_max", &Box::XMax, FloatEq(expected.XMax())),
+            Property("y_max", &Box::YMax, FloatEq(expected.YMax()))),
       arg, result_listener);
 }
 
-MATCHER_P5(RectNearMatcher, x_min, y_min, x_max, y_max, tolerance,
+MATCHER_P5(BoxNearMatcher, x_min, y_min, x_max, y_max, tolerance,
            absl::StrCat(negation ? "doesn't equal" : "equals",
-                        " Rect (expected: (", x_min, ", ", y_min, ", ", x_max,
+                        " Box (expected: (", x_min, ", ", y_min, ", ", x_max,
                         ", ", y_max, "), tolerance: ", tolerance, ")")) {
   return ExplainMatchResult(
-      AllOf(Property("x_min", &Rect::XMin, FloatNear(x_min, tolerance)),
-            Property("y_min", &Rect::YMin, FloatNear(y_min, tolerance)),
-            Property("x_max", &Rect::XMax, FloatNear(x_max, tolerance)),
-            Property("y_max", &Rect::YMax, FloatNear(y_max, tolerance))),
+      AllOf(Property("x_min", &Box::XMin, FloatNear(x_min, tolerance)),
+            Property("y_min", &Box::YMin, FloatNear(y_min, tolerance)),
+            Property("x_max", &Box::XMax, FloatNear(x_max, tolerance)),
+            Property("y_max", &Box::YMax, FloatNear(y_max, tolerance))),
       arg, result_listener);
 }
 
-MATCHER_P2(RectNearMatcher, expected, tolerance,
+MATCHER_P2(BoxNearMatcher, expected, tolerance,
            absl::StrCat(negation ? "doesn't approximately equal"
                                  : "approximately equals",
-                        " Rect (expected: ", PrintToString(expected),
+                        " Box (expected: ", PrintToString(expected),
                         ", tolerance: ", PrintToString(tolerance), ")")) {
   return ExplainMatchResult(
       AllOf(
-          Property("x_min", &Rect::XMin, FloatNear(expected.XMin(), tolerance)),
-          Property("y_min", &Rect::YMin, FloatNear(expected.YMin(), tolerance)),
-          Property("x_max", &Rect::XMax, FloatNear(expected.XMax(), tolerance)),
-          Property("y_max", &Rect::YMax,
-                   FloatNear(expected.YMax(), tolerance))),
+          Property("x_min", &Box::XMin, FloatNear(expected.XMin(), tolerance)),
+          Property("y_min", &Box::YMin, FloatNear(expected.YMin(), tolerance)),
+          Property("x_max", &Box::XMax, FloatNear(expected.XMax(), tolerance)),
+          Property("y_max", &Box::YMax, FloatNear(expected.YMax(), tolerance))),
       arg, result_listener);
 }
 
@@ -536,19 +535,19 @@ Matcher<Parallelogram> ParallelogramNear(const Parallelogram& expected,
   return ParallelogramNearMatcher(expected, tolerance);
 }
 
-Matcher<Rect> RectEq(float x_min, float y_min, float x_max, float y_max) {
-  return RectEqMatcher(x_min, y_min, x_max, y_max);
+Matcher<Box> BoxEq(float x_min, float y_min, float x_max, float y_max) {
+  return BoxEqMatcher(x_min, y_min, x_max, y_max);
 }
 
-Matcher<Rect> RectEq(const Rect& expected) { return RectEqMatcher(expected); }
+Matcher<Box> BoxEq(const Box& expected) { return BoxEqMatcher(expected); }
 
-Matcher<Rect> RectNear(float x_min, float y_min, float x_max, float y_max,
-                       float tolerance) {
-  return RectNearMatcher(x_min, y_min, x_max, y_max, tolerance);
+Matcher<Box> BoxNear(float x_min, float y_min, float x_max, float y_max,
+                     float tolerance) {
+  return BoxNearMatcher(x_min, y_min, x_max, y_max, tolerance);
 }
 
-Matcher<Rect> RectNear(const Rect& expected, float tolerance) {
-  return RectNearMatcher(expected, tolerance);
+Matcher<Box> BoxNear(const Box& expected, float tolerance) {
+  return BoxNearMatcher(expected, tolerance);
 }
 
 Matcher<Triangle> TriangleEq(const Triangle& expected) {
@@ -598,18 +597,19 @@ Matcher<MeshAttributeBounds> MeshAttributeBoundsNear(
 }
 
 Matcher<Envelope> EnvelopeEq(const Envelope& expected) {
-  if (expected.IsEmpty())
-    return Property("AsRect", &Envelope::AsRect, Eq(std::nullopt));
-  return EnvelopeEq(*expected.AsRect());
+  if (expected.IsEmpty()) {
+    return Property("AsBox", &Envelope::AsBox, Eq(std::nullopt));
+  }
+  return EnvelopeEq(*expected.AsBox());
 }
 
-Matcher<Envelope> EnvelopeEq(const Rect& expected) {
-  return Property("AsRect", &Envelope::AsRect, Optional(RectEq(expected)));
+Matcher<Envelope> EnvelopeEq(const Box& expected) {
+  return Property("AsBox", &Envelope::AsBox, Optional(BoxEq(expected)));
 }
 
-Matcher<Envelope> EnvelopeNear(const Rect& expected, float tolerance) {
-  return Property("AsRect", &Envelope::AsRect,
-                  Optional(RectNear(expected, tolerance)));
+Matcher<Envelope> EnvelopeNear(const Box& expected, float tolerance) {
+  return Property("AsBox", &Envelope::AsBox,
+                  Optional(BoxNear(expected, tolerance)));
 }
 
 Matcher<Mesh> MeshEq(const Mesh& mesh) { return MeshEqMatcher(mesh); }

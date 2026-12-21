@@ -24,11 +24,11 @@
 #include "absl/strings/str_cat.h"
 #include "absl/types/span.h"
 #include "ink/geometry/angle.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/envelope.h"
 #include "ink/geometry/internal/algorithms.h"
 #include "ink/geometry/mutable_mesh.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/type_matchers.h"
 #include "ink/strokes/internal/brush_tip_state.h"
 #include "ink/strokes/internal/stroke_shape_update.h"
@@ -106,7 +106,7 @@ TEST_F(BrushTipExtruderTest, ExtendNewStrokeWithEmptyStates) {
 
   StrokeShapeUpdate update = extruder.ExtendStroke({}, {});
 
-  EXPECT_THAT(update.region.AsRect(), Eq(std::nullopt));
+  EXPECT_THAT(update.region.AsBox(), Eq(std::nullopt));
   EXPECT_THAT(update.first_index_offset, Eq(std::nullopt));
   EXPECT_THAT(update.first_vertex_offset, Eq(std::nullopt));
   EXPECT_EQ(mesh_.VertexCount(), 0);
@@ -124,14 +124,14 @@ TEST_F(BrushTipExtruderTest, ExtendNewStrokeWithSingleFixedState) {
   StrokeShapeUpdate update =
       extruder.ExtendStroke({MakeCircularTipState({0, 0}, 1)}, {});
 
-  EXPECT_THAT(update.region.AsRect(),
-              Optional(RectNear(Rect::FromTwoPoints({-1, -1}, {1, 1}), 0.06)));
+  EXPECT_THAT(update.region.AsBox(),
+              Optional(BoxNear(Box::FromTwoPoints({-1, -1}, {1, 1}), 0.06)));
   EXPECT_THAT(update.first_index_offset, Optional(Eq(0)));
   EXPECT_THAT(update.first_vertex_offset, Optional(Eq(0)));
   EXPECT_NE(mesh_.VertexCount(), 0);
   EXPECT_NE(mesh_.TriangleCount(), 0);
-  EXPECT_THAT(extruder.GetBounds().AsRect(),
-              Optional(RectNear(*CalculateEnvelope(mesh_).AsRect(), 0.0001)));
+  EXPECT_THAT(extruder.GetBounds().AsBox(),
+              Optional(BoxNear(*CalculateEnvelope(mesh_).AsBox(), 0.0001)));
   ASSERT_EQ(extruder.GetOutlines().size(), 1);
   EXPECT_THAT(extruder.GetOutlines()[0].GetIndices(),
               ElementsAreArray({8, 6, 4, 2, 1, 0, 3, 5, 7, 9}));
@@ -145,14 +145,14 @@ TEST_F(BrushTipExtruderTest, ExtendNewStrokeWithSingleVolatileState) {
   StrokeShapeUpdate update =
       extruder.ExtendStroke({}, {MakeCircularTipState({0, 0}, 1)});
 
-  EXPECT_THAT(update.region.AsRect(),
-              Optional(RectNear(Rect::FromTwoPoints({-1, -1}, {1, 1}), 0.06)));
+  EXPECT_THAT(update.region.AsBox(),
+              Optional(BoxNear(Box::FromTwoPoints({-1, -1}, {1, 1}), 0.06)));
   EXPECT_THAT(update.first_index_offset, Optional(Eq(0)));
   EXPECT_THAT(update.first_vertex_offset, Optional(Eq(0)));
   EXPECT_NE(mesh_.VertexCount(), 0);
   EXPECT_NE(mesh_.TriangleCount(), 0);
-  EXPECT_THAT(extruder.GetBounds().AsRect(),
-              Optional(RectNear(*CalculateEnvelope(mesh_).AsRect(), 0.0001)));
+  EXPECT_THAT(extruder.GetBounds().AsBox(),
+              Optional(BoxNear(*CalculateEnvelope(mesh_).AsBox(), 0.0001)));
   ASSERT_EQ(extruder.GetOutlines().size(), 1);
   EXPECT_THAT(extruder.GetOutlines()[0].GetIndices(),
               ElementsAreArray({8, 6, 4, 2, 1, 0, 3, 5, 7, 9}));
@@ -166,14 +166,14 @@ TEST_F(BrushTipExtruderTest, ExtendNewStrokeWithMultipleFixedStates) {
   StrokeShapeUpdate update = extruder.ExtendStroke(
       MakeUniformCircularTipStates({{0, 0}, {1, 0}, {2, 1}}, 1), {});
 
-  EXPECT_THAT(update.region.AsRect(),
-              Optional(RectNear(Rect::FromTwoPoints({-1, -1}, {3, 2}), 0.06)));
+  EXPECT_THAT(update.region.AsBox(),
+              Optional(BoxNear(Box::FromTwoPoints({-1, -1}, {3, 2}), 0.06)));
   EXPECT_THAT(update.first_index_offset, Optional(Eq(0)));
   EXPECT_THAT(update.first_vertex_offset, Optional(Eq(0)));
   EXPECT_NE(mesh_.VertexCount(), 0);
   EXPECT_NE(mesh_.TriangleCount(), 0);
-  EXPECT_THAT(extruder.GetBounds().AsRect(),
-              Optional(RectNear(*CalculateEnvelope(mesh_).AsRect(), 0.0001)));
+  EXPECT_THAT(extruder.GetBounds().AsBox(),
+              Optional(BoxNear(*CalculateEnvelope(mesh_).AsBox(), 0.0001)));
   ASSERT_EQ(extruder.GetOutlines().size(), 1);
   EXPECT_THAT(
       extruder.GetOutlines()[0].GetIndices(),
@@ -188,14 +188,14 @@ TEST_F(BrushTipExtruderTest, ExtendNewStrokeWithMultipleVolatileStates) {
   StrokeShapeUpdate update = extruder.ExtendStroke(
       MakeUniformCircularTipStates({{0, 0}, {-1, 0}, {-2, 1}}, 1), {});
 
-  EXPECT_THAT(update.region.AsRect(),
-              Optional(RectNear(Rect::FromTwoPoints({-3, 2}, {1, -1}), 0.06)));
+  EXPECT_THAT(update.region.AsBox(),
+              Optional(BoxNear(Box::FromTwoPoints({-3, 2}, {1, -1}), 0.06)));
   EXPECT_THAT(update.first_index_offset, Optional(Eq(0)));
   EXPECT_THAT(update.first_vertex_offset, Optional(Eq(0)));
   EXPECT_NE(mesh_.VertexCount(), 0);
   EXPECT_NE(mesh_.TriangleCount(), 0);
-  EXPECT_THAT(extruder.GetBounds().AsRect(),
-              Optional(RectNear(*CalculateEnvelope(mesh_).AsRect(), 0.0001)));
+  EXPECT_THAT(extruder.GetBounds().AsBox(),
+              Optional(BoxNear(*CalculateEnvelope(mesh_).AsBox(), 0.0001)));
   ASSERT_EQ(extruder.GetOutlines().size(), 1);
   EXPECT_THAT(
       extruder.GetOutlines()[0].GetIndices(),
@@ -210,14 +210,14 @@ TEST_F(BrushTipExtruderTest, ExtendSingleFixedStateStroke) {
   StrokeShapeUpdate update =
       extruder.ExtendStroke({MakeCircularTipState({0, 0}, 1)}, {});
 
-  ASSERT_THAT(update.region.AsRect(),
-              Optional(RectNear(Rect::FromTwoPoints({-1, -1}, {1, 1}), 0.06)));
+  ASSERT_THAT(update.region.AsBox(),
+              Optional(BoxNear(Box::FromTwoPoints({-1, -1}, {1, 1}), 0.06)));
   ASSERT_THAT(update.first_index_offset, Optional(Eq(0)));
   ASSERT_THAT(update.first_vertex_offset, Optional(Eq(0)));
   ASSERT_NE(mesh_.VertexCount(), 0);
   ASSERT_NE(mesh_.TriangleCount(), 0);
-  EXPECT_THAT(extruder.GetBounds().AsRect(),
-              Optional(RectNear(*CalculateEnvelope(mesh_).AsRect(), 0.0001)));
+  EXPECT_THAT(extruder.GetBounds().AsBox(),
+              Optional(BoxNear(*CalculateEnvelope(mesh_).AsBox(), 0.0001)));
   ASSERT_EQ(extruder.GetOutlines().size(), 1);
   EXPECT_THAT(extruder.GetOutlines()[0].GetIndices(), Not(IsEmpty()));
 
@@ -226,14 +226,14 @@ TEST_F(BrushTipExtruderTest, ExtendSingleFixedStateStroke) {
   // All of the geometry from a single state should be "volatile", so the update
   // from the second state should cover the entire stroke area and all of the
   // mesh data.
-  EXPECT_THAT(update.region.AsRect(),
-              Optional(RectNear(Rect::FromTwoPoints({-2, -1}, {1, 1}), 0.06)));
+  EXPECT_THAT(update.region.AsBox(),
+              Optional(BoxNear(Box::FromTwoPoints({-2, -1}, {1, 1}), 0.06)));
   EXPECT_THAT(update.first_index_offset, Optional(Eq(0)));
   EXPECT_THAT(update.first_vertex_offset, Optional(Eq(0)));
   EXPECT_NE(mesh_.VertexCount(), 0);
   EXPECT_NE(mesh_.TriangleCount(), 0);
-  EXPECT_THAT(extruder.GetBounds().AsRect(),
-              Optional(RectNear(*CalculateEnvelope(mesh_).AsRect(), 0.0001)));
+  EXPECT_THAT(extruder.GetBounds().AsBox(),
+              Optional(BoxNear(*CalculateEnvelope(mesh_).AsBox(), 0.0001)));
   ASSERT_EQ(extruder.GetOutlines().size(), 1);
   EXPECT_THAT(extruder.GetOutlines()[0].GetIndices(), Not(IsEmpty()));
 }
@@ -246,14 +246,14 @@ TEST_F(BrushTipExtruderTest, ExtendSingleVolatileStateStroke) {
   StrokeShapeUpdate update =
       extruder.ExtendStroke({}, {MakeCircularTipState({0, 0}, 1)});
 
-  ASSERT_THAT(update.region.AsRect(),
-              Optional(RectNear(Rect::FromTwoPoints({-1, -1}, {1, 1}), 0.06)));
+  ASSERT_THAT(update.region.AsBox(),
+              Optional(BoxNear(Box::FromTwoPoints({-1, -1}, {1, 1}), 0.06)));
   ASSERT_THAT(update.first_index_offset, Optional(Eq(0)));
   ASSERT_THAT(update.first_vertex_offset, Optional(Eq(0)));
   ASSERT_NE(mesh_.VertexCount(), 0);
   ASSERT_NE(mesh_.TriangleCount(), 0);
-  EXPECT_THAT(extruder.GetBounds().AsRect(),
-              Optional(RectNear(*CalculateEnvelope(mesh_).AsRect(), 0.0001)));
+  EXPECT_THAT(extruder.GetBounds().AsBox(),
+              Optional(BoxNear(*CalculateEnvelope(mesh_).AsBox(), 0.0001)));
   ASSERT_EQ(extruder.GetOutlines().size(), 1);
   EXPECT_THAT(extruder.GetOutlines()[0].GetIndices(), Not(IsEmpty()));
 
@@ -262,14 +262,14 @@ TEST_F(BrushTipExtruderTest, ExtendSingleVolatileStateStroke) {
   // All of the geometry from a single state should be "volatile", so the update
   // from the second state should cover the entire stroke area and all of the
   // mesh data.
-  EXPECT_THAT(update.region.AsRect(),
-              Optional(RectNear(Rect::FromTwoPoints({-2, -1}, {1, 1}), 0.06)));
+  EXPECT_THAT(update.region.AsBox(),
+              Optional(BoxNear(Box::FromTwoPoints({-2, -1}, {1, 1}), 0.06)));
   EXPECT_THAT(update.first_index_offset, Optional(Eq(0)));
   EXPECT_THAT(update.first_vertex_offset, Optional(Eq(0)));
   EXPECT_NE(mesh_.VertexCount(), 0);
   EXPECT_NE(mesh_.TriangleCount(), 0);
-  EXPECT_THAT(extruder.GetBounds().AsRect(),
-              Optional(RectNear(*CalculateEnvelope(mesh_).AsRect(), 0.0001)));
+  EXPECT_THAT(extruder.GetBounds().AsBox(),
+              Optional(BoxNear(*CalculateEnvelope(mesh_).AsBox(), 0.0001)));
   ASSERT_EQ(extruder.GetOutlines().size(), 1);
   EXPECT_THAT(extruder.GetOutlines()[0].GetIndices(), Not(IsEmpty()));
 }
@@ -282,14 +282,14 @@ TEST_F(BrushTipExtruderTest, ExtendManyFixedStateStroke) {
   StrokeShapeUpdate update = extruder.ExtendStroke(
       MakeUniformCircularTipStates({{-2, 0}, {2, 2}, {-1, 2}, {2, 0}}, 1), {});
 
-  ASSERT_THAT(update.region.AsRect(),
-              Optional(RectNear(Rect::FromTwoPoints({-3, -1}, {3, 3}), 0.06)));
+  ASSERT_THAT(update.region.AsBox(),
+              Optional(BoxNear(Box::FromTwoPoints({-3, -1}, {3, 3}), 0.06)));
   ASSERT_THAT(update.first_index_offset, Optional(Eq(0)));
   ASSERT_THAT(update.first_vertex_offset, Optional(Eq(0)));
   ASSERT_NE(mesh_.VertexCount(), 0);
   ASSERT_NE(mesh_.TriangleCount(), 0);
-  ASSERT_THAT(extruder.GetBounds().AsRect(),
-              Optional(RectNear(*CalculateEnvelope(mesh_).AsRect(), 0.0001)));
+  ASSERT_THAT(extruder.GetBounds().AsBox(),
+              Optional(BoxNear(*CalculateEnvelope(mesh_).AsBox(), 0.0001)));
   ASSERT_EQ(extruder.GetOutlines().size(), 1);
   EXPECT_THAT(extruder.GetOutlines()[0].GetIndices(), Not(IsEmpty()));
 
@@ -301,13 +301,13 @@ TEST_F(BrushTipExtruderTest, ExtendManyFixedStateStroke) {
   // region should be a subset of the stroke area, and not all of the mesh
   // vertices and indices should be in the update.
   EXPECT_THAT(update.region,
-              EnvelopeNear(Rect::FromTwoPoints({-2, -1}, {6, 6}), 0.06));
+              EnvelopeNear(Box::FromTwoPoints({-2, -1}, {6, 6}), 0.06));
   EXPECT_THAT(update.first_index_offset, Optional(Gt(0)));
   EXPECT_THAT(update.first_vertex_offset, Optional(Gt(0)));
   EXPECT_NE(mesh_.VertexCount(), 0);
   EXPECT_NE(mesh_.TriangleCount(), 0);
-  EXPECT_THAT(extruder.GetBounds().AsRect(),
-              Optional(RectNear(*CalculateEnvelope(mesh_).AsRect(), 0.0001)));
+  EXPECT_THAT(extruder.GetBounds().AsBox(),
+              Optional(BoxNear(*CalculateEnvelope(mesh_).AsBox(), 0.0001)));
   ASSERT_EQ(extruder.GetOutlines().size(), 1);
   EXPECT_THAT(extruder.GetOutlines()[0].GetIndices(), Not(IsEmpty()));
 }
@@ -325,14 +325,14 @@ TEST_F(BrushTipExtruderTest, ExtendCoversRemovedPreviousVolatileGeometry) {
       MakeUniformCircularTipStates({{0, 0}, {1, 0}, {2, 0}}, 1),
       MakeUniformCircularTipStates({{3, 0}, {4, 0}, {5, 0}}, 1));
 
-  ASSERT_THAT(update.region.AsRect(),
-              Optional(RectNear(Rect::FromTwoPoints({-1, -1}, {6, 1}), 0.06)));
+  ASSERT_THAT(update.region.AsBox(),
+              Optional(BoxNear(Box::FromTwoPoints({-1, -1}, {6, 1}), 0.06)));
   ASSERT_THAT(update.first_index_offset, Optional(Eq(0)));
   ASSERT_THAT(update.first_vertex_offset, Optional(Eq(0)));
   ASSERT_NE(mesh_.VertexCount(), 0);
   ASSERT_NE(mesh_.TriangleCount(), 0);
-  ASSERT_THAT(extruder.GetBounds().AsRect(),
-              Optional(RectNear(*CalculateEnvelope(mesh_).AsRect(), 0.0001)));
+  ASSERT_THAT(extruder.GetBounds().AsBox(),
+              Optional(BoxNear(*CalculateEnvelope(mesh_).AsBox(), 0.0001)));
   ASSERT_EQ(extruder.GetOutlines().size(), 1);
   EXPECT_THAT(extruder.GetOutlines()[0].GetIndices(), Not(IsEmpty()));
 
@@ -341,23 +341,23 @@ TEST_F(BrushTipExtruderTest, ExtendCoversRemovedPreviousVolatileGeometry) {
                             MakeUniformCircularTipStates({{3, 3}, {3, 4}}, 1));
 
   // The returned updated region should include the older volatile geometry that
-  // has been cleared. Note the x lower bound of the rect stretches back to the
+  // has been cleared. Note the x lower bound of the box stretches back to the
   // last positions in the startcap because of self-intersection handling.
   EXPECT_THAT(update.region,
-              EnvelopeNear(Rect::FromTwoPoints({-0.6, -1}, {6, 5}), 0.05));
+              EnvelopeNear(Box::FromTwoPoints({-0.6, -1}, {6, 5}), 0.05));
   EXPECT_THAT(update.first_index_offset, Optional(Gt(0)));
   EXPECT_THAT(update.first_vertex_offset, Optional(Gt(0)));
   EXPECT_NE(mesh_.VertexCount(), 0);
   EXPECT_NE(mesh_.TriangleCount(), 0);
-  EXPECT_THAT(extruder.GetBounds().AsRect(),
-              Optional(RectNear(*CalculateEnvelope(mesh_).AsRect(), 0.0001)));
+  EXPECT_THAT(extruder.GetBounds().AsBox(),
+              Optional(BoxNear(*CalculateEnvelope(mesh_).AsBox(), 0.0001)));
   ASSERT_EQ(extruder.GetOutlines().size(), 1);
   EXPECT_THAT(extruder.GetOutlines()[0].GetIndices(), Not(IsEmpty()));
 
   // The vertices themselves should no longer include the positions of volatile
   // geometry.
-  EXPECT_THAT(CalculateEnvelope(mesh_).AsRect(),
-              Optional(RectNear(Rect::FromTwoPoints({-1, -1}, {4, 5}), 0.06)));
+  EXPECT_THAT(CalculateEnvelope(mesh_).AsBox(),
+              Optional(BoxNear(Box::FromTwoPoints({-1, -1}, {4, 5}), 0.06)));
 }
 
 TEST_F(BrushTipExtruderTest, EmptyExtendRemovesPreviousVolatileGeometry) {
@@ -369,14 +369,14 @@ TEST_F(BrushTipExtruderTest, EmptyExtendRemovesPreviousVolatileGeometry) {
       MakeUniformCircularTipStates({{0, 0}, {1, 0}, {2, 0}}, 1),
       MakeUniformCircularTipStates({{3, 0}, {4, 0}, {5, 0}}, 1));
 
-  ASSERT_THAT(update.region.AsRect(),
-              Optional(RectNear(Rect::FromTwoPoints({-1, -1}, {6, 1}), 0.06)));
+  ASSERT_THAT(update.region.AsBox(),
+              Optional(BoxNear(Box::FromTwoPoints({-1, -1}, {6, 1}), 0.06)));
   ASSERT_THAT(update.first_index_offset, Optional(Eq(0)));
   ASSERT_THAT(update.first_vertex_offset, Optional(Eq(0)));
   ASSERT_NE(mesh_.VertexCount(), 0);
   ASSERT_NE(mesh_.TriangleCount(), 0);
-  ASSERT_THAT(extruder.GetBounds().AsRect(),
-              Optional(RectNear(*CalculateEnvelope(mesh_).AsRect(), 0.0001)));
+  ASSERT_THAT(extruder.GetBounds().AsBox(),
+              Optional(BoxNear(*CalculateEnvelope(mesh_).AsBox(), 0.0001)));
   ASSERT_EQ(extruder.GetOutlines().size(), 1);
   EXPECT_THAT(extruder.GetOutlines()[0].GetIndices(), Not(IsEmpty()));
 
@@ -385,20 +385,20 @@ TEST_F(BrushTipExtruderTest, EmptyExtendRemovesPreviousVolatileGeometry) {
   // The returned updated region should include the older volatile geometry that
   // has been cleared.
   EXPECT_THAT(update.region,
-              EnvelopeNear(Rect::FromTwoPoints({0, -1}, {6, 1}), 0.06));
+              EnvelopeNear(Box::FromTwoPoints({0, -1}, {6, 1}), 0.06));
   EXPECT_THAT(update.first_index_offset, Optional(Gt(0)));
   EXPECT_THAT(update.first_vertex_offset, Optional(Gt(0)));
   EXPECT_NE(mesh_.VertexCount(), 0);
   EXPECT_NE(mesh_.TriangleCount(), 0);
-  EXPECT_THAT(extruder.GetBounds().AsRect(),
-              Optional(RectNear(*CalculateEnvelope(mesh_).AsRect(), 0.0001)));
+  EXPECT_THAT(extruder.GetBounds().AsBox(),
+              Optional(BoxNear(*CalculateEnvelope(mesh_).AsBox(), 0.0001)));
   ASSERT_EQ(extruder.GetOutlines().size(), 1);
   EXPECT_THAT(extruder.GetOutlines()[0].GetIndices(), Not(IsEmpty()));
 
   // The vertices themselves should no longer include the positions of volatile
   // geometry.
-  EXPECT_THAT(CalculateEnvelope(mesh_).AsRect(),
-              Optional(RectNear(Rect::FromTwoPoints({-1, -1}, {3, 1}), 0.06)));
+  EXPECT_THAT(CalculateEnvelope(mesh_).AsBox(),
+              Optional(BoxNear(Box::FromTwoPoints({-1, -1}, {3, 1}), 0.06)));
 }
 
 TEST_F(BrushTipExtruderTest, EmptyExtendClearsCompletelyVolatileStroke) {
@@ -409,20 +409,20 @@ TEST_F(BrushTipExtruderTest, EmptyExtendClearsCompletelyVolatileStroke) {
   StrokeShapeUpdate update = extruder.ExtendStroke(
       {}, MakeUniformCircularTipStates({{3, 0}, {4, 0}, {5, 0}}, 1));
 
-  ASSERT_THAT(update.region.AsRect(),
-              Optional(RectNear(Rect::FromTwoPoints({2, -1}, {6, 1}), 0.06)));
+  ASSERT_THAT(update.region.AsBox(),
+              Optional(BoxNear(Box::FromTwoPoints({2, -1}, {6, 1}), 0.06)));
   ASSERT_THAT(update.first_index_offset, Optional(Eq(0)));
   ASSERT_THAT(update.first_vertex_offset, Optional(Eq(0)));
   ASSERT_NE(mesh_.VertexCount(), 0);
   ASSERT_NE(mesh_.TriangleCount(), 0);
-  ASSERT_THAT(extruder.GetBounds().AsRect(),
-              Optional(RectNear(*CalculateEnvelope(mesh_).AsRect(), 0.0001)));
+  ASSERT_THAT(extruder.GetBounds().AsBox(),
+              Optional(BoxNear(*CalculateEnvelope(mesh_).AsBox(), 0.0001)));
   ASSERT_EQ(extruder.GetOutlines().size(), 1);
   EXPECT_THAT(extruder.GetOutlines()[0].GetIndices(), Not(IsEmpty()));
 
   update = extruder.ExtendStroke({}, {});
-  EXPECT_THAT(update.region.AsRect(),
-              Optional(RectNear(Rect::FromTwoPoints({2, -1}, {6, 1}), 0.06)));
+  EXPECT_THAT(update.region.AsBox(),
+              Optional(BoxNear(Box::FromTwoPoints({2, -1}, {6, 1}), 0.06)));
   EXPECT_THAT(update.first_index_offset, Optional(Eq(0)));
   EXPECT_THAT(update.first_vertex_offset, Optional(Eq(0)));
   EXPECT_EQ(mesh_.VertexCount(), 0);
@@ -480,14 +480,14 @@ TEST_F(BrushTipExtruderTest, StartSecondStroke) {
       MakeUniformCircularTipStates({{0, 0}, {1, 0}, {2, 0}}, 1),
       MakeUniformCircularTipStates({{3, 0}, {4, 0}, {5, 0}}, 1));
 
-  ASSERT_THAT(update.region.AsRect(),
-              Optional(RectNear(Rect::FromTwoPoints({-1, -1}, {6, 1}), 0.06)));
+  ASSERT_THAT(update.region.AsBox(),
+              Optional(BoxNear(Box::FromTwoPoints({-1, -1}, {6, 1}), 0.06)));
   ASSERT_THAT(update.first_index_offset, Optional(Eq(0)));
   ASSERT_THAT(update.first_vertex_offset, Optional(Eq(0)));
   ASSERT_NE(mesh_.VertexCount(), 0);
   ASSERT_NE(mesh_.TriangleCount(), 0);
-  ASSERT_THAT(extruder.GetBounds().AsRect(),
-              Optional(RectNear(*CalculateEnvelope(mesh_).AsRect(), 0.0001)));
+  ASSERT_THAT(extruder.GetBounds().AsBox(),
+              Optional(BoxNear(*CalculateEnvelope(mesh_).AsBox(), 0.0001)));
   ASSERT_EQ(extruder.GetOutlines().size(), 1);
   EXPECT_THAT(extruder.GetOutlines()[0].GetIndices(),
               ElementsAreArray({12, 10, 8, 6, 4, 2, 1, 0, 3, 5, 7, 9, 11, 13}));
@@ -504,14 +504,14 @@ TEST_F(BrushTipExtruderTest, StartSecondStroke) {
   update = extruder.ExtendStroke({MakeCircularTipState({10, 10}, 1)}, {});
 
   // The updated region should not include any of the last stroke.
-  EXPECT_THAT(update.region.AsRect(),
-              Optional(RectNear(Rect::FromTwoPoints({9, 9}, {11, 11}), 0.06)));
+  EXPECT_THAT(update.region.AsBox(),
+              Optional(BoxNear(Box::FromTwoPoints({9, 9}, {11, 11}), 0.06)));
   EXPECT_THAT(update.first_index_offset, Optional(Eq(0)));
   EXPECT_THAT(update.first_vertex_offset, Optional(Eq(0)));
   EXPECT_NE(mesh_.VertexCount(), 0);
   EXPECT_NE(mesh_.TriangleCount(), 0);
-  EXPECT_THAT(extruder.GetBounds().AsRect(),
-              Optional(RectNear(*CalculateEnvelope(mesh_).AsRect(), 0.0001)));
+  EXPECT_THAT(extruder.GetBounds().AsBox(),
+              Optional(BoxNear(*CalculateEnvelope(mesh_).AsBox(), 0.0001)));
   ASSERT_EQ(extruder.GetOutlines().size(), 1);
   EXPECT_THAT(extruder.GetOutlines()[0].GetIndices(), Not(IsEmpty()));
 }
@@ -672,7 +672,7 @@ TEST_F(BrushTipExtruderTest, AddBreakPointsToNonEmptyStroke) {
   // the "end" of the current stroke segment.
   StrokeShapeUpdate update = extruder.ExtendStroke({break_point}, {});
   EXPECT_THAT(update.region,
-              EnvelopeNear(Rect::FromTwoPoints({0, -1}, {3, 2}), 0.06));
+              EnvelopeNear(Box::FromTwoPoints({0, -1}, {3, 2}), 0.06));
   EXPECT_THAT(update.first_index_offset, Optional(Gt(0)));
   EXPECT_THAT(update.first_vertex_offset, Optional(Gt(0)));
 
@@ -688,8 +688,8 @@ TEST_F(BrushTipExtruderTest, AddBreakPointsToNonEmptyStroke) {
   // A new non-break-point extrusion should be disconnected from the segment
   // that preceded the break-point.
   update = extruder.ExtendStroke({MakeCircularTipState({10, 10}, 1)}, {});
-  EXPECT_THAT(update.region.AsRect(),
-              Optional(RectNear(Rect::FromTwoPoints({9, 9}, {11, 11}), 0.06)));
+  EXPECT_THAT(update.region.AsBox(),
+              Optional(BoxNear(Box::FromTwoPoints({9, 9}, {11, 11}), 0.06)));
   EXPECT_THAT(update.first_index_offset, Optional(Eq(last_index_count)));
   EXPECT_THAT(update.first_vertex_offset, Optional(Eq(last_vertex_count)));
 }
@@ -712,7 +712,7 @@ TEST_F(BrushTipExtruderTest, RejectTipStateContainedInPrevious) {
   ASSERT_EQ(extruder.GetOutlines().size(), 1);
   EXPECT_EQ(extruder.GetOutlines()[0].GetIndices().size(), n_outline_indices);
   EXPECT_THAT(extruder.GetBounds(),
-              EnvelopeEq(Rect::FromTwoPoints({-10, -10}, {15, 10})));
+              EnvelopeEq(Box::FromTwoPoints({-10, -10}, {15, 10})));
 }
 
 TEST_F(BrushTipExtruderTest, DontRejectTipStateAfterBreakPoint) {
@@ -739,7 +739,7 @@ TEST_F(BrushTipExtruderTest, DontRejectTipStateAfterBreakPoint) {
   EXPECT_GT(extruder.GetOutlines()[1].GetIndices().size(), 0);
   EXPECT_THAT(
       extruder.GetBounds(),
-      EnvelopeNear(Rect::FromTwoPoints({-10, -10}, {21, 10}), kBrushEpsilon));
+      EnvelopeNear(Box::FromTwoPoints({-10, -10}, {21, 10}), kBrushEpsilon));
 }
 
 TEST_F(BrushTipExtruderTest,
@@ -769,7 +769,7 @@ TEST_F(BrushTipExtruderTest,
   EXPECT_EQ(extruder.GetOutlines()[0].GetIndices().size(), n_outline_indices);
   EXPECT_EQ(extruder.GetOutlines()[1].GetIndices().size(), 4);
   EXPECT_THAT(extruder.GetBounds(),
-              EnvelopeEq(Rect::FromTwoPoints({-0.25, -4}, {9, 4})));
+              EnvelopeEq(Box::FromTwoPoints({-0.25, -4}, {9, 4})));
 }
 
 TEST_F(BrushTipExtruderTest,
@@ -809,7 +809,7 @@ TEST_F(BrushTipExtruderTest,
   EXPECT_NE(mesh_.VertexCount(), n_verts_after_break);
   EXPECT_NE(mesh_.TriangleCount(), n_tris_after_break);
   EXPECT_THAT(extruder.GetBounds(),
-              EnvelopeEq(Rect::FromTwoPoints({-0.25, -2.5}, {8.5, 2.5})));
+              EnvelopeEq(Box::FromTwoPoints({-0.25, -2.5}, {8.5, 2.5})));
 }
 
 TEST_F(BrushTipExtruderTest, RestartPartitionIfWholeStrokeIsContained) {
@@ -832,7 +832,7 @@ TEST_F(BrushTipExtruderTest, RestartPartitionIfWholeStrokeIsContained) {
   ASSERT_EQ(extruder.GetOutlines().size(), 1);
   EXPECT_EQ(extruder.GetOutlines()[0].GetIndices().size(), 4);
   EXPECT_THAT(extruder.GetBounds(),
-              EnvelopeEq(Rect::FromTwoPoints({-1, -4}, {7, 4})));
+              EnvelopeEq(Box::FromTwoPoints({-1, -4}, {7, 4})));
 }
 
 TEST_F(BrushTipExtruderTest, RejectTipStateIfWeCannotConstrainIt) {
@@ -852,7 +852,7 @@ TEST_F(BrushTipExtruderTest, RejectTipStateIfWeCannotConstrainIt) {
   uint32_t n_tris = mesh_.TriangleCount();
   ASSERT_EQ(extruder.GetOutlines().size(), 1);
   uint32_t n_outline_indices = extruder.GetOutlines()[0].GetIndices().size();
-  auto expected_bounds = Rect::FromTwoPoints({-0.5, -1.5}, {2.5, 1.5});
+  auto expected_bounds = Box::FromTwoPoints({-0.5, -1.5}, {2.5, 1.5});
   ASSERT_THAT(extruder.GetBounds(), EnvelopeEq(expected_bounds));
 
   extruder.ExtendStroke(
@@ -888,7 +888,7 @@ TEST_F(BrushTipExtruderTest, ConstrainTipStateIfItDoesNotHaveGoodTangents) {
 
   // If the tip was not constrained, this would be (-0.5, -2)->(5, 2).
   EXPECT_THAT(extruder.GetBounds(),
-              EnvelopeNear(Rect::FromTwoPoints({-0.5, -2}, {4.5, 2}), 0.005));
+              EnvelopeNear(Box::FromTwoPoints({-0.5, -2}, {4.5, 2}), 0.005));
 }
 
 TEST_F(BrushTipExtruderTest,
@@ -917,7 +917,7 @@ TEST_F(BrushTipExtruderTest,
 
   // If the middle tip was not rejected, this would be (-1, -7.5)->(3, 7.799).
   EXPECT_THAT(extruder.GetBounds(),
-              EnvelopeEq(Rect::FromTwoPoints({-1, -7.5}, {3, 7.5})));
+              EnvelopeEq(Box::FromTwoPoints({-1, -7.5}, {3, 7.5})));
 }
 
 TEST_F(BrushTipExtruderTest, DontRejectFinalFixedTipStateIfNoVolatileState) {
@@ -945,7 +945,7 @@ TEST_F(BrushTipExtruderTest, DontRejectFinalFixedTipStateIfNoVolatileState) {
   // If the final tip was rejected, this would be (-1, -7.5)->(3, 7.5).
   EXPECT_THAT(
       extruder.GetBounds(),
-      EnvelopeNear(Rect::FromTwoPoints({-1, -7.5}, {3.988, 7.799}), 0.005));
+      EnvelopeNear(Box::FromTwoPoints({-1, -7.5}, {3.988, 7.799}), 0.005));
 }
 
 TEST_F(
@@ -977,7 +977,7 @@ TEST_F(
   // If the final fixed tip was not rejected, this would be
   // (-1, -7.5)->(7, 7.799).
   EXPECT_THAT(extruder.GetBounds(),
-              EnvelopeNear(Rect::FromTwoPoints({-1, -7.5}, {7, 7.5}), 0.005));
+              EnvelopeNear(Box::FromTwoPoints({-1, -7.5}, {7, 7.5}), 0.005));
 }
 
 TEST_F(BrushTipExtruderTest,
@@ -1008,7 +1008,7 @@ TEST_F(BrushTipExtruderTest,
 
   // If the middle tip was not rejected, this would be (-1, -7.5)->(3, 7.799).
   EXPECT_THAT(extruder.GetBounds(),
-              EnvelopeEq(Rect::FromTwoPoints({-1, -7.5}, {3, 7.5})));
+              EnvelopeEq(Box::FromTwoPoints({-1, -7.5}, {3, 7.5})));
 }
 
 TEST_F(BrushTipExtruderTest,
@@ -1039,7 +1039,7 @@ TEST_F(BrushTipExtruderTest,
   // If the final tip was rejected, this would be (-1, -7.5)->(3, 7.5).
   EXPECT_THAT(
       extruder.GetBounds(),
-      EnvelopeNear(Rect::FromTwoPoints({-1, -7.5}, {3.988, 7.799}), 0.005));
+      EnvelopeNear(Box::FromTwoPoints({-1, -7.5}, {3.988, 7.799}), 0.005));
 }
 
 TEST(BrushTipExtruderDeathTest, ExtendWithoutStart) {

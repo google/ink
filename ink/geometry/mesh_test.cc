@@ -30,12 +30,12 @@
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
 #include "absl/types/span.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/internal/mesh_packing.h"
 #include "ink/geometry/mesh_format.h"
 #include "ink/geometry/mesh_packing_types.h"
 #include "ink/geometry/mesh_test_helpers.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/type_matchers.h"
 
 namespace ink {
@@ -98,7 +98,7 @@ TEST(MeshTest, CreateWithDefaultFormat) {
   EXPECT_EQ(m->VertexPosition(0), (Point{5, 50}));
   EXPECT_EQ(m->VertexPosition(1), (Point{10, -30}));
   EXPECT_EQ(m->VertexPosition(2), (Point{20, 12}));
-  EXPECT_THAT(m->Bounds(), EnvelopeEq(Rect::FromTwoPoints({5, -30}, {20, 50})));
+  EXPECT_THAT(m->Bounds(), EnvelopeEq(Box::FromTwoPoints({5, -30}, {20, 50})));
   EXPECT_THAT(m->AttributeBounds(0),
               Optional(MeshAttributeBoundsEq(
                   {.minimum = {5, -30}, .maximum = {20, 50}})));
@@ -190,7 +190,7 @@ TEST(MeshTest, CreateWithCustomFormat) {
   EXPECT_THAT(m->VertexPosition(1), PointNear({-12, 456}, 0.0036, 0.082));
   EXPECT_THAT(m->VertexPosition(2), PointNear({5, 789}, 0.0036, 0.082));
   EXPECT_THAT(m->Bounds(),
-              EnvelopeNear(Rect::FromTwoPoints({-12, 123}, {17, 789}), 0.082));
+              EnvelopeNear(Box::FromTwoPoints({-12, 123}, {17, 789}), 0.082));
   EXPECT_THAT(m->AttributeBounds(2),
               Optional(MeshAttributeBoundsNear(
                   {.minimum = {-12, 123}, .maximum = {17, 789}}, 0.082)));
@@ -455,9 +455,9 @@ TEST(MeshTest, CreateStoresPostQuantizationBounds) {
           {{.offset = 0.f, .scale = 1.f}, {.offset = 0.f, .scale = 1.f}}}});
   ASSERT_THAT(custom, IsOk());
   EXPECT_THAT(custom->Bounds(),
-              EnvelopeEq(Rect::FromTwoPoints({0.f, 1.f}, {11.f, 10.f})));
+              EnvelopeEq(Box::FromTwoPoints({0.f, 1.f}, {11.f, 10.f})));
   for (uint32_t i = 0; i < custom->VertexCount(); ++i) {
-    EXPECT_TRUE(custom->Bounds().AsRect()->Contains(custom->VertexPosition(i)));
+    EXPECT_TRUE(custom->Bounds().AsBox()->Contains(custom->VertexPosition(i)));
   }
 
   // Default packing params with float32 rounding overshoot on max_q * scale +
@@ -470,7 +470,7 @@ TEST(MeshTest, CreateStoresPostQuantizationBounds) {
   ASSERT_GT(overshoot->VertexPosition(2).y, -0.4f);
   for (uint32_t i = 0; i < overshoot->VertexCount(); ++i) {
     EXPECT_TRUE(
-        overshoot->Bounds().AsRect()->Contains(overshoot->VertexPosition(i)));
+        overshoot->Bounds().AsBox()->Contains(overshoot->VertexPosition(i)));
   }
 }
 

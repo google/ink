@@ -19,8 +19,8 @@
 #include <vector>
 
 #include "absl/types/span.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/triangle.h"
 
 namespace ink::geometry_internal {
@@ -58,7 +58,7 @@ class MonotoneChain {
 
   absl::Span<const Point> Vertices() const { return vertices_; }
   int Orientation() const { return orientation_; }
-  const Rect& Bounds() const { return bounds_; }
+  const Box& Bounds() const { return bounds_; }
 
   // Returns the first (with respect to the chain's orientation) vertex of the
   // chain.
@@ -85,7 +85,7 @@ class MonotoneChain {
   // Orientation (+1/-1) of the chain.
   int orientation_;
 
-  Rect bounds_;
+  Box bounds_;
 };
 
 class ShapeOutline {
@@ -137,7 +137,7 @@ class ShapeOutline {
 bool Intersects(const ShapeOutline& shape, const Point& p);
 
 // Intersection of a shape with an axis-aligned rectangle.
-bool Intersects(const ShapeOutline& shape, const Rect& rect);
+bool Intersects(const ShapeOutline& shape, const Box& box);
 
 // Computes the boolean difference (`shape_a` - `shape_b`) of two non-degenerate
 // (i.e. with no collapsed boundaries) shapes. Here by non-degenerate we mean

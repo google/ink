@@ -15,7 +15,7 @@
 #ifndef INK_STROKES_INPUT_SYNTHETIC_TEST_INPUTS_H_
 #define INK_STROKES_INPUT_SYNTHETIC_TEST_INPUTS_H_
 
-#include "ink/geometry/rect.h"
+#include "ink/geometry/box.h"
 #include "ink/strokes/input/stroke_input.h"
 #include "ink/strokes/input/stroke_input_batch.h"
 #include "ink/types/duration.h"
@@ -38,7 +38,7 @@ struct SyntheticInputOptions {
 // Returns a single input batch for a complete Lissajous curve stroke. See
 // https://en.wikipedia.org/wiki/Lissajous_curve.
 StrokeInputBatch MakeCompleteLissajousCurveInputs(
-    const Rect& bounds, const SyntheticInputOptions& options = {});
+    const Box& bounds, const SyntheticInputOptions& options = {});
 
 }  // namespace ink
 

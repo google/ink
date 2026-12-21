@@ -20,18 +20,18 @@
 
 #include "absl/log/absl_check.h"
 #include "absl/types/span.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/internal/jni/geometry_types_native.h"
 #include "ink/geometry/mesh.h"
 #include "ink/geometry/mesh_format.h"
 #include "ink/geometry/mesh_packing_types.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/jni/internal/native_object_helper.h"
 
+using ::ink::Box;
 using ::ink::Mesh;
 using ::ink::MeshFormat;
 using ::ink::Point;
-using ::ink::Rect;
 using ::ink::native::CastToObject;
 using ::ink::native::DeleteNativeObject;
 using ::ink::native::NewNativeObject;
@@ -69,11 +69,11 @@ bool MeshNative_isEmpty(int64_t native_ptr) {
 }
 
 GeometryNative_Box MeshNative_getBounds(int64_t native_ptr) {
-  std::optional<Rect> bounds_rect =
-      CastToObject<Mesh>(native_ptr).Bounds().AsRect();
-  ABSL_CHECK(bounds_rect.has_value());
-  return {bounds_rect->XMin(), bounds_rect->YMin(), bounds_rect->XMax(),
-          bounds_rect->YMax()};
+  std::optional<Box> bounds_box =
+      CastToObject<Mesh>(native_ptr).Bounds().AsBox();
+  ABSL_CHECK(bounds_box.has_value());
+  return {bounds_box->XMin(), bounds_box->YMin(), bounds_box->XMax(),
+          bounds_box->YMax()};
 }
 
 int MeshNative_fillAttributeUnpackingParams(int64_t native_ptr,

@@ -20,8 +20,8 @@
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "ink/geometry/angle.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/type_matchers.h"
 #include "ink/geometry/vec.h"
@@ -57,7 +57,7 @@ TEST(ParallelogramTest, ConstructorsZeroValues) {
   EXPECT_EQ(parallelogram_3.Skew(), 0);
 
   Parallelogram parallelogram_4 =
-      Parallelogram::FromRect(Rect::FromTwoPoints({0, 0}, {0, 0}));
+      Parallelogram::FromBox(Box::FromTwoPoints({0, 0}, {0, 0}));
   EXPECT_THAT(parallelogram_4.Center(), PointEq({0, 0}));
   EXPECT_EQ(parallelogram_4.Width(), 0);
   EXPECT_EQ(parallelogram_4.Height(), 0);
@@ -92,8 +92,8 @@ TEST(ParallelogramTest, ConstructorsVariousValues) {
   EXPECT_EQ(parallelogram_3.Rotation(), Angle::Radians(-.5f) + kFullTurn);
   EXPECT_EQ(parallelogram_3.Skew(), -8.4f);
 
-  Parallelogram parallelogram_4 = Parallelogram::FromRect(
-      Rect::FromCenterAndDimensions({-4.5f, 0.2f}, 11.6f, 5));
+  Parallelogram parallelogram_4 = Parallelogram::FromBox(
+      Box::FromCenterAndDimensions({-4.5f, 0.2f}, 11.6f, 5));
   EXPECT_THAT(parallelogram_4.Center(), PointEq({-4.5f, 0.2f}));
   EXPECT_EQ(parallelogram_4.Width(), 11.6f);
   EXPECT_EQ(parallelogram_4.Height(), 5);

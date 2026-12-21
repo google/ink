@@ -18,8 +18,8 @@
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/envelope.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/type_matchers.h"
 
 namespace ink::strokes_internal {
@@ -34,7 +34,7 @@ TEST(StrokeShapeUpdateTest, AddEmptyUpdateToEmpty) {
 
   update.Add(other);
 
-  EXPECT_THAT(update.region.AsRect(), Eq(std::nullopt));
+  EXPECT_THAT(update.region.AsBox(), Eq(std::nullopt));
   EXPECT_THAT(update.first_index_offset, Eq(std::nullopt));
   EXPECT_THAT(update.first_vertex_offset, Eq(std::nullopt));
 }
@@ -42,47 +42,47 @@ TEST(StrokeShapeUpdateTest, AddEmptyUpdateToEmpty) {
 TEST(StrokeShapeUpdateTest, AddNonEmptyUpdateToEmpty) {
   StrokeShapeUpdate update;
   StrokeShapeUpdate other = {
-      .region = Envelope(Rect::FromCenterAndDimensions({1, 2}, 0, 0)),
+      .region = Envelope(Box::FromCenterAndDimensions({1, 2}, 0, 0)),
       .first_index_offset = 5,
       .first_vertex_offset = 10};
 
   update.Add(other);
 
-  EXPECT_THAT(update.region.AsRect(),
-              Optional(RectEq(Rect::FromCenterAndDimensions({1, 2}, 0, 0))));
+  EXPECT_THAT(update.region.AsBox(),
+              Optional(BoxEq(Box::FromCenterAndDimensions({1, 2}, 0, 0))));
   EXPECT_THAT(update.first_index_offset, Optional(Eq(5)));
   EXPECT_THAT(update.first_vertex_offset, Optional(Eq(10)));
 }
 
 TEST(StrokeShapeUpdateTest, AddEmptyUpdateToNonEmpty) {
   StrokeShapeUpdate update = {
-      .region = Envelope(Rect::FromCenterAndDimensions({1, 2}, 0, 0)),
+      .region = Envelope(Box::FromCenterAndDimensions({1, 2}, 0, 0)),
       .first_index_offset = 5,
       .first_vertex_offset = 10};
   StrokeShapeUpdate other;
 
   update.Add(other);
 
-  EXPECT_THAT(update.region.AsRect(),
-              Optional(RectEq(Rect::FromCenterAndDimensions({1, 2}, 0, 0))));
+  EXPECT_THAT(update.region.AsBox(),
+              Optional(BoxEq(Box::FromCenterAndDimensions({1, 2}, 0, 0))));
   EXPECT_THAT(update.first_index_offset, Optional(Eq(5)));
   EXPECT_THAT(update.first_vertex_offset, Optional(Eq(10)));
 }
 
 TEST(StrokeShapeUpdateTest, AddNonEmptyUpdateToNonEmpty) {
   StrokeShapeUpdate update = {
-      .region = Envelope(Rect::FromCenterAndDimensions({1, 2}, 0, 0)),
+      .region = Envelope(Box::FromCenterAndDimensions({1, 2}, 0, 0)),
       .first_index_offset = 5,
       .first_vertex_offset = 45};
   StrokeShapeUpdate other = {
-      .region = Envelope(Rect::FromCenterAndDimensions({4, 5}, 0, 0)),
+      .region = Envelope(Box::FromCenterAndDimensions({4, 5}, 0, 0)),
       .first_index_offset = 17,
       .first_vertex_offset = 10};
 
   update.Add(other);
 
-  EXPECT_THAT(update.region.AsRect(),
-              Optional(RectEq(Rect::FromTwoPoints({1, 2}, {4, 5}))));
+  EXPECT_THAT(update.region.AsBox(),
+              Optional(BoxEq(Box::FromTwoPoints({1, 2}, {4, 5}))));
   EXPECT_THAT(update.first_index_offset, Optional(Eq(5)));
   EXPECT_THAT(update.first_vertex_offset, Optional(Eq(10)));
 }

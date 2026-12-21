@@ -18,22 +18,22 @@
 
 #include "ink/geometry/affine_transform.h"
 #include "ink/geometry/angle.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/intersects.h"
 #include "ink/geometry/parallelogram.h"
 #include "ink/geometry/partitioned_mesh.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
 #include "ink/jni/internal/native_object_helper.h"
 
 using ::ink::AffineTransform;
 using ::ink::Angle;
+using ::ink::Box;
 using ::ink::Intersects;
 using ::ink::Parallelogram;
 using ::ink::PartitionedMesh;
 using ::ink::Point;
-using ::ink::Rect;
 using ::ink::Segment;
 using ::ink::Triangle;
 using ::ink::native::CastToObject;
@@ -65,7 +65,7 @@ bool IntersectionNative_vecBoxIntersects(float vec_x, float vec_y,
                                          float box_x_max, float box_y_max) {
   return Intersects(
       Point{vec_x, vec_y},
-      Rect::FromTwoPoints({box_x_min, box_y_min}, {box_x_max, box_y_max}));
+      Box::FromTwoPoints({box_x_min, box_y_min}, {box_x_max, box_y_max}));
 }
 
 bool IntersectionNative_vecParallelogramIntersects(
@@ -112,7 +112,7 @@ bool IntersectionNative_segmentBoxIntersects(float segment_start_x,
   return Intersects(
       Segment{{segment_start_x, segment_start_y},
               {segment_end_x, segment_end_y}},
-      Rect::FromTwoPoints({box_x_min, box_y_min}, {box_x_max, box_y_max}));
+      Box::FromTwoPoints({box_x_min, box_y_min}, {box_x_max, box_y_max}));
 }
 
 bool IntersectionNative_segmentParallelogramIntersects(
@@ -151,7 +151,7 @@ bool IntersectionNative_triangleBoxIntersects(
       Triangle{{triangle_p0_x, triangle_p0_y},
                {triangle_p1_x, triangle_p1_y},
                {triangle_p2_x, triangle_p2_y}},
-      Rect::FromTwoPoints({box_x_min, box_y_min}, {box_x_max, box_y_max}));
+      Box::FromTwoPoints({box_x_min, box_y_min}, {box_x_max, box_y_max}));
 }
 
 bool IntersectionNative_triangleParallelogramIntersects(
@@ -174,10 +174,10 @@ bool IntersectionNative_boxBoxIntersects(float box_1_x_min, float box_1_y_min,
                                          float box_1_x_max, float box_1_y_max,
                                          float box_2_x_min, float box_2_y_min,
                                          float box_2_x_max, float box_2_y_max) {
-  return Intersects(Rect::FromTwoPoints({box_1_x_min, box_1_y_min},
-                                        {box_1_x_max, box_1_y_max}),
-                    Rect::FromTwoPoints({box_2_x_min, box_2_y_min},
-                                        {box_2_x_max, box_2_y_max}));
+  return Intersects(Box::FromTwoPoints({box_1_x_min, box_1_y_min},
+                                       {box_1_x_max, box_1_y_max}),
+                    Box::FromTwoPoints({box_2_x_min, box_2_y_min},
+                                       {box_2_x_max, box_2_y_max}));
 }
 
 bool IntersectionNative_boxParallelogramIntersects(
@@ -186,7 +186,7 @@ bool IntersectionNative_boxParallelogramIntersects(
     float parallelogram_width, float parallelogram_height,
     float parallelogram_angle_radian, float parallelogram_shear_factor) {
   return Intersects(
-      Rect::FromTwoPoints({box_x_min, box_y_min}, {box_x_max, box_y_max}),
+      Box::FromTwoPoints({box_x_min, box_y_min}, {box_x_max, box_y_max}),
       Parallelogram::FromCenterDimensionsRotationAndSkew(
           {parallelogram_center_x, parallelogram_center_y}, parallelogram_width,
           parallelogram_height, Angle::Radians(parallelogram_angle_radian),
@@ -246,7 +246,7 @@ bool IntersectionNative_partitionedMeshBoxIntersects(
     float box_x_max, float box_y_max, float a, float b, float c, float d,
     float e, float f) {
   return Intersects(
-      Rect::FromTwoPoints({box_x_min, box_y_min}, {box_x_max, box_y_max}),
+      Box::FromTwoPoints({box_x_min, box_y_min}, {box_x_max, box_y_max}),
       CastToObject<PartitionedMesh>(partitioned_mesh_ptr),
       AffineTransform(a, b, c, d, e, f));
 }

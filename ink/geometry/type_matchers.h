@@ -18,6 +18,7 @@
 #include "gtest/gtest.h"
 #include "ink/geometry/affine_transform.h"
 #include "ink/geometry/angle.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/envelope.h"
 #include "ink/geometry/mesh.h"
 #include "ink/geometry/mesh_format.h"
@@ -26,7 +27,6 @@
 #include "ink/geometry/parallelogram.h"
 #include "ink/geometry/partitioned_mesh.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
 #include "ink/geometry/vec.h"
@@ -76,14 +76,14 @@ namespace ink {
 ::testing::Matcher<Parallelogram> ParallelogramNear(
     const Parallelogram& expected, float tolerance);
 
-// These matchers compare Rects component-wise, delegating to
+// These matchers compare Boxes component-wise, delegating to
 // ::testing::FloatEq() and ::testing::FloatNear(), respectively.
-::testing::Matcher<Rect> RectEq(float x_min, float y_min, float x_max,
-                                float y_max);
-::testing::Matcher<Rect> RectEq(const Rect& expected);
-::testing::Matcher<Rect> RectNear(float x_min, float y_min, float x_max,
-                                  float y_max, float tolerance);
-::testing::Matcher<Rect> RectNear(const Rect& expected, float tolerance);
+::testing::Matcher<Box> BoxEq(float x_min, float y_min, float x_max,
+                              float y_max);
+::testing::Matcher<Box> BoxEq(const Box& expected);
+::testing::Matcher<Box> BoxNear(float x_min, float y_min, float x_max,
+                                float y_max, float tolerance);
+::testing::Matcher<Box> BoxNear(const Box& expected, float tolerance);
 
 // Return matchers that compare Triangles component-wise, delegating to
 // PointEq() and PointNear(), respectively.
@@ -111,12 +111,11 @@ namespace ink {
 ::testing::Matcher<MeshAttributeBounds> MeshAttributeBoundsNear(
     const MeshAttributeBounds& expected, float tolerance);
 
-// These matchers compare `Envelope`s by their bounds, delegating to `RectEq`
-// and `RectNear`, respectively.
+// These matchers compare `Envelope`s by their bounds, delegating to `BoxEq`
+// and `BoxNear`, respectively.
 ::testing::Matcher<Envelope> EnvelopeEq(const Envelope& expected);
-::testing::Matcher<Envelope> EnvelopeEq(const Rect& expected);
-::testing::Matcher<Envelope> EnvelopeNear(const Rect& expected,
-                                          float tolerance);
+::testing::Matcher<Envelope> EnvelopeEq(const Box& expected);
+::testing::Matcher<Envelope> EnvelopeNear(const Box& expected, float tolerance);
 
 // Returns a matcher that compares two `Meshes`, which are considered equal iff:
 // - They have the same format, compared via `MeshFormatEq`

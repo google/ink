@@ -39,6 +39,7 @@
 #include "absl/strings/str_join.h"
 #include "absl/strings/substitute.h"
 #include "absl/types/span.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/envelope.h"
 #include "ink/geometry/internal/mesh_constants.h"
 #include "ink/geometry/internal/mesh_packing.h"
@@ -46,7 +47,6 @@
 #include "ink/geometry/mesh_format.h"
 #include "ink/geometry/mesh_packing_types.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/triangle.h"
 #include "ink/geometry/vec.h"
 #include "ink/types/internal/float.h"
@@ -281,7 +281,7 @@ struct FlippedTriangleCorrectionData {
   // "adjacent" means that they share one or more vertices.
   std::vector<absl::flat_hash_set<uint32_t>> adjacent_triangles;
   // The bounds of the representable quantized values.
-  Rect quantization_bounds;
+  Box quantization_bounds;
   // The corrected vertices, in the mesh's coordinate space.
   absl::flat_hash_map<uint32_t, Point> corrected_vertices;
 };
@@ -349,8 +349,8 @@ void PopulateAdjacentTriangleMap(FlippedTriangleCorrectionData& data) {
   }
 }
 
-Rect CalculateQuantizationBounds(const FlippedTriangleCorrectionData& data,
-                                 SmallArray<uint8_t, 4> bits_per_component) {
+Box CalculateQuantizationBounds(const FlippedTriangleCorrectionData& data,
+                                SmallArray<uint8_t, 4> bits_per_component) {
   ABSL_DCHECK_EQ(bits_per_component.Size(), 2);
   float max_value_for_x_bits =
       mesh_internal::MaxValueForBits(bits_per_component[0]);
@@ -358,7 +358,7 @@ Rect CalculateQuantizationBounds(const FlippedTriangleCorrectionData& data,
       mesh_internal::MaxValueForBits(bits_per_component[1]);
   auto x_component = data.packing_params->components[0];
   auto y_component = data.packing_params->components[1];
-  return Rect::FromTwoPoints(
+  return Box::FromTwoPoints(
       {x_component.offset, y_component.offset},
       {x_component.offset + max_value_for_x_bits * x_component.scale,
        y_component.offset + max_value_for_y_bits * y_component.scale});
@@ -493,7 +493,7 @@ std::optional<NudgeCandidate> MaybeMakeNudgeCandidate(
     // This nudge didn't fix it, the triangle is still flipped.
     return std::nullopt;
   }
-  if (!data.quantization_bounds.Contains(*Envelope(nudged_triangle).AsRect())) {
+  if (!data.quantization_bounds.Contains(*Envelope(nudged_triangle).AsBox())) {
     // This nudge take the triangle outside bounds of representable values.
     return std::nullopt;
   }

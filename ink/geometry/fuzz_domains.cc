@@ -26,10 +26,10 @@
 #include "absl/log/absl_check.h"
 #include "absl/types/span.h"
 #include "ink/geometry/angle.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/mesh_format.h"
 #include "ink/geometry/mutable_mesh.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
 #include "ink/geometry/vec.h"
@@ -223,9 +223,9 @@ fuzztest::Domain<Point> FinitePoint() {
                                    fuzztest::Finite<float>());
 }
 
-fuzztest::Domain<Point> PointInRect(Rect rect) {
-  return fuzztest::StructOf<Point>(fuzztest::InRange(rect.XMin(), rect.XMax()),
-                                   fuzztest::InRange(rect.YMin(), rect.YMax()));
+fuzztest::Domain<Point> PointInBox(Box box) {
+  return fuzztest::StructOf<Point>(fuzztest::InRange(box.XMin(), box.XMax()),
+                                   fuzztest::InRange(box.YMin(), box.YMax()));
 }
 
 fuzztest::Domain<Point> PointInTriangle(Triangle tri) {
@@ -240,15 +240,15 @@ fuzztest::Domain<Point> PointInTriangle(Triangle tri) {
       fuzztest::InRange(0.0f, 1.0f), fuzztest::InRange(0.0f, 1.0f));
 }
 
-fuzztest::Domain<Rect> NotNanRect() {
+fuzztest::Domain<Box> NotNanBox() {
   return fuzztest::Map(
-      [](Point p1, Point p2) { return Rect::FromTwoPoints(p1, p2); },
+      [](Point p1, Point p2) { return Box::FromTwoPoints(p1, p2); },
       NotNanPoint(), NotNanPoint());
 }
 
-fuzztest::Domain<Rect> FiniteRect() {
+fuzztest::Domain<Box> FiniteBox() {
   return fuzztest::Map(
-      [](Point p1, Point p2) { return Rect::FromTwoPoints(p1, p2); },
+      [](Point p1, Point p2) { return Box::FromTwoPoints(p1, p2); },
       FinitePoint(), FinitePoint());
 }
 
@@ -256,13 +256,13 @@ fuzztest::Domain<Segment> FiniteSegment() {
   return fuzztest::StructOf<Segment>(FinitePoint(), FinitePoint());
 }
 
-fuzztest::Domain<Segment> SegmentInRect(Rect rect) {
-  return fuzztest::StructOf<Segment>(PointInRect(rect), PointInRect(rect));
+fuzztest::Domain<Segment> SegmentInBox(Box box) {
+  return fuzztest::StructOf<Segment>(PointInBox(box), PointInBox(box));
 }
 
-fuzztest::Domain<Triangle> TriangleInRect(Rect rect) {
-  return fuzztest::StructOf<Triangle>(PointInRect(rect), PointInRect(rect),
-                                      PointInRect(rect));
+fuzztest::Domain<Triangle> TriangleInBox(Box box) {
+  return fuzztest::StructOf<Triangle>(PointInBox(box), PointInBox(box),
+                                      PointInBox(box));
 }
 
 fuzztest::Domain<Triangle> TriangleInTriangle(Triangle tri) {
@@ -285,7 +285,7 @@ fuzztest::Domain<MutableMesh> ValidPackableNonEmptyMutableMesh(
   // ensure that neither the dimensions of the mesh bounds nor the area of
   // individual triangles overflow, and that attribute bounds do not overflow
   // when computing packing parameters.
-  auto positions_domain = fuzztest::VectorOf(PointInRect(Rect::FromTwoPoints(
+  auto positions_domain = fuzztest::VectorOf(PointInBox(Box::FromTwoPoints(
                                                  {-1e18, -1e18}, {1e18, 1e18})))
                               .WithMinSize(3);
 

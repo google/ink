@@ -21,9 +21,9 @@
 
 #include "absl/strings/str_cat.h"
 #include "ink/geometry/angle.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/parallelogram.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
 #include "ink/geometry/vec.h"
@@ -118,8 +118,8 @@ Parallelogram AffineTransform::Apply(const Parallelogram& p) const {
       new_center, new_width, new_height, new_rotation, new_shear);
 }
 
-Parallelogram AffineTransform::Apply(const Rect& r) const {
-  return Apply(Parallelogram::FromRect(r));
+Parallelogram AffineTransform::Apply(const Box& r) const {
+  return Apply(Parallelogram::FromBox(r));
 }
 
 std::optional<AffineTransform> AffineTransform::Find(const Segment& from,
@@ -183,8 +183,8 @@ std::optional<AffineTransform> AffineTransform::Find(const Triangle& from,
   return AffineTransform(n0 / d, n1 / -d, n2 / d, n3 / d, n4 / -d, n5 / d);
 }
 
-std::optional<AffineTransform> AffineTransform::Find(const Rect& from,
-                                                     const Rect& to) {
+std::optional<AffineTransform> AffineTransform::Find(const Box& from,
+                                                     const Box& to) {
   auto [a0, a1, a2, a3] = from.Corners();
   auto [b0, b1, b2, b3] = to.Corners();
   return AffineTransform::Find(Triangle{a0, a1, a2}, Triangle{b0, b1, b2});

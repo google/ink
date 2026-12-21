@@ -63,7 +63,7 @@ structure is:
 
 *   `color`: Color spaces, encoding, and format conversion.
 *   `types`: Utility types; time, units, constants, small arrays.
-*   `geometry`: Geometric types (point, segment, triangle, rect, parallelogram),
+*   `geometry`: Geometric types (point, segment, triangle, box, parallelogram),
     meshes, transforms, utility functions, and algorithms (intersection,
     envelope).
 *   `brush`: Defines stroke styles and behaviors.

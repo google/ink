@@ -17,10 +17,10 @@
 
 #include "fuzztest/fuzztest.h"
 #include "ink/geometry/angle.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/mesh_format.h"
 #include "ink/geometry/mutable_mesh.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
 #include "ink/geometry/vec.h"
@@ -51,23 +51,23 @@ fuzztest::Domain<Point> ArbitraryPoint();
 fuzztest::Domain<Point> NotNanPoint();
 // The domain of all points with finite components.
 fuzztest::Domain<Point> FinitePoint();
-// The domain of all points contained by the given rect.
-fuzztest::Domain<Point> PointInRect(Rect rect);
+// The domain of all points contained by the given box.
+fuzztest::Domain<Point> PointInBox(Box box);
 // The domain of all points in the given triangle.
 fuzztest::Domain<Point> PointInTriangle(Triangle tri);
 
-// The domain of all rects with non-NaN (but possibly infinite) bounds.
-fuzztest::Domain<Rect> NotNanRect();
-// The domain of all rects with finite bounds.
-fuzztest::Domain<Rect> FiniteRect();
+// The domain of all boxes with non-NaN (but possibly infinite) bounds.
+fuzztest::Domain<Box> NotNanBox();
+// The domain of all boxes with finite bounds.
+fuzztest::Domain<Box> FiniteBox();
 
 // The domain of all segments with finite endpoints.
 fuzztest::Domain<Segment> FiniteSegment();
-// The domain of all segments whose endpoints are contained by the given rect.
-fuzztest::Domain<Segment> SegmentInRect(Rect rect);
+// The domain of all segments whose endpoints are contained by the given box.
+fuzztest::Domain<Segment> SegmentInBox(Box box);
 
-// The domain of all triangles whose corners are contained by the given rect.
-fuzztest::Domain<Triangle> TriangleInRect(Rect rect);
+// The domain of all triangles whose corners are contained by the given box.
+fuzztest::Domain<Triangle> TriangleInBox(Box box);
 // The domain of all (ccw-oriented) triangles contained in the given triangle.
 fuzztest::Domain<Triangle> TriangleInTriangle(Triangle tri);
 

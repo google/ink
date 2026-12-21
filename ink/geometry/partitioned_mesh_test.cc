@@ -30,6 +30,7 @@
 #include "absl/types/span.h"
 #include "ink/geometry/affine_transform.h"
 #include "ink/geometry/angle.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/mesh.h"
 #include "ink/geometry/mesh_format.h"
 #include "ink/geometry/mesh_index_types.h"
@@ -38,7 +39,6 @@
 #include "ink/geometry/mutable_mesh.h"
 #include "ink/geometry/parallelogram.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
 #include "ink/geometry/type_matchers.h"
@@ -376,7 +376,7 @@ TEST(PartitionedMeshTest, FromMeshes) {
   ASSERT_EQ(shape->RenderGroupCount(), 1u);
   EXPECT_EQ(shape->OutlineCount(0), 0);
   EXPECT_THAT(shape->Bounds(),
-              EnvelopeNear(Rect::FromTwoPoints({0, -1}, {31, 0}), 0.001));
+              EnvelopeNear(Box::FromTwoPoints({0, -1}, {31, 0}), 0.001));
 }
 
 TEST(PartitionedMeshTest, FromMeshesWithOutlines) {
@@ -1029,27 +1029,27 @@ TEST(PartitionedMeshTest,
   EXPECT_TRUE(shape.IsSpatialIndexInitialized());
 }
 
-TEST(PartitionedMeshTest, VisitIntersectedTrianglesRectQuery) {
+TEST(PartitionedMeshTest, VisitIntersectedTrianglesBoxQuery) {
   // This mesh will wrap around and partially overlap itself.
   PartitionedMesh shape = MakeCoiledRingPartitionedMesh(14, 6);
 
   EXPECT_THAT(GetAllIntersectedTriangles(
-                  shape, Rect::FromCenterAndDimensions({2, 0}, .5, .5)),
+                  shape, Box::FromCenterAndDimensions({2, 0}, .5, .5)),
               IsEmpty());
   EXPECT_THAT(GetAllIntersectedTriangles(
-                  shape, Rect::FromTwoPoints({-.5, .2}, {-1, .2})),
+                  shape, Box::FromTwoPoints({-.5, .2}, {-1, .2})),
               UnorderedElementsAre(
                   TriangleIndexPairEq({.mesh_index = 0, .triangle_index = 4}),
                   TriangleIndexPairEq({.mesh_index = 0, .triangle_index = 5})));
   EXPECT_THAT(
-      GetAllIntersectedTriangles(shape, Rect::FromTwoPoints({.5, .2}, {1, .2})),
+      GetAllIntersectedTriangles(shape, Box::FromTwoPoints({.5, .2}, {1, .2})),
       UnorderedElementsAre(
           TriangleIndexPairEq({.mesh_index = 0, .triangle_index = 0}),
           TriangleIndexPairEq({.mesh_index = 0, .triangle_index = 1}),
           TriangleIndexPairEq({.mesh_index = 0, .triangle_index = 12}),
           TriangleIndexPairEq({.mesh_index = 0, .triangle_index = 13})));
   EXPECT_THAT(
-      GetAllIntersectedTriangles(shape, Rect::FromTwoPoints({0, 0}, {2, .1}),
+      GetAllIntersectedTriangles(shape, Box::FromTwoPoints({0, 0}, {2, .1}),
                                  AffineTransform::Rotate(Angle::Degrees(90))),
       UnorderedElementsAre(
           TriangleIndexPairEq({.mesh_index = 0, .triangle_index = 2}),
@@ -1057,20 +1057,20 @@ TEST(PartitionedMeshTest, VisitIntersectedTrianglesRectQuery) {
 }
 
 TEST(PartitionedMeshTest,
-     VisitIntersectedTrianglesRectQueryHandlesNonAxisAlignedTransforms) {
+     VisitIntersectedTrianglesBoxQueryHandlesNonAxisAlignedTransforms) {
   // This mesh will wrap around and partially overlap itself.
   PartitionedMesh shape = MakeCoiledRingPartitionedMesh(14, 6);
 
-  // This `Rect` does not intersect the mesh when transformed, even the bounding
-  // box of the transformed `Rect` would intersect the mesh.
+  // This `Box` does not intersect the mesh when transformed, even the bounding
+  // box of the transformed `Box` would intersect the mesh.
   EXPECT_THAT(
       GetAllIntersectedTriangles(
-          shape, Rect::FromCenterAndDimensions({1, 1}, .8, .8),
+          shape, Box::FromCenterAndDimensions({1, 1}, .8, .8),
           AffineTransform::RotateAboutPoint(Angle::Degrees(45), {1, 1})),
       IsEmpty());
 }
 
-TEST(PartitionedMeshTest, VisitIntersectedTrianglesRectQueryMultipleMeshes) {
+TEST(PartitionedMeshTest, VisitIntersectedTrianglesBoxQueryMultipleMeshes) {
   absl::StatusOr<absl::InlinedVector<Mesh, 1>> first_mesh =
       MakeStraightLineMutableMesh(3).AsMeshes();
   ASSERT_THAT(first_mesh, IsOkAndHolds(SizeIs(1)));
@@ -1083,47 +1083,47 @@ TEST(PartitionedMeshTest, VisitIntersectedTrianglesRectQueryMultipleMeshes) {
   ASSERT_THAT(shape, IsOk());
 
   EXPECT_THAT(
-      GetAllIntersectedTriangles(*shape, Rect::FromTwoPoints({0, -3}, {3, -2})),
+      GetAllIntersectedTriangles(*shape, Box::FromTwoPoints({0, -3}, {3, -2})),
       IsEmpty());
   EXPECT_THAT(GetAllIntersectedTriangles(
-                  *shape, Rect::FromTwoPoints({2, -.5}, {3, -.8})),
+                  *shape, Box::FromTwoPoints({2, -.5}, {3, -.8})),
               UnorderedElementsAre(
                   TriangleIndexPairEq({.mesh_index = 0, .triangle_index = 1}),
                   TriangleIndexPairEq({.mesh_index = 0, .triangle_index = 2})));
   EXPECT_THAT(GetAllIntersectedTriangles(
-                  *shape, Rect::FromCenterAndDimensions({-.5, 0}, .1, 1)),
+                  *shape, Box::FromCenterAndDimensions({-.5, 0}, .1, 1)),
               UnorderedElementsAre(
                   TriangleIndexPairEq({.mesh_index = 1, .triangle_index = 1}),
                   TriangleIndexPairEq({.mesh_index = 1, .triangle_index = 2})));
   EXPECT_THAT(GetAllIntersectedTriangles(
-                  *shape, Rect::FromTwoPoints({-1, -.5}, {1, -.5})),
+                  *shape, Box::FromTwoPoints({-1, -.5}, {1, -.5})),
               UnorderedElementsAre(
                   TriangleIndexPairEq({.mesh_index = 0, .triangle_index = 0}),
                   TriangleIndexPairEq({.mesh_index = 1, .triangle_index = 2}),
                   TriangleIndexPairEq({.mesh_index = 1, .triangle_index = 3})));
   EXPECT_THAT(GetAllIntersectedTriangles(
-                  *shape, Rect::FromCenterAndDimensions({0, 0}, .2, .2),
+                  *shape, Box::FromCenterAndDimensions({0, 0}, .2, .2),
                   AffineTransform::Translate({.5, -.5})),
               UnorderedElementsAre(
                   TriangleIndexPairEq({.mesh_index = 0, .triangle_index = 0}),
                   TriangleIndexPairEq({.mesh_index = 1, .triangle_index = 3})));
 }
 
-TEST(PartitionedMeshTest, VisitIntersectedTrianglesRectQueryEmptyShape) {
+TEST(PartitionedMeshTest, VisitIntersectedTrianglesBoxQueryEmptyShape) {
   PartitionedMesh shape;
 
   EXPECT_THAT(GetAllIntersectedTriangles(
-                  shape, Rect::FromCenterAndDimensions({0, 0}, 1, 1)),
+                  shape, Box::FromCenterAndDimensions({0, 0}, 1, 1)),
               IsEmpty());
   // An empty shape never has a spatial index.
   EXPECT_FALSE(shape.IsSpatialIndexInitialized());
 }
 
-TEST(PartitionedMeshTest, VisitIntersectedTrianglesRectQueryExitEarly) {
+TEST(PartitionedMeshTest, VisitIntersectedTrianglesBoxQueryExitEarly) {
   PartitionedMesh shape = MakeCoiledRingPartitionedMesh(14, 6);
   std::vector<TriangleIndexPair> visited_tris;
 
-  shape.VisitIntersectedTriangles(Rect::FromTwoPoints({.8, .1}, {.05, .05}),
+  shape.VisitIntersectedTriangles(Box::FromTwoPoints({.8, .1}, {.05, .05}),
                                   [&visited_tris](TriangleIndexPair idx) {
                                     visited_tris.push_back(idx);
                                     return PartitionedMesh::FlowControl::kBreak;
@@ -1140,10 +1140,10 @@ TEST(PartitionedMeshTest, VisitIntersectedTrianglesRectQueryExitEarly) {
 }
 
 TEST(PartitionedMeshTest,
-     VisitIntersectedTrianglesRectQueryInitializesTheSpatialIndex) {
+     VisitIntersectedTrianglesBoxQueryInitializesTheSpatialIndex) {
   PartitionedMesh shape = MakeCoiledRingPartitionedMesh(14, 6);
 
-  shape.VisitIntersectedTriangles(Rect::FromTwoPoints({0, 0}, {1, 1}),
+  shape.VisitIntersectedTriangles(Box::FromTwoPoints({0, 0}, {1, 1}),
                                   [](TriangleIndexPair) {
                                     // This doesn't actually need to do
                                     // anything.
@@ -1417,7 +1417,7 @@ TEST(PartitionedMeshTest,
 
 TEST(PartitionedMeshTest, VisitIntersectedTrianglesWithReentrantVisitor) {
   PartitionedMesh shape = MakeStraightLinePartitionedMesh(3);
-  Rect query = Rect::FromTwoPoints({3, -2}, {6, 2});
+  Box query = Box::FromTwoPoints({3, -2}, {6, 2});
   auto visitor = [&shape, &query](TriangleIndexPair idx) {
     GetAllIntersectedTriangles(shape, query);
     return PartitionedMesh::FlowControl::kContinue;
@@ -1506,57 +1506,57 @@ TEST(PartitionedMeshTest, CoverageWithTriangleWithTransform) {
                   0);
 }
 
-TEST(PartitionedMeshTest, CoverageWithRectMissesShape) {
+TEST(PartitionedMeshTest, CoverageWithBoxMissesShape) {
   PartitionedMesh shape = MakeRisingSawtoothShape();
 
-  EXPECT_FLOAT_EQ(shape.Coverage(Rect::FromCenterAndDimensions({10, 10}, 1, 1)),
+  EXPECT_FLOAT_EQ(shape.Coverage(Box::FromCenterAndDimensions({10, 10}, 1, 1)),
                   0);
 }
 
-TEST(PartitionedMeshTest, CoverageWithRectSingleTriangle) {
+TEST(PartitionedMeshTest, CoverageWithBoxSingleTriangle) {
   PartitionedMesh shape = MakeRisingSawtoothShape();
 
   EXPECT_FLOAT_EQ(
-      shape.Coverage(Rect::FromCenterAndDimensions({0.5, 0.5}, 0.1, 0.1)), 0.1);
+      shape.Coverage(Box::FromCenterAndDimensions({0.5, 0.5}, 0.1, 0.1)), 0.1);
   EXPECT_FLOAT_EQ(
-      shape.Coverage(Rect::FromCenterAndDimensions({1.5, 0.5}, 0.1, 0.1)), 0.2);
+      shape.Coverage(Box::FromCenterAndDimensions({1.5, 0.5}, 0.1, 0.1)), 0.2);
   EXPECT_FLOAT_EQ(
-      shape.Coverage(Rect::FromCenterAndDimensions({2.5, 0.5}, 0.1, 0.1)), 0.3);
+      shape.Coverage(Box::FromCenterAndDimensions({2.5, 0.5}, 0.1, 0.1)), 0.3);
   EXPECT_FLOAT_EQ(
-      shape.Coverage(Rect::FromCenterAndDimensions({3.5, 0.5}, 0.1, 0.1)), 0.4);
+      shape.Coverage(Box::FromCenterAndDimensions({3.5, 0.5}, 0.1, 0.1)), 0.4);
 }
 
-TEST(PartitionedMeshTest, CoverageWithRectMultipleTriangles) {
+TEST(PartitionedMeshTest, CoverageWithBoxMultipleTriangles) {
   PartitionedMesh shape = MakeRisingSawtoothShape();
 
-  EXPECT_FLOAT_EQ(shape.Coverage(Rect::FromCenterAndDimensions({1, 0}, 1, 1)),
+  EXPECT_FLOAT_EQ(shape.Coverage(Box::FromCenterAndDimensions({1, 0}, 1, 1)),
                   0.3);
-  EXPECT_FLOAT_EQ(shape.Coverage(Rect::FromCenterAndDimensions({2, 0}, 1, 1)),
+  EXPECT_FLOAT_EQ(shape.Coverage(Box::FromCenterAndDimensions({2, 0}, 1, 1)),
                   0.5);
-  EXPECT_FLOAT_EQ(shape.Coverage(Rect::FromCenterAndDimensions({3, 0}, 1, 1)),
+  EXPECT_FLOAT_EQ(shape.Coverage(Box::FromCenterAndDimensions({3, 0}, 1, 1)),
                   0.7);
 }
 
-TEST(PartitionedMeshTest, CoverageWithRectOverlappingTriangles) {
+TEST(PartitionedMeshTest, CoverageWithBoxOverlappingTriangles) {
   // This shape has 16 triangles, half of which have area of 0.0812 unit^2 and
   // the other half of which have area of 0.1083 unit^2, and a total area of
   // 1.5155 unit^2.
   PartitionedMesh shape = MakeCoiledRingPartitionedMesh(16, 6);
 
   // This point hits two overlapping triangles each of area 0.0812 unit^2.
-  EXPECT_THAT(shape.Coverage(Rect::FromTwoPoints({0, 0}, {0.6, 0.3})),
+  EXPECT_THAT(shape.Coverage(Box::FromTwoPoints({0, 0}, {0.6, 0.3})),
               FloatNear(0.1071, 1e-4));
 }
 
-TEST(PartitionedMeshTest, CoverageWithRectWithTransform) {
+TEST(PartitionedMeshTest, CoverageWithBoxWithTransform) {
   PartitionedMesh shape = MakeRisingSawtoothShape();
 
   EXPECT_FLOAT_EQ(
-      shape.Coverage(Rect::FromCenterAndDimensions({0.5, 0}, 0.1, 0.1),
+      shape.Coverage(Box::FromCenterAndDimensions({0.5, 0}, 0.1, 0.1),
                      AffineTransform::Translate({3, 0})),
       0.4);
   EXPECT_FLOAT_EQ(
-      shape.Coverage(Rect::FromCenterAndDimensions({0.5, 0}, 0.1, 0.1),
+      shape.Coverage(Box::FromCenterAndDimensions({0.5, 0}, 0.1, 0.1),
                      AffineTransform::Translate({-5, -5})),
       0);
 }
@@ -1721,39 +1721,39 @@ TEST(PartitionedMeshTest, CoverageIsGreaterThanWithTriangleWithTransform) {
   EXPECT_FALSE(shape.CoverageIsGreaterThan(query, 0.41, transform));
 }
 
-TEST(PartitionedMeshTest, CoverageIsGreaterThanWithRectMissesShape) {
+TEST(PartitionedMeshTest, CoverageIsGreaterThanWithBoxMissesShape) {
   PartitionedMesh shape = MakeRisingSawtoothShape();
-  Rect query = Rect::FromCenterAndDimensions({-10, 10}, 5, 5);
+  Box query = Box::FromCenterAndDimensions({-10, 10}, 5, 5);
 
   EXPECT_FLOAT_EQ(shape.Coverage(query), 0);
   EXPECT_FALSE(shape.CoverageIsGreaterThan(query, 0));
 }
 
-TEST(PartitionedMeshTest, CoverageIsGreaterThanWithRectSingleTriangle) {
+TEST(PartitionedMeshTest, CoverageIsGreaterThanWithBoxSingleTriangle) {
   PartitionedMesh shape = MakeRisingSawtoothShape();
-  Rect query = Rect::FromCenterAndDimensions({1.5, 0.5}, 0.2, 0.2);
+  Box query = Box::FromCenterAndDimensions({1.5, 0.5}, 0.2, 0.2);
 
   EXPECT_FLOAT_EQ(shape.Coverage(query), 0.2);
   EXPECT_TRUE(shape.CoverageIsGreaterThan(query, 0.19));
   EXPECT_FALSE(shape.CoverageIsGreaterThan(query, 0.21));
 }
 
-TEST(PartitionedMeshTest, CoverageIsGreaterThanWithRectOverlappingTriangles) {
+TEST(PartitionedMeshTest, CoverageIsGreaterThanWithBoxOverlappingTriangles) {
   // This shape has 16 triangles, half of which have area of 0.0812 unit^2 and
   // the other half of which have area of 0.1083 unit^2, and a total area of
   // 1.5155 unit^2.
   PartitionedMesh shape = MakeCoiledRingPartitionedMesh(16, 6);
   // This query hits two overlapping triangles each of area 0.0812 unit^2.
-  Rect query = Rect::FromCenterAndDimensions({0.6, 0.3}, 0.1, 0.1);
+  Box query = Box::FromCenterAndDimensions({0.6, 0.3}, 0.1, 0.1);
 
   EXPECT_THAT(shape.Coverage(query), FloatNear(0.1071, 1e-4));
   EXPECT_TRUE(shape.CoverageIsGreaterThan(query, 0.1));
   EXPECT_FALSE(shape.CoverageIsGreaterThan(query, 0.11));
 }
 
-TEST(PartitionedMeshTest, CoverageIsGreaterThanWithRectWithTransform) {
+TEST(PartitionedMeshTest, CoverageIsGreaterThanWithBoxWithTransform) {
   PartitionedMesh shape = MakeRisingSawtoothShape();
-  Rect query = Rect::FromCenterAndDimensions({0.5, 0.5}, 0.2, 0.2);
+  Box query = Box::FromCenterAndDimensions({0.5, 0.5}, 0.2, 0.2);
   AffineTransform transform = AffineTransform::Translate({3, 0});
 
   EXPECT_FLOAT_EQ(shape.Coverage(query, transform), 0.4);
@@ -1958,25 +1958,25 @@ TEST(PartitionedMeshTest, QueriesOnWithEmptyGroupsDoNotCrash) {
   const Point point{0, 0};
   const Segment segment{{0, 0}, {1, 1}};
   const Triangle triangle{{0, 0}, {1, 0}, {0, 1}};
-  const Rect rect = Rect::FromTwoPoints({-1, -1}, {1, 1});
+  const Box box = Box::FromTwoPoints({-1, -1}, {1, 1});
   const Parallelogram parallelogram =
       Parallelogram::FromCenterAndDimensions({0, 0}, 2, 2);
 
   EXPECT_THAT(GetAllIntersectedTriangles(shape, point), IsEmpty());
   EXPECT_THAT(GetAllIntersectedTriangles(shape, segment), IsEmpty());
   EXPECT_THAT(GetAllIntersectedTriangles(shape, triangle), IsEmpty());
-  EXPECT_THAT(GetAllIntersectedTriangles(shape, rect), IsEmpty());
+  EXPECT_THAT(GetAllIntersectedTriangles(shape, box), IsEmpty());
   EXPECT_THAT(GetAllIntersectedTriangles(shape, parallelogram), IsEmpty());
   EXPECT_THAT(GetAllIntersectedTriangles(shape, non_empty), IsEmpty());
   EXPECT_FALSE(shape.IsSpatialIndexInitialized());
 
   EXPECT_FLOAT_EQ(shape.Coverage(triangle), 0);
-  EXPECT_FLOAT_EQ(shape.Coverage(rect), 0);
+  EXPECT_FLOAT_EQ(shape.Coverage(box), 0);
   EXPECT_FLOAT_EQ(shape.Coverage(parallelogram), 0);
   EXPECT_FLOAT_EQ(shape.Coverage(non_empty), 0);
 
   EXPECT_FALSE(shape.CoverageIsGreaterThan(triangle, 0));
-  EXPECT_FALSE(shape.CoverageIsGreaterThan(rect, 0));
+  EXPECT_FALSE(shape.CoverageIsGreaterThan(box, 0));
   EXPECT_FALSE(shape.CoverageIsGreaterThan(parallelogram, 0));
   EXPECT_FALSE(shape.CoverageIsGreaterThan(non_empty, 0));
 }
@@ -1990,18 +1990,18 @@ TEST(PartitionedMeshTest, CoverageOnZeroAreaMeshReturnsZero) {
   ASSERT_THAT(shape, IsOk());
 
   const Triangle triangle{{-1, -1}, {3, -1}, {1, 2}};
-  const Rect rect = Rect::FromTwoPoints({-1, -1}, {3, 1});
+  const Box box = Box::FromTwoPoints({-1, -1}, {3, 1});
   const Parallelogram parallelogram =
       Parallelogram::FromCenterAndDimensions({1, 0}, 4, 2);
 
   EXPECT_EQ(shape->Coverage(triangle), 0.0f);
-  EXPECT_EQ(shape->Coverage(rect), 0.0f);
+  EXPECT_EQ(shape->Coverage(box), 0.0f);
   EXPECT_EQ(shape->Coverage(parallelogram), 0.0f);
   EXPECT_EQ(shape->Coverage(*shape), 0.0f);
 
   EXPECT_FALSE(shape->CoverageIsGreaterThan(triangle, 0));
   EXPECT_FALSE(shape->CoverageIsGreaterThan(triangle, -1));
-  EXPECT_FALSE(shape->CoverageIsGreaterThan(rect, 0));
+  EXPECT_FALSE(shape->CoverageIsGreaterThan(box, 0));
   EXPECT_FALSE(shape->CoverageIsGreaterThan(parallelogram, 0));
   EXPECT_FALSE(shape->CoverageIsGreaterThan(*shape, 0));
 }

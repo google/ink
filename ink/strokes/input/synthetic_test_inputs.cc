@@ -21,7 +21,7 @@
 
 #include "absl/log/absl_check.h"
 #include "ink/geometry/angle.h"
-#include "ink/geometry/rect.h"
+#include "ink/geometry/box.h"
 #include "ink/strokes/input/stroke_input.h"
 #include "ink/strokes/input/stroke_input_batch.h"
 #include "ink/types/duration.h"
@@ -30,7 +30,7 @@
 namespace ink {
 
 StrokeInputBatch MakeCompleteLissajousCurveInputs(
-    const Rect& bounds, const SyntheticInputOptions& options) {
+    const Box& bounds, const SyntheticInputOptions& options) {
   auto wave_function = [](float min, float max, float progress,
                           float frequency) {
     return 0.5f * (min + max) +

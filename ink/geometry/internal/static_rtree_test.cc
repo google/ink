@@ -21,9 +21,9 @@
 #include "gtest/gtest.h"
 #include "absl/log/absl_check.h"
 #include "absl/types/span.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/distance.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/type_matchers.h"
 #include "ink/types/small_array.h"
 
@@ -49,15 +49,15 @@ using PointRTree = StaticRTree<Point, 3>;
 
 // Bounds computation functor for a `StaticRTree` of `Point`s
 auto point_bounds = [](const Point& p) {
-  return Rect::FromCenterAndDimensions(p, 0, 0);
+  return Box::FromCenterAndDimensions(p, 0, 0);
 };
 
 // Matches a `BranchNode` in a `PointRTree` by the index of its parent, its
 // bounds, whether it contains leaf nodes, and the indices of its children.
 Matcher<PointRTree::BranchNode> Branch(
-    const Rect& bounds, bool is_leaf_parent,
+    const Box& bounds, bool is_leaf_parent,
     absl::Span<const uint32_t> child_indices) {
-  return AllOf(Field("bounds", &PointRTree::BranchNode::bounds, RectEq(bounds)),
+  return AllOf(Field("bounds", &PointRTree::BranchNode::bounds, BoxEq(bounds)),
                Field("is_leaf_parent", &PointRTree::BranchNode::is_leaf_parent,
                      is_leaf_parent),
                Field("child_indices", &PointRTree::BranchNode::child_indices,
@@ -96,7 +96,7 @@ TEST(StaticRTreeTest, CreateFromOnePoint) {
 
   EXPECT_THAT(
       rtree.BranchNodes(),
-      ElementsAre(Branch(Rect::FromTwoPoints({1, 2}, {1, 2}), true, {0})));
+      ElementsAre(Branch(Box::FromTwoPoints({1, 2}, {1, 2}), true, {0})));
   EXPECT_THAT(rtree.Elements(), ElementsAreArray(elements));
 }
 
@@ -110,9 +110,9 @@ TEST(StaticRTreeTest, CreateFromThreePoints) {
 
   PointRTree rtree(elements, point_bounds);
 
-  EXPECT_THAT(rtree.BranchNodes(),
-              ElementsAre(Branch(Rect::FromTwoPoints({0, 0}, {2, 4}), true,
-                                 {0, 1, 2})));
+  EXPECT_THAT(
+      rtree.BranchNodes(),
+      ElementsAre(Branch(Box::FromTwoPoints({0, 0}, {2, 4}), true, {0, 1, 2})));
   EXPECT_THAT(rtree.Elements(), ElementsAreArray(elements));
 }
 
@@ -132,10 +132,9 @@ TEST(StaticRTreeTest, CreateFromFivePoints) {
 
   EXPECT_THAT(
       rtree.BranchNodes(),
-      ElementsAre(
-          Branch(Rect::FromTwoPoints({-2, -1}, {4, 3}), false, {1, 2}),
-          Branch(Rect::FromTwoPoints({-2, -1}, {2, 1}), true, {0, 4, 3}),
-          Branch(Rect::FromTwoPoints({0, 2}, {4, 3}), true, {1, 2})));
+      ElementsAre(Branch(Box::FromTwoPoints({-2, -1}, {4, 3}), false, {1, 2}),
+                  Branch(Box::FromTwoPoints({-2, -1}, {2, 1}), true, {0, 4, 3}),
+                  Branch(Box::FromTwoPoints({0, 2}, {4, 3}), true, {1, 2})));
   EXPECT_THAT(rtree.Elements(), ElementsAreArray(elements));
 }
 
@@ -156,10 +155,9 @@ TEST(StaticRTreeTest, CreateWithGeneratorFromFivePoints) {
 
   EXPECT_THAT(
       rtree.BranchNodes(),
-      ElementsAre(
-          Branch(Rect::FromTwoPoints({-2, -1}, {4, 3}), false, {1, 2}),
-          Branch(Rect::FromTwoPoints({-2, -1}, {2, 1}), true, {0, 4, 3}),
-          Branch(Rect::FromTwoPoints({0, 2}, {4, 3}), true, {1, 2})));
+      ElementsAre(Branch(Box::FromTwoPoints({-2, -1}, {4, 3}), false, {1, 2}),
+                  Branch(Box::FromTwoPoints({-2, -1}, {2, 1}), true, {0, 4, 3}),
+                  Branch(Box::FromTwoPoints({0, 2}, {4, 3}), true, {1, 2})));
   EXPECT_THAT(rtree.Elements(), ElementsAreArray(elements));
 }
 
@@ -196,13 +194,13 @@ TEST(StaticRTreeTest, CreateFromTwelvePoints) {
   EXPECT_THAT(
       rtree.BranchNodes(),
       ElementsAre(
-          Branch(Rect::FromTwoPoints({0, 0}, {11, 11}), false, {1, 2}),
-          Branch(Rect::FromTwoPoints({0, 0}, {10, 10}), false, {3, 5, 4}),
-          Branch(Rect::FromTwoPoints({6, 8}, {11, 11}), false, {6}),
-          Branch(Rect::FromTwoPoints({0, 0}, {5, 3}), true, {0, 5, 6}),
-          Branch(Rect::FromTwoPoints({1, 4}, {3, 10}), true, {10, 9, 4}),
-          Branch(Rect::FromTwoPoints({7, 2}, {10, 6}), true, {3, 1, 11}),
-          Branch(Rect::FromTwoPoints({6, 8}, {11, 11}), true, {7, 8, 2})));
+          Branch(Box::FromTwoPoints({0, 0}, {11, 11}), false, {1, 2}),
+          Branch(Box::FromTwoPoints({0, 0}, {10, 10}), false, {3, 5, 4}),
+          Branch(Box::FromTwoPoints({6, 8}, {11, 11}), false, {6}),
+          Branch(Box::FromTwoPoints({0, 0}, {5, 3}), true, {0, 5, 6}),
+          Branch(Box::FromTwoPoints({1, 4}, {3, 10}), true, {10, 9, 4}),
+          Branch(Box::FromTwoPoints({7, 2}, {10, 6}), true, {3, 1, 11}),
+          Branch(Box::FromTwoPoints({6, 8}, {11, 11}), true, {7, 8, 2})));
   EXPECT_THAT(rtree.Elements(), ElementsAreArray(elements));
 }
 
@@ -247,15 +245,15 @@ TEST(StaticRTreeTest, CreateFromSixteenPoints) {
   EXPECT_THAT(
       rtree.BranchNodes(),
       ElementsAre(
-          Branch(Rect::FromTwoPoints({0, 0}, {15, 15}), false, {1, 2}),
-          Branch(Rect::FromTwoPoints({0, 0}, {13, 8}), false, {3, 6, 4}),
-          Branch(Rect::FromTwoPoints({2, 9}, {15, 15}), false, {7, 5, 8}),
-          Branch(Rect::FromTwoPoints({0, 0}, {5, 2}), true, {9, 13, 11}),
-          Branch(Rect::FromTwoPoints({1, 4}, {7, 8}), true, {4, 7, 12}),
-          Branch(Rect::FromTwoPoints({2, 10}, {8, 14}), true, {14, 2, 3}),
-          Branch(Rect::FromTwoPoints({10, 3}, {13, 6}), true, {6, 0, 10}),
-          Branch(Rect::FromTwoPoints({9, 9}, {15, 13}), true, {8, 5, 15}),
-          Branch(Rect::FromTwoPoints({14, 15}, {14, 15}), true, {1})));
+          Branch(Box::FromTwoPoints({0, 0}, {15, 15}), false, {1, 2}),
+          Branch(Box::FromTwoPoints({0, 0}, {13, 8}), false, {3, 6, 4}),
+          Branch(Box::FromTwoPoints({2, 9}, {15, 15}), false, {7, 5, 8}),
+          Branch(Box::FromTwoPoints({0, 0}, {5, 2}), true, {9, 13, 11}),
+          Branch(Box::FromTwoPoints({1, 4}, {7, 8}), true, {4, 7, 12}),
+          Branch(Box::FromTwoPoints({2, 10}, {8, 14}), true, {14, 2, 3}),
+          Branch(Box::FromTwoPoints({10, 3}, {13, 6}), true, {6, 0, 10}),
+          Branch(Box::FromTwoPoints({9, 9}, {15, 13}), true, {8, 5, 15}),
+          Branch(Box::FromTwoPoints({14, 15}, {14, 15}), true, {1})));
   EXPECT_THAT(rtree.Elements(), ElementsAreArray(elements));
 }
 
@@ -311,7 +309,7 @@ TEST(StaticRTreeTest, CreateWithNormalBranchingFactor) {
   }
 }
 
-TEST(StaticRTree, VisitIntersectedElementsPointsWithRectQuery) {
+TEST(StaticRTree, VisitIntersectedElementsPointsWithBoxQuery) {
   // There are 20 points, laid out on an integer grid like so:
   //
   //  9 . . . . . . . . . .
@@ -334,7 +332,7 @@ TEST(StaticRTree, VisitIntersectedElementsPointsWithRectQuery) {
 
   // This helper function visits all the points that intersect `r`, and places
   // them in a `std::vector` for easier verification.
-  auto get_intersected_points = [&rtree](const Rect& r) {
+  auto get_intersected_points = [&rtree](const Box& r) {
     std::vector<Point> intersected_points;
     rtree.VisitIntersectedElements(r, [&intersected_points](Point p) {
       intersected_points.push_back(p);
@@ -344,21 +342,21 @@ TEST(StaticRTree, VisitIntersectedElementsPointsWithRectQuery) {
   };
 
   // This query completely misses the R-Tree, it's off to the side.
-  EXPECT_THAT(get_intersected_points(Rect::FromTwoPoints({20, 20}, {25, 25})),
+  EXPECT_THAT(get_intersected_points(Box::FromTwoPoints({20, 20}, {25, 25})),
               IsEmpty());
   // This query intersects the bounds of the R-Tree, but falls between the
   // actually elements without touching them.
-  EXPECT_THAT(get_intersected_points(Rect::FromTwoPoints({2, 4}, {3, 5})),
+  EXPECT_THAT(get_intersected_points(Box::FromTwoPoints({2, 4}, {3, 5})),
               UnorderedElementsAre());
   // This query covers the entire R-Tree.
-  EXPECT_THAT(get_intersected_points(Rect::FromTwoPoints({-10, -10}, {30, 30})),
+  EXPECT_THAT(get_intersected_points(Box::FromTwoPoints({-10, -10}, {30, 30})),
               UnorderedElementsAreArray(points));
   // These two queries each partially cover the R-Tree.
-  EXPECT_THAT(get_intersected_points(Rect::FromTwoPoints({2, 0}, {6, 5})),
+  EXPECT_THAT(get_intersected_points(Box::FromTwoPoints({2, 0}, {6, 5})),
               UnorderedElementsAre(Point{3, 1}, Point{3, 3}, Point{5, 1},
                                    Point{6, 0}, Point{6, 4}));
   EXPECT_THAT(
-      get_intersected_points(Rect::FromTwoPoints({5.5, 3.5}, {8.5, 7.5})),
+      get_intersected_points(Box::FromTwoPoints({5.5, 3.5}, {8.5, 7.5})),
       UnorderedElementsAre(Point{8, 4}, Point{8, 6}, Point{6, 4}, Point{7, 4},
                            Point{7, 7}));
 }
@@ -374,7 +372,7 @@ TEST(StaticRTree, VisitIntersectedElementsCirclesWithCircleQuery) {
   // The bounds of a radius 0.5 circle centered at `p` is a unit square centered
   // at `p`.
   auto bounds_func = [](const Point& p) {
-    return Rect::FromCenterAndDimensions(p, 1, 1);
+    return Box::FromCenterAndDimensions(p, 1, 1);
   };
   StaticRTree<Point> rtree(centers, bounds_func);
   // This convenience function returns the range of elements intersected by the
@@ -383,7 +381,7 @@ TEST(StaticRTree, VisitIntersectedElementsCirclesWithCircleQuery) {
                                                       float radius) {
     std::vector<Point> intersected_points;
     rtree.VisitIntersectedElements(
-        Rect::FromCenterAndDimensions(center, 2 * radius, 2 * radius),
+        Box::FromCenterAndDimensions(center, 2 * radius, 2 * radius),
         [center, radius, &intersected_points](const Point& p) {
           if (Distance(p, center) <= radius + 0.5)
             intersected_points.push_back(p);
@@ -426,12 +424,12 @@ TEST(StaticRTree, VisitIntersectedElementsStopEarly) {
     visited.push_back(p);
     return visited.size() < 3;
   };
-  rtree.VisitIntersectedElements(Rect::FromTwoPoints({1, 1}, {4, 4}), visitor);
+  rtree.VisitIntersectedElements(Box::FromTwoPoints({1, 1}, {4, 4}), visitor);
 
-  // The visitation order is arbitrary, and the query rect contains five points,
+  // The visitation order is arbitrary, and the query box contains five points,
   // so we don't know which ones are actually in `visited`; but we know that
   // there should be three, and that {0, 0}, and {2, 0} should not be present,
-  // because they're not in the query rect.
+  // because they're not in the query box.
   EXPECT_EQ(visited.size(), 3);
   EXPECT_THAT(visited, Not(Contains(Point{0, 0})));
   EXPECT_THAT(visited, Not(Contains(Point{2, 0})));

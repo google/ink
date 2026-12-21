@@ -16,8 +16,8 @@
 
 #include "fuzztest/fuzztest.h"
 #include "ink/geometry/angle.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/fuzz_domains.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/vec.h"
 #include "ink/strokes/internal/brush_tip_state.h"
 #include "ink/strokes/internal/stroke_vertex.h"
@@ -52,7 +52,7 @@ ValidNonPositionAttributes() {
       /*opacity_shift=*/unit, /*hcl_shift=*/fuzztest::ArrayOf<3>(unit),
       /*side_derivative=*/vec, /*side_label=*/label,
       /*forward_derivative=*/vec, /*forward_label=*/label,
-      /*surface_uv=*/PointInRect(Rect::FromTwoPoints({0, 0}, {1, 1})),
+      /*surface_uv=*/PointInBox(Box::FromTwoPoints({0, 0}, {1, 1})),
       /*paint_animation_offset=*/fuzztest::InRange(0.f, 1.f));
 }
 

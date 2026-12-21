@@ -21,8 +21,8 @@
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "absl/status/status_matchers.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/envelope.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/type_matchers.h"
 #include "ink/strokes/input/stroke_input.h"
 #include "ink/strokes/input/stroke_input_batch.h"
@@ -68,7 +68,7 @@ TEST(RecordedTestInputsTest, IncrementalInputsHasPrediction) {
 
 TEST(RecordedTestInputsTest, IncrementalInputsRespectsBounds) {
   for (const auto& filename : kAllRecordedTestInputFiles) {
-    Rect bounds = Rect::FromTwoPoints({0, 1}, {2, 3});
+    Box bounds = Box::FromTwoPoints({0, 1}, {2, 3});
     auto incremental_inputs = LoadIncrementalStrokeInputs(filename, bounds);
     EXPECT_THAT(incremental_inputs, IsOk());
     auto envelope = GetEnvelope(*incremental_inputs);
@@ -94,7 +94,7 @@ TEST(RecordedTestInputsTest, CompleteInputsWorks) {
 
 TEST(RecordedTestInputsTest, CompleteInputsRespectsBounds) {
   for (const auto& filename : kAllRecordedTestInputFiles) {
-    Rect bounds = Rect::FromTwoPoints({0, 1}, {2, 3});
+    Box bounds = Box::FromTwoPoints({0, 1}, {2, 3});
     auto complete_inputs = LoadCompleteStrokeInputs(filename, bounds);
     EXPECT_THAT(complete_inputs, IsOk());
     auto envelope = GetEnvelope(*complete_inputs);

@@ -28,6 +28,7 @@
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
 #include "ink/geometry/affine_transform.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/fuzz_domains.h"
 #include "ink/geometry/internal/algorithms.h"
 #include "ink/geometry/internal/test_matchers.h"
@@ -36,7 +37,6 @@
 #include "ink/geometry/mutable_mesh.h"
 #include "ink/geometry/partitioned_mesh.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/triangle.h"
 #include "ink/strokes/internal/fuzz_domains.h"
 #include "ink/strokes/internal/stroke_vertex.h"
@@ -848,7 +848,7 @@ void StrokeSubtractionDoesNotCrash(
 }
 FUZZ_TEST(StrokeSubtractionTest, StrokeSubtractionDoesNotCrash)
     .WithDomains(
-        TriangleInRect(Rect::FromCenterAndDimensions({0, 0}, 1e18f, 1e18f)),
+        TriangleInBox(Box::FromCenterAndDimensions({0, 0}, 1e18f, 1e18f)),
         // The number of subdivisions, and the attributes of each vertex.
         fuzztest::FlatMap(
             [](uint32_t n) {
@@ -859,7 +859,7 @@ FUZZ_TEST(StrokeSubtractionTest, StrokeSubtractionDoesNotCrash)
             },
             fuzztest::InRange<uint32_t>(1, 8)),
         fuzztest::VectorOf(
-            PointInRect(Rect::FromCenterAndDimensions({0, 0}, 1e18f, 1e18f)))
+            PointInBox(Box::FromCenterAndDimensions({0, 0}, 1e18f, 1e18f)))
             .WithMinSize(3));
 
 }  // namespace

@@ -21,7 +21,7 @@
 
 #include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
-#include "ink/geometry/rect.h"
+#include "ink/geometry/box.h"
 #include "ink/strokes/input/stroke_input_batch.h"
 
 namespace ink {
@@ -52,13 +52,13 @@ constexpr float kTestBrushEpsilon = 0.1;
 // `StrokeInputBatch`.
 absl::StatusOr<std::vector<std::pair<StrokeInputBatch, StrokeInputBatch>>>
 LoadIncrementalStrokeInputs(absl::string_view filename,
-                            std::optional<Rect> bounds = std::nullopt);
+                            std::optional<Box> bounds = std::nullopt);
 
 // Returns a complete `StrokeInputBatch` loaded from the given
 // `IncrementalStrokeInputs` binary proto test file, obtained by coalescing the
-// incremental real inputs and rescaled to fit to`bounds` if provided.
+// incremental real inputs and rescaled to fit to `bounds` if provided.
 absl::StatusOr<StrokeInputBatch> LoadCompleteStrokeInputs(
-    absl::string_view filename, std::optional<Rect> bounds = std::nullopt);
+    absl::string_view filename, std::optional<Box> bounds = std::nullopt);
 }  // namespace ink
 
 #endif  // INK_STROKES_INPUT_RECORDED_TEST_INPUTS_H_

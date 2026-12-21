@@ -18,9 +18,9 @@
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "absl/log/absl_check.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/mutable_mesh.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/type_matchers.h"
 #include "ink/geometry/vec.h"
 #include "ink/strokes/internal/brush_tip_extruder/geometry.h"
@@ -89,7 +89,7 @@ TEST_F(GeometryMeshDerivativesTest, ContiguousExtrusions) {
   // Without updating the mesh derivatives, the visually updated region includes
   // the last left and right vertex of the previous extrusion only.
   EXPECT_THAT(geometry_.CalculateVisuallyUpdatedRegion(),
-              EnvelopeEq(Rect::FromTwoPoints({0, 2}, {3, 6})));
+              EnvelopeEq(Box::FromTwoPoints({0, 2}, {3, 6})));
 
   geometry_.UpdateMeshDerivatives();
   EXPECT_THAT(GetSideDerivatives(), Each(Not(VecEq({0, 0}))));
@@ -100,7 +100,7 @@ TEST_F(GeometryMeshDerivativesTest, ContiguousExtrusions) {
   // should now extend farther back into the last extrusion to cover the
   // triangles connected to the modified vertices.
   EXPECT_THAT(geometry_.CalculateVisuallyUpdatedRegion(),
-              EnvelopeEq(Rect::FromTwoPoints({0, 1}, {3, 6})));
+              EnvelopeEq(Box::FromTwoPoints({0, 1}, {3, 6})));
 }
 
 TEST_F(GeometryMeshDerivativesTest, WithExtrusionBreak) {
@@ -137,7 +137,7 @@ TEST_F(GeometryMeshDerivativesTest, WithExtrusionBreak) {
   // values. The visually updated region should not extend to cover any
   // triangles of the last extrusion.
   EXPECT_THAT(geometry_.CalculateVisuallyUpdatedRegion(),
-              EnvelopeEq(Rect::FromTwoPoints({0, 2}, {3, 6})));
+              EnvelopeEq(Box::FromTwoPoints({0, 2}, {3, 6})));
 }
 
 }  // namespace

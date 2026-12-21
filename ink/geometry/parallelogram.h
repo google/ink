@@ -21,8 +21,8 @@
 
 #include "absl/log/absl_check.h"
 #include "ink/geometry/angle.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/vec.h"
 
@@ -111,8 +111,8 @@ class Parallelogram {
     return Parallelogram(center, width, height, rotation, skew);
   }
 
-  // Constructs a Parallelogram that is equivalent to the given Rect.
-  static Parallelogram FromRect(const Rect& r) {
+  // Constructs a Parallelogram that is equivalent to the given Box.
+  static Parallelogram FromBox(const Box& r) {
     return Parallelogram::FromCenterAndDimensions(r.Center(), r.Width(),
                                                   r.Height());
   }

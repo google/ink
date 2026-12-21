@@ -26,10 +26,10 @@
 #include "ink/brush/brush_family.h"
 #include "ink/brush/brush_paint.h"
 #include "ink/brush/brush_tip.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/envelope.h"
 #include "ink/geometry/internal/algorithms.h"
 #include "ink/geometry/mutable_mesh.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/type_matchers.h"
 #include "ink/strokes/input/stroke_input_batch.h"
 #include "ink/strokes/internal/stroke_input_modeler.h"
@@ -115,9 +115,9 @@ TEST(StrokeShapeBuilderTest, NonEmptyExtend) {
 
   EXPECT_NE(builder.GetMesh().VertexCount(), 0);
   EXPECT_NE(builder.GetMesh().TriangleCount(), 0);
-  EXPECT_THAT(builder.GetMeshBounds().AsRect(),
-              Optional(RectNear(*CalculateEnvelope(builder.GetMesh()).AsRect(),
-                                0.0001)));
+  EXPECT_THAT(
+      builder.GetMeshBounds().AsBox(),
+      Optional(BoxNear(*CalculateEnvelope(builder.GetMesh()).AsBox(), 0.0001)));
   EXPECT_FALSE(update.region.IsEmpty());
   // The first update should include the entire mesh:
   EXPECT_THAT(update.first_index_offset, Optional(Eq(0)));
@@ -133,9 +133,9 @@ TEST(StrokeShapeBuilderTest, NonEmptyExtend) {
 
   EXPECT_NE(builder.GetMesh().VertexCount(), 0);
   EXPECT_NE(builder.GetMesh().TriangleCount(), 0);
-  EXPECT_THAT(builder.GetMeshBounds().AsRect(),
-              Optional(RectNear(*CalculateEnvelope(builder.GetMesh()).AsRect(),
-                                0.0001)));
+  EXPECT_THAT(
+      builder.GetMeshBounds().AsBox(),
+      Optional(BoxNear(*CalculateEnvelope(builder.GetMesh()).AsBox(), 0.0001)));
   EXPECT_FALSE(update.region.IsEmpty());
   // The second update should only include a part of the mesh, since some of the
   // mesh should be fixed:
@@ -160,9 +160,9 @@ TEST(StrokeShapeBuilderTest, StartAfterExtendEmptiesMeshAndOutline) {
   builder.ExtendStroke(input_modeler);
   ASSERT_NE(builder.GetMesh().VertexCount(), 0);
   ASSERT_NE(builder.GetMesh().TriangleCount(), 0);
-  ASSERT_THAT(builder.GetMeshBounds().AsRect(),
-              Optional(RectNear(*CalculateEnvelope(builder.GetMesh()).AsRect(),
-                                0.0001)));
+  ASSERT_THAT(
+      builder.GetMeshBounds().AsBox(),
+      Optional(BoxNear(*CalculateEnvelope(builder.GetMesh()).AsBox(), 0.0001)));
   ASSERT_THAT(builder.GetOutlines(), ElementsAre(Not(IsEmpty())));
 
   builder.StartStroke(brush_coat, 10, 0.1);
@@ -202,9 +202,9 @@ TEST(StrokeShapeBuilderTest, RestartsStrokeForTimeSinceStrokeEndBehavior) {
   ASSERT_THAT(inputs, IsOk());
   input_modeler.ExtendStroke(*inputs, {}, Duration32::Millis(1000));
   StrokeShapeUpdate update = builder.ExtendStroke(input_modeler);
-  EXPECT_THAT(update.region.AsRect(),
-              Optional(RectNear(Rect::FromTwoPoints({-4, -4}, {24, 4}),
-                                brush_epsilon * 2)));
+  EXPECT_THAT(update.region.AsBox(),
+              Optional(BoxNear(Box::FromTwoPoints({-4, -4}, {24, 4}),
+                               brush_epsilon * 2)));
   EXPECT_THAT(builder.GetMeshBounds(), EnvelopeEq(update.region));
 
   // Send the next and final input; the extruder should add additional geometry,
@@ -216,23 +216,23 @@ TEST(StrokeShapeBuilderTest, RestartsStrokeForTimeSinceStrokeEndBehavior) {
   input_modeler.ExtendStroke(*inputs, {}, Duration32::Millis(2000));
   input_modeler.FinishStrokeInputs();
   update = builder.ExtendStroke(input_modeler);
-  EXPECT_THAT(update.region.AsRect(),
-              Optional(RectNear(Rect::FromTwoPoints({0, -4}, {24, 24}), 1.0)));
-  EXPECT_THAT(builder.GetMeshBounds().AsRect(),
-              Optional(RectNear(Rect::FromTwoPoints({-4, -4}, {24, 24}),
-                                brush_epsilon * 2)));
+  EXPECT_THAT(update.region.AsBox(),
+              Optional(BoxNear(Box::FromTwoPoints({0, -4}, {24, 24}), 1.0)));
+  EXPECT_THAT(builder.GetMeshBounds().AsBox(),
+              Optional(BoxNear(Box::FromTwoPoints({-4, -4}, {24, 24}),
+                               brush_epsilon * 2)));
 
   // Advance time by 250ms. We should now have to update the whole stroke, to
   // shrink the tip size from 8 down to 6.
   input_modeler.ExtendStroke({}, {}, Duration32::Millis(2250));
   input_modeler.FinishStrokeInputs();
   update = builder.ExtendStroke(input_modeler);
-  EXPECT_THAT(update.region.AsRect(),
-              Optional(RectNear(Rect::FromTwoPoints({-4, -4}, {24, 24}),
-                                brush_epsilon * 2)));
-  EXPECT_THAT(builder.GetMeshBounds().AsRect(),
-              Optional(RectNear(Rect::FromTwoPoints({-3, -3}, {23, 23}),
-                                brush_epsilon * 2)));
+  EXPECT_THAT(update.region.AsBox(),
+              Optional(BoxNear(Box::FromTwoPoints({-4, -4}, {24, 24}),
+                               brush_epsilon * 2)));
+  EXPECT_THAT(builder.GetMeshBounds().AsBox(),
+              Optional(BoxNear(Box::FromTwoPoints({-3, -3}, {23, 23}),
+                               brush_epsilon * 2)));
 
   // Advance time past the end of the `kTimeSinceStrokeEndInSeconds`
   // behavior. We should have to update the whole stroke from its previous
@@ -240,12 +240,12 @@ TEST(StrokeShapeBuilderTest, RestartsStrokeForTimeSinceStrokeEndBehavior) {
   input_modeler.ExtendStroke({}, {}, Duration32::Millis(2600));
   input_modeler.FinishStrokeInputs();
   update = builder.ExtendStroke(input_modeler);
-  EXPECT_THAT(update.region.AsRect(),
-              Optional(RectNear(Rect::FromTwoPoints({-3, -3}, {23, 23}),
-                                brush_epsilon * 2)));
-  EXPECT_THAT(builder.GetMeshBounds().AsRect(),
-              Optional(RectNear(Rect::FromTwoPoints({-2, -2}, {22, 22}),
-                                brush_epsilon * 2)));
+  EXPECT_THAT(update.region.AsBox(),
+              Optional(BoxNear(Box::FromTwoPoints({-3, -3}, {23, 23}),
+                               brush_epsilon * 2)));
+  EXPECT_THAT(builder.GetMeshBounds().AsBox(),
+              Optional(BoxNear(Box::FromTwoPoints({-2, -2}, {22, 22}),
+                               brush_epsilon * 2)));
 }
 
 TEST(StrokeShapeBuilderTest,
@@ -274,9 +274,9 @@ TEST(StrokeShapeBuilderTest,
   ASSERT_THAT(inputs, IsOk());
   input_modeler.ExtendStroke(*inputs, {}, Duration32::Millis(2000));
   builder.ExtendStroke(input_modeler);
-  ASSERT_THAT(builder.GetMeshBounds().AsRect(),
-              Optional(RectNear(Rect::FromTwoPoints({-4, -4}, {24, 24}),
-                                brush_epsilon * 2)));
+  ASSERT_THAT(builder.GetMeshBounds().AsBox(),
+              Optional(BoxNear(Box::FromTwoPoints({-4, -4}, {24, 24}),
+                               brush_epsilon * 2)));
 
   // Finish the stroke when elapsed time is already 250ms past the last input.
   // The entire stroke must restart immediately so fixed tip states shrink from
@@ -285,23 +285,23 @@ TEST(StrokeShapeBuilderTest,
   input_modeler.FinishStrokeInputs();
   StrokeShapeUpdate update = builder.ExtendStroke(input_modeler);
   EXPECT_EQ(update.first_index_offset, 0u);
-  EXPECT_THAT(update.region.AsRect(),
-              Optional(RectNear(Rect::FromTwoPoints({-4, -4}, {24, 24}),
-                                brush_epsilon * 2)));
-  EXPECT_THAT(builder.GetMeshBounds().AsRect(),
-              Optional(RectNear(Rect::FromTwoPoints({-3, -3}, {23, 23}),
-                                brush_epsilon * 2)));
+  EXPECT_THAT(update.region.AsBox(),
+              Optional(BoxNear(Box::FromTwoPoints({-4, -4}, {24, 24}),
+                               brush_epsilon * 2)));
+  EXPECT_THAT(builder.GetMeshBounds().AsBox(),
+              Optional(BoxNear(Box::FromTwoPoints({-3, -3}, {23, 23}),
+                               brush_epsilon * 2)));
 
   // Repeating an update at the same elapsed time should not restart the whole
   // stroke again (the initial endcap is not re-included in the update).
   update = builder.ExtendStroke(input_modeler);
   EXPECT_NE(update.first_index_offset, 0u);
-  if (std::optional<Rect> rect = update.region.AsRect(); rect.has_value()) {
-    EXPECT_GT(rect->XMin(), 0.0f);
+  if (std::optional<Box> box = update.region.AsBox(); box.has_value()) {
+    EXPECT_GT(box->XMin(), 0.0f);
   }
-  EXPECT_THAT(builder.GetMeshBounds().AsRect(),
-              Optional(RectNear(Rect::FromTwoPoints({-3, -3}, {23, 23}),
-                                brush_epsilon * 2)));
+  EXPECT_THAT(builder.GetMeshBounds().AsBox(),
+              Optional(BoxNear(Box::FromTwoPoints({-3, -3}, {23, 23}),
+                               brush_epsilon * 2)));
 }
 
 TEST(StrokeShapeBuilderTest,
@@ -335,32 +335,32 @@ TEST(StrokeShapeBuilderTest,
   // size stays at 8.
   input_modeler.ExtendStroke({}, {}, Duration32::Millis(2600));
   builder.ExtendStroke(input_modeler);
-  ASSERT_THAT(builder.GetMeshBounds().AsRect(),
-              Optional(RectNear(Rect::FromTwoPoints({-4, -4}, {24, 24}),
-                                brush_epsilon * 2)));
+  ASSERT_THAT(builder.GetMeshBounds().AsBox(),
+              Optional(BoxNear(Box::FromTwoPoints({-4, -4}, {24, 24}),
+                               brush_epsilon * 2)));
 
   // Finish the stroke at 2600ms. Even though elapsed time is already past the
   // behavior upper bound, the builder must restart once to shrink from 8 to 4.
   input_modeler.FinishStrokeInputs();
   StrokeShapeUpdate update = builder.ExtendStroke(input_modeler);
   EXPECT_EQ(update.first_index_offset, 0u);
-  EXPECT_THAT(update.region.AsRect(),
-              Optional(RectNear(Rect::FromTwoPoints({-4, -4}, {24, 24}),
-                                brush_epsilon * 2)));
-  EXPECT_THAT(builder.GetMeshBounds().AsRect(),
-              Optional(RectNear(Rect::FromTwoPoints({-2, -2}, {22, 22}),
-                                brush_epsilon * 2)));
+  EXPECT_THAT(update.region.AsBox(),
+              Optional(BoxNear(Box::FromTwoPoints({-4, -4}, {24, 24}),
+                               brush_epsilon * 2)));
+  EXPECT_THAT(builder.GetMeshBounds().AsBox(),
+              Optional(BoxNear(Box::FromTwoPoints({-2, -2}, {22, 22}),
+                               brush_epsilon * 2)));
 
   // Further time advances past the upper bound should not restart again.
   input_modeler.ExtendStroke({}, {}, Duration32::Millis(3000));
   update = builder.ExtendStroke(input_modeler);
   EXPECT_NE(update.first_index_offset, 0u);
-  if (std::optional<Rect> rect = update.region.AsRect(); rect.has_value()) {
-    EXPECT_GT(rect->XMin(), 0.0f);
+  if (std::optional<Box> box = update.region.AsBox(); box.has_value()) {
+    EXPECT_GT(box->XMin(), 0.0f);
   }
-  EXPECT_THAT(builder.GetMeshBounds().AsRect(),
-              Optional(RectNear(Rect::FromTwoPoints({-2, -2}, {22, 22}),
-                                brush_epsilon * 2)));
+  EXPECT_THAT(builder.GetMeshBounds().AsBox(),
+              Optional(BoxNear(Box::FromTwoPoints({-2, -2}, {22, 22}),
+                               brush_epsilon * 2)));
 }
 
 TEST(StrokeShapeBuilderTest, NonTexturedNonParticleBrushDoesNotHaveSurfaceUvs) {
@@ -431,8 +431,8 @@ TEST(StrokeShapeBuilderTest, NonTexturedParticleDistanceBrushHasSurfaceUvs) {
     uv_envelope.Add(StrokeVertex::GetSurfaceUvFromMesh(builder.GetMesh(), i));
   }
   ASSERT_FALSE(uv_envelope.IsEmpty());
-  EXPECT_GT(uv_envelope.AsRect()->Width(), 0);
-  EXPECT_GT(uv_envelope.AsRect()->Height(), 0);
+  EXPECT_GT(uv_envelope.AsBox()->Width(), 0);
+  EXPECT_GT(uv_envelope.AsBox()->Height(), 0);
 }
 
 TEST(StrokeShapeBuilderTest, TiledTextureParticleDistanceBrushHasSurfaceUvs) {
@@ -460,8 +460,8 @@ TEST(StrokeShapeBuilderTest, TiledTextureParticleDistanceBrushHasSurfaceUvs) {
     uv_envelope.Add(StrokeVertex::GetSurfaceUvFromMesh(builder.GetMesh(), i));
   }
   ASSERT_FALSE(uv_envelope.IsEmpty());
-  EXPECT_GT(uv_envelope.AsRect()->Width(), 0);
-  EXPECT_GT(uv_envelope.AsRect()->Height(), 0);
+  EXPECT_GT(uv_envelope.AsBox()->Width(), 0);
+  EXPECT_GT(uv_envelope.AsBox()->Height(), 0);
 }
 
 TEST(StrokeShapeBuilderTest, NonStampingParticleDurationBrushHasSurfaceUvs) {
@@ -488,8 +488,8 @@ TEST(StrokeShapeBuilderTest, NonStampingParticleDurationBrushHasSurfaceUvs) {
     uv_envelope.Add(StrokeVertex::GetSurfaceUvFromMesh(builder.GetMesh(), i));
   }
   ASSERT_FALSE(uv_envelope.IsEmpty());
-  EXPECT_GT(uv_envelope.AsRect()->Width(), 0);
-  EXPECT_GT(uv_envelope.AsRect()->Height(), 0);
+  EXPECT_GT(uv_envelope.AsBox()->Width(), 0);
+  EXPECT_GT(uv_envelope.AsBox()->Height(), 0);
 }
 
 TEST(StrokeShapeBuilderTest, StampingParticleDistanceBrushHasSurfaceUvs) {
@@ -518,8 +518,8 @@ TEST(StrokeShapeBuilderTest, StampingParticleDistanceBrushHasSurfaceUvs) {
     uv_envelope.Add(StrokeVertex::GetSurfaceUvFromMesh(builder.GetMesh(), i));
   }
   ASSERT_FALSE(uv_envelope.IsEmpty());
-  EXPECT_GT(uv_envelope.AsRect()->Width(), 0);
-  EXPECT_GT(uv_envelope.AsRect()->Height(), 0);
+  EXPECT_GT(uv_envelope.AsBox()->Width(), 0);
+  EXPECT_GT(uv_envelope.AsBox()->Height(), 0);
 }
 
 TEST(StrokeShapeBuilderTest, StampingParticleDurationBrushHasSurfaceUvs) {
@@ -548,8 +548,8 @@ TEST(StrokeShapeBuilderTest, StampingParticleDurationBrushHasSurfaceUvs) {
     uv_envelope.Add(StrokeVertex::GetSurfaceUvFromMesh(builder.GetMesh(), i));
   }
   ASSERT_FALSE(uv_envelope.IsEmpty());
-  EXPECT_GT(uv_envelope.AsRect()->Width(), 0);
-  EXPECT_GT(uv_envelope.AsRect()->Height(), 0);
+  EXPECT_GT(uv_envelope.AsBox()->Width(), 0);
+  EXPECT_GT(uv_envelope.AsBox()->Height(), 0);
 }
 
 TEST(StrokeShapeBuilderDeathTest, StartWithZeroBrushSize) {

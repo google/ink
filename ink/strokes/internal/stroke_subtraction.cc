@@ -421,7 +421,7 @@ SubtractedMesh SubtractMeshes(absl::Span<const Mesh> meshes,
 
       // If there is no intersection with the bounding box, add the triangle
       // and move on.
-      if (!Intersects(shape_b, Envelope(tri).AsRect().value())) {
+      if (!Intersects(shape_b, Envelope(tri).AsBox().value())) {
         sub_mesh.AddTriangle(indices);
         continue;
       }

@@ -22,7 +22,7 @@ namespace ink {
 
 std::string Envelope::ToFormattedString() const {
   if (IsEmpty()) return "Envelope[<empty>]";
-  return absl::StrFormat("Envelope[*Bounds() = %v]", *rect_);
+  return absl::StrFormat("Envelope[*Bounds() = %v]", *box_);
 }
 
 }  // namespace ink

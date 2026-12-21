@@ -19,9 +19,9 @@
 
 #include "gtest/gtest.h"
 #include "ink/geometry/angle.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/parallelogram.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
 
@@ -415,149 +415,149 @@ TEST(DistanceTest, PointToTriangleDegenerateTriangle) {
       0.0f);
 }
 
-TEST(DistanceTest, PointToRectEndpointClosest) {
-  // The Point is closest to an endpoint of the Rect.
+TEST(DistanceTest, PointToBoxEndpointClosest) {
+  // The Point is closest to an endpoint of the Box.
   EXPECT_FLOAT_EQ(
-      Distance(Rect::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f}),
+      Distance(Box::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f}),
                Point{50.0f, 20.0f}),
       10.0f);
   EXPECT_FLOAT_EQ(
       Distance(Point{-10.0f, 40.0f},
-               Rect::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f})),
+               Box::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f})),
       20.0f);
   EXPECT_FLOAT_EQ(
       Distance(Point{-55.0f, -10.0f},
-               Rect::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f})),
+               Box::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f})),
       45.0f);
   EXPECT_FLOAT_EQ(
-      Distance(Rect::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f}),
+      Distance(Box::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f}),
                Point{45.0f, -15.0f}),
       std::hypot(5.0f, 5.0f));
 
-  // Zero distance - the Point overlaps an endpoint of the Rect.
+  // Zero distance - the Point overlaps an endpoint of the Box.
   EXPECT_FLOAT_EQ(
       Distance(Point{40.0f, 20.0f},
-               Rect::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f})),
+               Box::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f})),
       0.0f);
   EXPECT_FLOAT_EQ(
       Distance(Point{-10.0f, 20.0f},
-               Rect::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f})),
+               Box::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f})),
       0.0f);
   EXPECT_FLOAT_EQ(
-      Distance(Rect::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f}),
+      Distance(Box::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f}),
                Point{40.0f, -10.0f}),
       0.0f);
   EXPECT_FLOAT_EQ(
-      Distance(Rect::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f}),
+      Distance(Box::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f}),
                Point{-10.0f, -10.0f}),
       0.0f);
 }
 
-TEST(DistanceTest, PointToRectSideClosest) {
-  // The Point is closest to a Point along the side of the Rect.
+TEST(DistanceTest, PointToBoxSideClosest) {
+  // The Point is closest to a Point along the side of the Box.
   EXPECT_FLOAT_EQ(
       Distance(Point{50.0f, 10.0f},
-               Rect::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f})),
+               Box::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f})),
       10.0f);
   EXPECT_FLOAT_EQ(
-      Distance(Rect::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f}),
+      Distance(Box::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f}),
                Point{10.0f, 40.0f}),
       20.0f);
   EXPECT_FLOAT_EQ(
       Distance(Point{-55.0f, 5.0f},
-               Rect::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f})),
+               Box::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f})),
       45.0f);
   EXPECT_FLOAT_EQ(
-      Distance(Rect::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f}),
+      Distance(Box::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f}),
                Point{25.0f, -15.0f}),
       5.0f);
 
-  // Zero distance - the Point lies along a side of the Rect.
+  // Zero distance - the Point lies along a side of the Box.
   EXPECT_FLOAT_EQ(
       Distance(Point{40.0f, 5.0f},
-               Rect::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f})),
+               Box::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f})),
       0.0f);
   EXPECT_FLOAT_EQ(
-      Distance(Rect::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f}),
+      Distance(Box::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f}),
                Point{-1.0f, 20.0f}),
       0.0f);
   EXPECT_FLOAT_EQ(
       Distance(Point{15.0f, -10.0f},
-               Rect::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f})),
+               Box::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f})),
       0.0f);
   EXPECT_FLOAT_EQ(
-      Distance(Rect::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f}),
+      Distance(Box::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f}),
                Point{-10.0f, -1.0f}),
       0.0f);
 }
 
-TEST(DistanceTest, PointToRectContained) {
-  // The Point is contained within the Rect.
+TEST(DistanceTest, PointToBoxContained) {
+  // The Point is contained within the Box.
   EXPECT_FLOAT_EQ(
-      Distance(Rect::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f}),
+      Distance(Box::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f}),
                Point{-5.0f, 15.0f}),
       0.0f);
   EXPECT_FLOAT_EQ(
       Distance(Point{15.0f, 5.0f},
-               Rect::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f})),
+               Box::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f})),
       0.0f);
   EXPECT_FLOAT_EQ(
       Distance(Point{0.0f, -5.0f},
-               Rect::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f})),
+               Box::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f})),
       0.0f);
   EXPECT_FLOAT_EQ(
-      Distance(Rect::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f}),
+      Distance(Box::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, 20.0f}),
                Point{39.99f, 19.99f}),
       0.0f);
 }
 
-TEST(DistanceTest, PointToRectDegenerateRect) {
-  // The Rect is Point-like.
+TEST(DistanceTest, PointToBoxDegenerateBox) {
+  // The Box is Point-like.
   EXPECT_FLOAT_EQ(Distance(Point{-10.0f, -50.0f},
-                           Rect::FromTwoPoints(Point{-10.0f, -10.0f},
-                                               Point{-10.0f, -10.0f})),
+                           Box::FromTwoPoints(Point{-10.0f, -10.0f},
+                                              Point{-10.0f, -10.0f})),
                   40.0f);
-  EXPECT_FLOAT_EQ(Distance(Point{60.0f, -10.0f},
-                           Rect::FromTwoPoints(Point{-10.0f, -10.0f},
-                                               Point{-10.0f, -10.0f})),
-                  70.0f);
-  EXPECT_FLOAT_EQ(Distance(Rect::FromTwoPoints(Point{-10.0f, -10.0f},
-                                               Point{-10.0f, -10.0f}),
-                           Point{10.0f, -10.0f}),
-                  20.0f);
-  EXPECT_FLOAT_EQ(Distance(Rect::FromTwoPoints(Point{-10.0f, -10.0f},
-                                               Point{-10.0f, -10.0f}),
-                           Point{-10.0f, 20.0f}),
-                  30.0f);
+  EXPECT_FLOAT_EQ(
+      Distance(Point{60.0f, -10.0f}, Box::FromTwoPoints(Point{-10.0f, -10.0f},
+                                                        Point{-10.0f, -10.0f})),
+      70.0f);
+  EXPECT_FLOAT_EQ(
+      Distance(Box::FromTwoPoints(Point{-10.0f, -10.0f}, Point{-10.0f, -10.0f}),
+               Point{10.0f, -10.0f}),
+      20.0f);
+  EXPECT_FLOAT_EQ(
+      Distance(Box::FromTwoPoints(Point{-10.0f, -10.0f}, Point{-10.0f, -10.0f}),
+               Point{-10.0f, 20.0f}),
+      30.0f);
   EXPECT_FLOAT_EQ(Distance(Point{-10.0f, -10.0f},
-                           Rect::FromTwoPoints(Point{-10.0f, -10.0f},
-                                               Point{-10.0f, -10.0f})),
+                           Box::FromTwoPoints(Point{-10.0f, -10.0f},
+                                              Point{-10.0f, -10.0f})),
                   0.0f);
 
-  // The Rect is Segment-like.
+  // The Box is Segment-like.
   EXPECT_FLOAT_EQ(
-      Distance(Point{80.0f, -10.0f}, Rect::FromTwoPoints(Point{-10.0f, -10.0f},
-                                                         Point{40.0f, -10.0f})),
+      Distance(Point{80.0f, -10.0f},
+               Box::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, -10.0f})),
       40.0f);
-  EXPECT_FLOAT_EQ(Distance(Point{-60.0f, -10.0f},
-                           Rect::FromTwoPoints(Point{-10.0f, -10.0f},
-                                               Point{40.0f, -10.0f})),
-                  50.0f);
   EXPECT_FLOAT_EQ(
-      Distance(Rect::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, -10.0f}),
+      Distance(Point{-60.0f, -10.0f},
+               Box::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, -10.0f})),
+      50.0f);
+  EXPECT_FLOAT_EQ(
+      Distance(Box::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, -10.0f}),
                Point{30.0f, -20.0f}),
       10.0f);
   EXPECT_FLOAT_EQ(
-      Distance(Point{-5.0f, 30.0f}, Rect::FromTwoPoints(Point{-10.0f, -10.0f},
-                                                        Point{40.0f, -10.0f})),
+      Distance(Point{-5.0f, 30.0f},
+               Box::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, -10.0f})),
       40.0f);
   EXPECT_FLOAT_EQ(
-      Distance(Rect::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, -10.0f}),
+      Distance(Box::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, -10.0f}),
                Point{40.0f, -10.0f}),
       0.0f);
   EXPECT_FLOAT_EQ(
-      Distance(Point{25.0f, -10.0f}, Rect::FromTwoPoints(Point{-10.0f, -10.0f},
-                                                         Point{40.0f, -10.0f})),
+      Distance(Point{25.0f, -10.0f},
+               Box::FromTwoPoints(Point{-10.0f, -10.0f}, Point{40.0f, -10.0f})),
       0.0f);
 }
 
@@ -772,64 +772,64 @@ TEST(DistanceTest, SegmentToTriangleDegenerateObjects) {
 }
 
 TEST(DistanceTest,
-     SegmentToRectReturnsCorrectValueWhenSegmentEndpointIsClosestToRectEdge) {
-  Rect test_rect = Rect::FromTwoPoints({-10.0f, -20.0f}, {40.0f, 80.0f});
+     SegmentToBoxReturnsCorrectValueWhenSegmentEndpointIsClosestToBoxEdge) {
+  Box test_box = Box::FromTwoPoints({-10.0f, -20.0f}, {40.0f, 80.0f});
 
   // Edge 0
-  EXPECT_FLOAT_EQ(
-      Distance(Segment{{10.0f, -25.0f}, {25.0f, -45.0f}}, test_rect), 5.0f);
+  EXPECT_FLOAT_EQ(Distance(Segment{{10.0f, -25.0f}, {25.0f, -45.0f}}, test_box),
+                  5.0f);
   // Edge 1
-  EXPECT_FLOAT_EQ(Distance(test_rect, Segment{{50.0f, 5.0f}, {65.0f, 65.0f}}),
+  EXPECT_FLOAT_EQ(Distance(test_box, Segment{{50.0f, 5.0f}, {65.0f, 65.0f}}),
                   10.0f);
   // Edge 2
-  EXPECT_FLOAT_EQ(
-      Distance(test_rect, Segment{{-5.0f, 100.0f}, {45.0f, 150.0f}}), 20.0f);
+  EXPECT_FLOAT_EQ(Distance(test_box, Segment{{-5.0f, 100.0f}, {45.0f, 150.0f}}),
+                  20.0f);
   // Edge 3
   EXPECT_FLOAT_EQ(
-      Distance(Segment{{-35.0f, -5.0f}, {-50.0f, -95.0f}}, test_rect), 25.0f);
+      Distance(Segment{{-35.0f, -5.0f}, {-50.0f, -95.0f}}, test_box), 25.0f);
 }
 
-TEST(DistanceTest, SegmentToRectReturnsZeroWhenSegmentIsIntersectingRect) {
-  Rect test_rect = Rect::FromTwoPoints({-10.0f, -20.0f}, {40.0f, 80.0f});
+TEST(DistanceTest, SegmentToBoxReturnsZeroWhenSegmentIsIntersectingBox) {
+  Box test_box = Box::FromTwoPoints({-10.0f, -20.0f}, {40.0f, 80.0f});
 
   // Edge 0
-  EXPECT_FLOAT_EQ(
-      Distance(Segment{{10.0f, -15.0f}, {25.0f, -45.0f}}, test_rect), 0.0f);
+  EXPECT_FLOAT_EQ(Distance(Segment{{10.0f, -15.0f}, {25.0f, -45.0f}}, test_box),
+                  0.0f);
   // Edge 3
-  EXPECT_FLOAT_EQ(
-      Distance(Segment{{35.0f, -15.0f}, {-50.0f, 15.0f}}, test_rect), 0.0f);
+  EXPECT_FLOAT_EQ(Distance(Segment{{35.0f, -15.0f}, {-50.0f, 15.0f}}, test_box),
+                  0.0f);
   // Contained
-  EXPECT_FLOAT_EQ(Distance(test_rect, Segment{{20.0f, -15.0f}, {-0.5f, 75.0f}}),
+  EXPECT_FLOAT_EQ(Distance(test_box, Segment{{20.0f, -15.0f}, {-0.5f, 75.0f}}),
                   0.0f);
 }
 
 TEST(DistanceTest,
-     SegmentToRectReturnsCorrectValueWhenOneOrBothObjectsAreDegenerate) {
-  Rect test_rect = Rect::FromTwoPoints({-10.0f, -20.0f}, {40.0f, 80.0f});
+     SegmentToBoxReturnsCorrectValueWhenOneOrBothObjectsAreDegenerate) {
+  Box test_box = Box::FromTwoPoints({-10.0f, -20.0f}, {40.0f, 80.0f});
 
   // Segment is point-like.
-  EXPECT_FLOAT_EQ(
-      Distance(Segment{{55.0f, -15.0f}, {55.0f, -15.0f}}, test_rect), 15.0f);
-  EXPECT_FLOAT_EQ(
-      Distance(Segment{{35.0f, -15.0f}, {35.0f, -15.0f}}, test_rect), 0.0f);
+  EXPECT_FLOAT_EQ(Distance(Segment{{55.0f, -15.0f}, {55.0f, -15.0f}}, test_box),
+                  15.0f);
+  EXPECT_FLOAT_EQ(Distance(Segment{{35.0f, -15.0f}, {35.0f, -15.0f}}, test_box),
+                  0.0f);
 
-  // Rect is point-like.
+  // Box is point-like.
   EXPECT_FLOAT_EQ(
       Distance(Segment{{55.0f, -15.0f}, {-25.0f, 40.0f}},
-               Rect::FromTwoPoints({65.0f, -15.0f}, {65.0f, -15.0f})),
+               Box::FromTwoPoints({65.0f, -15.0f}, {65.0f, -15.0f})),
       10.0f);
   EXPECT_FLOAT_EQ(Distance(Segment{{55.0f, -15.0f}, {-25.0f, 65.0f}},
-                           Rect::FromTwoPoints({15.0f, 25.0f}, {15.0f, 25.0f})),
+                           Box::FromTwoPoints({15.0f, 25.0f}, {15.0f, 25.0f})),
                   0.0f);
 
   // Both are point-like.
   EXPECT_FLOAT_EQ(
       Distance(Segment{{55.0f, -15.0f}, {55.0f, -15.0f}},
-               Rect::FromTwoPoints({65.0f, -15.0f}, {65.0f, -15.0f})),
+               Box::FromTwoPoints({65.0f, -15.0f}, {65.0f, -15.0f})),
       10.0f);
   EXPECT_FLOAT_EQ(
       Distance(Segment{{55.0f, -15.0f}, {55.0f, -15.0f}},
-               Rect::FromTwoPoints({55.0f, -15.0f}, {55.0f, -15.0f})),
+               Box::FromTwoPoints({55.0f, -15.0f}, {55.0f, -15.0f})),
       0.0f);
 }
 
@@ -988,83 +988,81 @@ TEST(DistanceTest,
 }
 
 TEST(DistanceTest,
-     TriangleToRectReturnsCorrectValueWhenRectEndpointIsClosestToTriangleEdge) {
+     TriangleToBoxReturnsCorrectValueWhenBoxEndpointIsClosestToTriangleEdge) {
   Triangle test_triangle{{-10.0f, 40.0f}, {40.0f, -10.0f}, {-10.0f, -10.0f}};
 
   // We only test the three edges of the Triangle because that is how distance
   // is being calculated. Arguments are flipped to verify order independence.
   // Edge 0
-  EXPECT_FLOAT_EQ(Distance(test_triangle, Rect::FromTwoPoints({10.0f, -15.0f},
-                                                              {20.0f, -15.0f})),
+  EXPECT_FLOAT_EQ(Distance(test_triangle, Box::FromTwoPoints({10.0f, -15.0f},
+                                                             {20.0f, -15.0f})),
                   5.0f);
-  EXPECT_FLOAT_EQ(
-      Distance(Rect::FromTwoPoints({10.0f, -15.0f}, {20.0f, -15.0f}),
-               test_triangle),
-      5.0f);
+  EXPECT_FLOAT_EQ(Distance(Box::FromTwoPoints({10.0f, -15.0f}, {20.0f, -15.0f}),
+                           test_triangle),
+                  5.0f);
   // Edge 1
-  EXPECT_FLOAT_EQ(Distance(test_triangle, Rect::FromTwoPoints({-80.0f, 10.0f},
-                                                              {-20.0f, 5.0f})),
+  EXPECT_FLOAT_EQ(Distance(test_triangle,
+                           Box::FromTwoPoints({-80.0f, 10.0f}, {-20.0f, 5.0f})),
                   10.0f);
-  EXPECT_FLOAT_EQ(Distance(Rect::FromTwoPoints({-80.0f, 10.0f}, {-20.0f, 5.0f}),
+  EXPECT_FLOAT_EQ(Distance(Box::FromTwoPoints({-80.0f, 10.0f}, {-20.0f, 5.0f}),
                            test_triangle),
                   10.0f);
   // Edge 2
   EXPECT_FLOAT_EQ(Distance(test_triangle,
-                           Rect::FromTwoPoints({30.0f, 30.0f}, {20.0f, 20.0f})),
+                           Box::FromTwoPoints({30.0f, 30.0f}, {20.0f, 20.0f})),
                   sqrt(50.0f));
-  EXPECT_FLOAT_EQ(Distance(Rect::FromTwoPoints({30.0f, 30.0f}, {20.0f, 20.0f}),
+  EXPECT_FLOAT_EQ(Distance(Box::FromTwoPoints({30.0f, 30.0f}, {20.0f, 20.0f}),
                            test_triangle),
                   sqrt(50.0f));
 }
 
-TEST(DistanceTest,
-     TriangleToRectReturnsZeroWhenTriangleAndRectAreIntersecting) {
+TEST(DistanceTest, TriangleToBoxReturnsZeroWhenTriangleAndBoxAreIntersecting) {
   Triangle test_triangle{{-10.0f, 40.0f}, {40.0f, -10.0f}, {-10.0f, -10.0f}};
 
   // Edge 0
   EXPECT_FLOAT_EQ(Distance(test_triangle,
-                           Rect::FromTwoPoints({10.0f, -5.0f}, {20.0f, -5.0f})),
+                           Box::FromTwoPoints({10.0f, -5.0f}, {20.0f, -5.0f})),
                   0.0f);
   // Edge 2
   EXPECT_FLOAT_EQ(Distance(test_triangle,
-                           Rect::FromTwoPoints({30.0f, 30.0f}, {12.0f, 12.0f})),
+                           Box::FromTwoPoints({30.0f, 30.0f}, {12.0f, 12.0f})),
                   0.0f);
   // Contained
   EXPECT_FLOAT_EQ(Distance(test_triangle,
-                           Rect::FromTwoPoints({-5.0f, -5.0f}, {10.0f, 10.0f})),
+                           Box::FromTwoPoints({-5.0f, -5.0f}, {10.0f, 10.0f})),
                   0.0f);
 }
 
 TEST(DistanceTest,
-     TriangleToRectReturnsCorrectValueWhenOneOrBothObjectsAreDegenerate) {
+     TriangleToBoxReturnsCorrectValueWhenOneOrBothObjectsAreDegenerate) {
   // Triangle is point-like.
   EXPECT_FLOAT_EQ(
       Distance(Triangle{{10.0f, 10.0f}, {10.0f, 10.0f}, {10.0f, 10.0f}},
-               Rect::FromTwoPoints({30.0f, 30.0f}, {12.0f, 10.0f})),
+               Box::FromTwoPoints({30.0f, 30.0f}, {12.0f, 10.0f})),
       2.0f);
   EXPECT_FLOAT_EQ(
       Distance(Triangle{{10.0f, 10.0f}, {10.0f, 10.0f}, {10.0f, 10.0f}},
-               Rect::FromTwoPoints({30.0f, 30.0f}, {10.0f, 10.0f})),
+               Box::FromTwoPoints({30.0f, 30.0f}, {10.0f, 10.0f})),
       0.0f);
 
-  // Rect is point-like.
+  // Box is point-like.
   EXPECT_FLOAT_EQ(
       Distance(Triangle{{-10.0f, 40.0f}, {40.0f, -10.0f}, {-10.0f, -10.0f}},
-               Rect::FromTwoPoints({50.0f, -10.0f}, {50.0f, -10.0f})),
+               Box::FromTwoPoints({50.0f, -10.0f}, {50.0f, -10.0f})),
       10.0f);
   EXPECT_FLOAT_EQ(
       Distance(Triangle{{-10.0f, 40.0f}, {40.0f, -10.0f}, {-10.0f, -10.0f}},
-               Rect::FromTwoPoints({20.0f, 0.0f}, {20.0f, 0.0f})),
+               Box::FromTwoPoints({20.0f, 0.0f}, {20.0f, 0.0f})),
       0.0f);
 
   // Both are point-like.
   EXPECT_FLOAT_EQ(
       Distance(Triangle{{10.0f, 10.0f}, {10.0f, 10.0f}, {10.0f, 10.0f}},
-               Rect::FromTwoPoints({50.0f, 10.0f}, {50.0f, 10.0f})),
+               Box::FromTwoPoints({50.0f, 10.0f}, {50.0f, 10.0f})),
       40.0f);
   EXPECT_FLOAT_EQ(
       Distance(Triangle{{10.0f, 10.0f}, {10.0f, 10.0f}, {10.0f, 10.0f}},
-               Rect::FromTwoPoints({10.0f, 10.0f}, {10.0f, 10.0f})),
+               Box::FromTwoPoints({10.0f, 10.0f}, {10.0f, 10.0f})),
       0.0f);
 }
 
@@ -1173,140 +1171,130 @@ TEST(
       0.0f);
 }
 
-TEST(DistanceTest,
-     RectToRectReturnsCorrectValueWhenRectEdgeIsClosestToRectEdge) {
-  Rect test_rect = Rect::FromTwoPoints({-10.0f, -20.0f}, {40.0f, 80.0f});
+TEST(DistanceTest, BoxToBoxReturnsCorrectValueWhenBoxEdgeIsClosestToBoxEdge) {
+  Box test_box = Box::FromTwoPoints({-10.0f, -20.0f}, {40.0f, 80.0f});
 
-  // We only test the four edges of the first Rect because that is how distance
+  // We only test the four edges of the first Box because that is how distance
   // is being calculated. Arguments are flipped to verify order independence.
   // Edge 0
-  EXPECT_FLOAT_EQ(Distance(test_rect, Rect::FromTwoPoints({-5.0f, -50.0f},
-                                                          {30.0f, -90.0f})),
-                  30.0f);
   EXPECT_FLOAT_EQ(
-      Distance(Rect::FromTwoPoints({-5.0f, -50.0f}, {30.0f, -90.0f}),
-               test_rect),
+      Distance(test_box, Box::FromTwoPoints({-5.0f, -50.0f}, {30.0f, -90.0f})),
+      30.0f);
+  EXPECT_FLOAT_EQ(
+      Distance(Box::FromTwoPoints({-5.0f, -50.0f}, {30.0f, -90.0f}), test_box),
       30.0f);
   // Edge 1
   EXPECT_FLOAT_EQ(
-      Distance(test_rect, Rect::FromTwoPoints({50.0f, -5.0f}, {60.0f, 25.0f})),
+      Distance(test_box, Box::FromTwoPoints({50.0f, -5.0f}, {60.0f, 25.0f})),
       10.0f);
   EXPECT_FLOAT_EQ(
-      Distance(Rect::FromTwoPoints({50.0f, -5.0f}, {60.0f, 25.0f}), test_rect),
+      Distance(Box::FromTwoPoints({50.0f, -5.0f}, {60.0f, 25.0f}), test_box),
       10.0f);
   // Edge 2
   EXPECT_FLOAT_EQ(
-      Distance(test_rect, Rect::FromTwoPoints({0.0f, 120.0f}, {1.0f, 150.0f})),
+      Distance(test_box, Box::FromTwoPoints({0.0f, 120.0f}, {1.0f, 150.0f})),
       40.0f);
   EXPECT_FLOAT_EQ(
-      Distance(Rect::FromTwoPoints({0.0f, 120.0f}, {1.0f, 150.0f}), test_rect),
+      Distance(Box::FromTwoPoints({0.0f, 120.0f}, {1.0f, 150.0f}), test_box),
       40.0f);
   // Edge 3
   EXPECT_FLOAT_EQ(
-      Distance(test_rect, Rect::FromTwoPoints({-50.0f, 5.0f}, {-30.0f, 40.0f})),
+      Distance(test_box, Box::FromTwoPoints({-50.0f, 5.0f}, {-30.0f, 40.0f})),
       20.0f);
   EXPECT_FLOAT_EQ(
-      Distance(Rect::FromTwoPoints({-50.0f, 5.0f}, {-30.0f, 40.0f}), test_rect),
+      Distance(Box::FromTwoPoints({-50.0f, 5.0f}, {-30.0f, 40.0f}), test_box),
       20.0f);
 }
 
-TEST(DistanceTest, RectToRectReturnsZeroWhenTheRectsAreIntersecting) {
-  Rect test_rect = Rect::FromTwoPoints({-10.0f, -20.0f}, {40.0f, 80.0f});
+TEST(DistanceTest, BoxToBoxReturnsZeroWhenTheBoxesAreIntersecting) {
+  Box test_box = Box::FromTwoPoints({-10.0f, -20.0f}, {40.0f, 80.0f});
 
   // Edge 0
   EXPECT_FLOAT_EQ(
-      Distance(Rect::FromTwoPoints({-5.0f, -10.0f}, {30.0f, -90.0f}),
-               test_rect),
+      Distance(Box::FromTwoPoints({-5.0f, -10.0f}, {30.0f, -90.0f}), test_box),
       0.0f);
   // Edge 3
   EXPECT_FLOAT_EQ(
-      Distance(Rect::FromTwoPoints({-50.0f, -5.0f}, {-10.0f, 40.0f}),
-               test_rect),
+      Distance(Box::FromTwoPoints({-50.0f, -5.0f}, {-10.0f, 40.0f}), test_box),
       0.0f);
   // Contained
   EXPECT_FLOAT_EQ(
-      Distance(Rect::FromTwoPoints({-5.0f, -15.0f}, {30.0f, -10.0f}),
-               test_rect),
+      Distance(Box::FromTwoPoints({-5.0f, -15.0f}, {30.0f, -10.0f}), test_box),
       0.0f);
 }
 
-TEST(DistanceTest,
-     RectToRectReturnsCorrectValueWhenOneOrBothRectsAreDegenerate) {
-  // One Rect is point-like.
+TEST(DistanceTest, BoxToBoxReturnsCorrectValueWhenOneOrBothBoxesAreDegenerate) {
+  // One Box is point-like.
   EXPECT_FLOAT_EQ(
-      Distance(Rect::FromTwoPoints({20.0f, -30.0f}, {40.0f, 10.0f}),
-               Rect::FromTwoPoints({50.0f, -10.0f}, {50.0f, -10.0f})),
+      Distance(Box::FromTwoPoints({20.0f, -30.0f}, {40.0f, 10.0f}),
+               Box::FromTwoPoints({50.0f, -10.0f}, {50.0f, -10.0f})),
       10.0f);
   EXPECT_FLOAT_EQ(
-      Distance(Rect::FromTwoPoints({20.0f, -30.0f}, {60.0f, 10.0f}),
-               Rect::FromTwoPoints({50.0f, -10.0f}, {50.0f, -10.0f})),
+      Distance(Box::FromTwoPoints({20.0f, -30.0f}, {60.0f, 10.0f}),
+               Box::FromTwoPoints({50.0f, -10.0f}, {50.0f, -10.0f})),
       0.0f);
   // Arguments are flipped to verify order independence.
-  EXPECT_FLOAT_EQ(
-      Distance(Rect::FromTwoPoints({50.0f, -10.0f}, {50.0f, -10.0f}),
-               Rect::FromTwoPoints({20.0f, -30.0f}, {40.0f, 10.0f})),
-      10.0f);
-  EXPECT_FLOAT_EQ(
-      Distance(Rect::FromTwoPoints({50.0f, -10.0f}, {50.0f, -10.0f}),
-               Rect::FromTwoPoints({20.0f, -30.0f}, {60.0f, 10.0f})),
-      0.0f);
+  EXPECT_FLOAT_EQ(Distance(Box::FromTwoPoints({50.0f, -10.0f}, {50.0f, -10.0f}),
+                           Box::FromTwoPoints({20.0f, -30.0f}, {40.0f, 10.0f})),
+                  10.0f);
+  EXPECT_FLOAT_EQ(Distance(Box::FromTwoPoints({50.0f, -10.0f}, {50.0f, -10.0f}),
+                           Box::FromTwoPoints({20.0f, -30.0f}, {60.0f, 10.0f})),
+                  0.0f);
 
-  // Both Rects are point-like.
+  // Both Boxes are point-like.
   EXPECT_FLOAT_EQ(
-      Distance(Rect::FromTwoPoints({50.0f, -10.0f}, {50.0f, -10.0f}),
-               Rect::FromTwoPoints({40.0f, -10.0f}, {40.0f, -10.0f})),
+      Distance(Box::FromTwoPoints({50.0f, -10.0f}, {50.0f, -10.0f}),
+               Box::FromTwoPoints({40.0f, -10.0f}, {40.0f, -10.0f})),
       10.0f);
   EXPECT_FLOAT_EQ(
-      Distance(Rect::FromTwoPoints({40.0f, -10.0f}, {40.0f, -10.0f}),
-               Rect::FromTwoPoints({40.0f, -10.0f}, {40.0f, -10.0f})),
+      Distance(Box::FromTwoPoints({40.0f, -10.0f}, {40.0f, -10.0f}),
+               Box::FromTwoPoints({40.0f, -10.0f}, {40.0f, -10.0f})),
       0.0f);
 }
 
 TEST(
     DistanceTest,
-    RectToParallelogramReturnsCorrectValueWhenParallelogramEndpointIsClosestToRectEdge) {
+    BoxToParallelogramReturnsCorrectValueWhenParallelogramEndpointIsClosestToBoxEdge) {
   // Test Parallelogram Corners: (2, -14), (2, 6), (-2, 14), (-2, -6),
   Parallelogram test_parallelogram =
       Parallelogram::FromCenterDimensionsRotationAndSkew(
           /*center=*/{0.0f, 0.0f}, /*width=*/20.0f, /*height=*/4.0f,
           /*rotation=*/kQuarterTurn, /*shear=*/2.0f);
 
-  // We only test the four edges of the Rect because that is how distance
+  // We only test the four edges of the Box because that is how distance
   // is being calculated. Arguments are flipped to verify order independence.
   // Edge 0
-  EXPECT_FLOAT_EQ(Distance(Rect::FromTwoPoints({-5.0f, 20.0f}, {5.0f, 50.0f}),
+  EXPECT_FLOAT_EQ(Distance(Box::FromTwoPoints({-5.0f, 20.0f}, {5.0f, 50.0f}),
                            test_parallelogram),
                   6.0f);
   EXPECT_FLOAT_EQ(Distance(test_parallelogram,
-                           Rect::FromTwoPoints({-5.0f, 20.0f}, {5.0f, 50.0f})),
+                           Box::FromTwoPoints({-5.0f, 20.0f}, {5.0f, 50.0f})),
                   6.0f);
   // Edge 1
-  EXPECT_FLOAT_EQ(Distance(Rect::FromTwoPoints({-20.0f, -2.0f}, {-10.0f, 2.0f}),
+  EXPECT_FLOAT_EQ(Distance(Box::FromTwoPoints({-20.0f, -2.0f}, {-10.0f, 2.0f}),
                            test_parallelogram),
                   8.0f);
-  EXPECT_FLOAT_EQ(
-      Distance(test_parallelogram,
-               Rect::FromTwoPoints({-20.0f, -2.0f}, {-10.0f, 2.0f})),
-      8.0f);
+  EXPECT_FLOAT_EQ(Distance(test_parallelogram,
+                           Box::FromTwoPoints({-20.0f, -2.0f}, {-10.0f, 2.0f})),
+                  8.0f);
   // Edge 2
-  EXPECT_FLOAT_EQ(Distance(Rect::FromTwoPoints({-5.0f, -30.0f}, {5.0f, -50.0f}),
+  EXPECT_FLOAT_EQ(Distance(Box::FromTwoPoints({-5.0f, -30.0f}, {5.0f, -50.0f}),
                            test_parallelogram),
                   16.0f);
-  EXPECT_FLOAT_EQ(
-      Distance(test_parallelogram,
-               Rect::FromTwoPoints({-5.0f, -30.0f}, {5.0f, -50.0f})),
-      16.0f);
+  EXPECT_FLOAT_EQ(Distance(test_parallelogram,
+                           Box::FromTwoPoints({-5.0f, -30.0f}, {5.0f, -50.0f})),
+                  16.0f);
   // Edge 3
-  EXPECT_FLOAT_EQ(Distance(Rect::FromTwoPoints({20.0f, -2.0f}, {30.0f, 2.0f}),
+  EXPECT_FLOAT_EQ(Distance(Box::FromTwoPoints({20.0f, -2.0f}, {30.0f, 2.0f}),
                            test_parallelogram),
                   18.0f);
   EXPECT_FLOAT_EQ(Distance(test_parallelogram,
-                           Rect::FromTwoPoints({20.0f, -2.0f}, {30.0f, 2.0f})),
+                           Box::FromTwoPoints({20.0f, -2.0f}, {30.0f, 2.0f})),
                   18.0f);
 }
 
 TEST(DistanceTest,
-     RectToParallelogramReturnsZeroWhenRectAndParallelogramAreIntersecting) {
+     BoxToParallelogramReturnsZeroWhenBoxAndParallelogramAreIntersecting) {
   // Test Parallelogram Corners: (2, -14), (2, 6), (-2, 14), (-2, -6),
   Parallelogram test_parallelogram =
       Parallelogram::FromCenterDimensionsRotationAndSkew(
@@ -1314,48 +1302,48 @@ TEST(DistanceTest,
           /*rotation=*/kQuarterTurn, /*shear=*/2.0f);
 
   // Edge 0
-  EXPECT_FLOAT_EQ(Distance(Rect::FromTwoPoints({-5.0f, 2.0f}, {5.0f, 50.0f}),
+  EXPECT_FLOAT_EQ(Distance(Box::FromTwoPoints({-5.0f, 2.0f}, {5.0f, 50.0f}),
                            test_parallelogram),
                   0.0f);
   // Edge 3
-  EXPECT_FLOAT_EQ(Distance(Rect::FromTwoPoints({1.0f, -20.0f}, {30.0f, 20.0f}),
+  EXPECT_FLOAT_EQ(Distance(Box::FromTwoPoints({1.0f, -20.0f}, {30.0f, 20.0f}),
                            test_parallelogram),
                   0.0f);
   // Contained
-  EXPECT_FLOAT_EQ(Distance(Rect::FromTwoPoints({-0.8f, -3.0f}, {1.4f, 2.2f}),
+  EXPECT_FLOAT_EQ(Distance(Box::FromTwoPoints({-0.8f, -3.0f}, {1.4f, 2.2f}),
                            test_parallelogram),
                   0.0f);
 }
 
 TEST(DistanceTest,
-     RectToParallelogramReturnsCorrectValueWhenOneOrBothObjectsAreDegenerate) {
-  // Rect is point-like.
-  EXPECT_FLOAT_EQ(Distance(Rect::FromTwoPoints({-10.0f, 2.0f}, {-10.0f, 2.0f}),
+     BoxToParallelogramReturnsCorrectValueWhenOneOrBothObjectsAreDegenerate) {
+  // Box is point-like.
+  EXPECT_FLOAT_EQ(Distance(Box::FromTwoPoints({-10.0f, 2.0f}, {-10.0f, 2.0f}),
                            Parallelogram::FromCenterDimensionsRotationAndSkew(
                                {0.0f, 0.0f}, 20.0f, 4.0f, kQuarterTurn, 2.0f)),
                   8.0f);
-  EXPECT_FLOAT_EQ(Distance(Rect::FromTwoPoints({1.0f, 2.0f}, {1.0f, 2.0f}),
+  EXPECT_FLOAT_EQ(Distance(Box::FromTwoPoints({1.0f, 2.0f}, {1.0f, 2.0f}),
                            Parallelogram::FromCenterDimensionsRotationAndSkew(
                                {0.0f, 0.0f}, 20.0f, 4.0f, kQuarterTurn, 2.0f)),
                   0.0f);
 
   // Parallelogram is point-like.
-  EXPECT_FLOAT_EQ(Distance(Rect::FromTwoPoints({-20.0f, -2.0f}, {-10.0f, 2.0f}),
+  EXPECT_FLOAT_EQ(Distance(Box::FromTwoPoints({-20.0f, -2.0f}, {-10.0f, 2.0f}),
                            Parallelogram::FromCenterDimensionsRotationAndSkew(
                                {-30.0f, 1.0f}, 0.0f, 0.0f, kQuarterTurn, 0.0f)),
                   10.0f);
   EXPECT_FLOAT_EQ(
-      Distance(Rect::FromTwoPoints({-20.0f, -2.0f}, {-10.0f, 2.0f}),
+      Distance(Box::FromTwoPoints({-20.0f, -2.0f}, {-10.0f, 2.0f}),
                Parallelogram::FromCenterDimensionsRotationAndSkew(
                    {-15.0f, -1.0f}, 0.0f, 0.0f, kQuarterTurn, 0.0f)),
       0.0f);
 
   // Both are point-like.
-  EXPECT_FLOAT_EQ(Distance(Rect::FromTwoPoints({-10.0f, 2.0f}, {-10.0f, 2.0f}),
+  EXPECT_FLOAT_EQ(Distance(Box::FromTwoPoints({-10.0f, 2.0f}, {-10.0f, 2.0f}),
                            Parallelogram::FromCenterDimensionsRotationAndSkew(
                                {50.0f, 2.0f}, 0.0f, 0.0f, kQuarterTurn, 0.0f)),
                   60.0f);
-  EXPECT_FLOAT_EQ(Distance(Rect::FromTwoPoints({-10.0f, 2.0f}, {-10.0f, 2.0f}),
+  EXPECT_FLOAT_EQ(Distance(Box::FromTwoPoints({-10.0f, 2.0f}, {-10.0f, 2.0f}),
                            Parallelogram::FromCenterDimensionsRotationAndSkew(
                                {-10.0f, 2.0f}, 0.0f, 0.0f, kQuarterTurn, 0.0f)),
                   0.0f);

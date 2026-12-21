@@ -15,9 +15,9 @@
 #ifndef INK_GEOMETRY_INTERNAL_INTERSECTS_INTERNAL_H_
 #define INK_GEOMETRY_INTERNAL_INTERSECTS_INTERNAL_H_
 
+#include "ink/geometry/box.h"
 #include "ink/geometry/parallelogram.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
 
@@ -33,31 +33,31 @@ namespace geometry_internal {
 bool IntersectsInternal(Point a, Point b);
 bool IntersectsInternal(Point a, const Segment& b);
 bool IntersectsInternal(Point a, const Triangle& b);
-bool IntersectsInternal(Point a, const Rect& b);
+bool IntersectsInternal(Point a, const Box& b);
 bool IntersectsInternal(Point a, const Parallelogram& b);
 
 bool IntersectsInternal(const Segment& a, Point b);
 bool IntersectsInternal(const Segment& a, const Segment& b);
 bool IntersectsInternal(const Segment& a, const Triangle& b);
-bool IntersectsInternal(const Segment& a, const Rect& b);
+bool IntersectsInternal(const Segment& a, const Box& b);
 bool IntersectsInternal(const Segment& a, const Parallelogram& b);
 
 bool IntersectsInternal(const Triangle& a, Point b);
 bool IntersectsInternal(const Triangle& a, const Segment& b);
 bool IntersectsInternal(const Triangle& a, const Triangle& b);
-bool IntersectsInternal(const Triangle& a, const Rect& b);
+bool IntersectsInternal(const Triangle& a, const Box& b);
 bool IntersectsInternal(const Triangle& a, const Parallelogram& b);
 
-bool IntersectsInternal(const Rect& a, Point b);
-bool IntersectsInternal(const Rect& a, const Segment& b);
-bool IntersectsInternal(const Rect& a, const Triangle& b);
-bool IntersectsInternal(const Rect& a, const Rect& b);
-bool IntersectsInternal(const Rect& a, const Parallelogram& b);
+bool IntersectsInternal(const Box& a, Point b);
+bool IntersectsInternal(const Box& a, const Segment& b);
+bool IntersectsInternal(const Box& a, const Triangle& b);
+bool IntersectsInternal(const Box& a, const Box& b);
+bool IntersectsInternal(const Box& a, const Parallelogram& b);
 
 bool IntersectsInternal(const Parallelogram& a, Point b);
 bool IntersectsInternal(const Parallelogram& a, const Segment& b);
 bool IntersectsInternal(const Parallelogram& a, const Triangle& b);
-bool IntersectsInternal(const Parallelogram& a, const Rect& b);
+bool IntersectsInternal(const Parallelogram& a, const Box& b);
 bool IntersectsInternal(const Parallelogram& a, const Parallelogram& b);
 
 }  // namespace geometry_internal

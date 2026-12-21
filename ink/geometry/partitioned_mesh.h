@@ -31,6 +31,7 @@
 #include "absl/synchronization/mutex.h"
 #include "absl/types/span.h"
 #include "ink/geometry/affine_transform.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/envelope.h"
 #include "ink/geometry/internal/static_rtree.h"
 #include "ink/geometry/mesh.h"
@@ -40,7 +41,6 @@
 #include "ink/geometry/mutable_mesh.h"
 #include "ink/geometry/parallelogram.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
 
@@ -267,7 +267,7 @@ class PartitionedMesh {
       absl::FunctionRef<FlowControl(TriangleIndexPair)> visitor,
       const AffineTransform& query_to_this = {}) const;
   void VisitIntersectedTriangles(
-      const Rect& query,
+      const Box& query,
       absl::FunctionRef<FlowControl(TriangleIndexPair)> visitor,
       const AffineTransform& query_to_this = {}) const;
   void VisitIntersectedTriangles(
@@ -302,7 +302,7 @@ class PartitionedMesh {
   // area.
   float Coverage(const Triangle& query,
                  const AffineTransform& query_to_this = {}) const;
-  float Coverage(const Rect& query,
+  float Coverage(const Box& query,
                  const AffineTransform& query_to_this = {}) const;
   float Coverage(const Parallelogram& query,
                  const AffineTransform& query_to_this = {}) const;
@@ -327,7 +327,7 @@ class PartitionedMesh {
   // area.
   bool CoverageIsGreaterThan(const Triangle& query, float coverage_threshold,
                              const AffineTransform& query_to_this = {}) const;
-  bool CoverageIsGreaterThan(const Rect& query, float coverage_threshold,
+  bool CoverageIsGreaterThan(const Box& query, float coverage_threshold,
                              const AffineTransform& query_to_this = {}) const;
   bool CoverageIsGreaterThan(const Parallelogram& query,
                              float coverage_threshold,

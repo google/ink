@@ -17,67 +17,67 @@
 
 #include "benchmark/benchmark.h"
 #include "absl/types/span.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/internal/static_rtree.h"
-#include "ink/geometry/rect.h"
 
 namespace ink::geometry_internal {
 namespace {
 
-// Bounds computation functor for a `StaticRTree` of `Rect`s
-auto rect_bounds = [](const Rect& r) { return r; };
+// Bounds computation functor for a `StaticRTree` of `Box`es
+auto box_bounds = [](const Box& box) { return box; };
 
-// Returns a vector of `n_elements` pseudo-randomly generated `Rect`s, with
-// centers uniformly distributed in the rect from {-100, -100} to {100, 100},
+// Returns a vector of `n_elements` pseudo-randomly generated `Box`es, with
+// centers uniformly distributed in the box from {-100, -100} to {100, 100},
 // and widths and heights uniformly distributed in the interval [.1, 10].
-std::vector<Rect> MakeVectorOfRandomRects(int n_elements) {
+std::vector<Box> MakeVectorOfRandomBoxes(int n_elements) {
   std::mt19937_64 rng_(0);
   auto rand_between = [&rng_](float a, float b) {
     return std::uniform_real_distribution<float>(a, b)(rng_);
   };
-  std::vector<Rect> rects(n_elements);
-  for (int i = 0; i < rects.size(); ++i) {
-    rects[i] = Rect::FromCenterAndDimensions(
+  std::vector<Box> boxes(n_elements);
+  for (Box& box : boxes) {
+    box = Box::FromCenterAndDimensions(
         {rand_between(-100, 100), rand_between(-100, 100)},
         rand_between(.1, 10), rand_between(.1, 10));
   }
-  return rects;
+  return boxes;
 }
 
-void BM_ConstructFromRandomRects(benchmark::State& state) {
-  std::vector<Rect> rects = MakeVectorOfRandomRects(state.range(0));
+void BM_ConstructFromRandomBoxes(benchmark::State& state) {
+  std::vector<Box> boxes = MakeVectorOfRandomBoxes(state.range(0));
   for (auto s : state) {
-    StaticRTree<Rect> rtree(rects, rect_bounds);
+    StaticRTree<Box> rtree(boxes, box_bounds);
   }
 }
-BENCHMARK(BM_ConstructFromRandomRects)->Range(8, 16384);
+BENCHMARK(BM_ConstructFromRandomBoxes)->Range(8, 16384);
 
-void BM_VisitFirstIntersectingRect(benchmark::State& state) {
-  std::vector<Rect> rects = MakeVectorOfRandomRects(state.range(0));
-  StaticRTree<Rect> rtree(rects, rect_bounds);
+void BM_VisitFirstIntersectingBox(benchmark::State& state) {
+  std::vector<Box> boxes = MakeVectorOfRandomBoxes(state.range(0));
+  StaticRTree<Box> rtree(boxes, box_bounds);
   for (auto s : state) {
-    rtree.VisitIntersectedElements(Rect::FromTwoPoints({-25, -25}, {75, 75}),
-                                   [](const Rect&) { return true; });
+    rtree.VisitIntersectedElements(Box::FromTwoPoints({-25, -25}, {75, 75}),
+                                   [](const Box&) { return true; });
   }
 }
-BENCHMARK(BM_VisitFirstIntersectingRect)->Range(8, 16384);
+BENCHMARK(BM_VisitFirstIntersectingBox)->Range(8, 16384);
 
-void BM_VisitAllIntersectingRects(benchmark::State& state) {
-  std::vector<Rect> rects = MakeVectorOfRandomRects(state.range(0));
-  StaticRTree<Rect> rtree(rects, rect_bounds);
-  std::vector<Rect> output;
-  output.reserve(rects.size());
+void BM_VisitAllIntersectingBoxes(benchmark::State& state) {
+  std::vector<Box> boxes = MakeVectorOfRandomBoxes(state.range(0));
+  StaticRTree<Box> rtree(boxes, box_bounds);
+  std::vector<Box> output;
+  output.reserve(boxes.size());
   for (auto s : state) {
     state.PauseTiming();
     output.clear();
     state.ResumeTiming();
-    rtree.VisitIntersectedElements(Rect::FromTwoPoints({-25, -25}, {75, 75}),
-                                   [&output](const Rect& r) {
-                                     output.push_back(r);
+    rtree.VisitIntersectedElements(Box::FromTwoPoints({-25, -25}, {75, 75}),
+                                   [&output](const Box& box) {
+                                     output.push_back(box);
                                      return true;
                                    });
   }
 }
-BENCHMARK(BM_VisitAllIntersectingRects)->Range(8, 16384);
+BENCHMARK(BM_VisitAllIntersectingBoxes)->Range(8, 16384);
 
 }  // namespace
 }  // namespace ink::geometry_internal

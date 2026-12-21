@@ -25,9 +25,9 @@
 #include "absl/log/absl_check.h"
 #include "absl/status/statusor.h"
 #include "ink/geometry/angle.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/fuzz_domains.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/strokes/input/stroke_input.h"
 #include "ink/strokes/input/stroke_input_batch.h"
 #include "ink/types/duration.h"
@@ -171,8 +171,8 @@ fuzztest::Domain<StrokeInputBatch> StrokeInputBatchWithMinSize(
   return StrokeInputBatchWithPositionsAndMinSize(FinitePoint(), min_size);
 }
 
-fuzztest::Domain<StrokeInputBatch> StrokeInputBatchInRect(Rect rect) {
-  return StrokeInputBatchWithPositionsAndMinSize(PointInRect(rect), 0);
+fuzztest::Domain<StrokeInputBatch> StrokeInputBatchInBox(Box box) {
+  return StrokeInputBatchWithPositionsAndMinSize(PointInBox(box), 0);
 }
 
 }  // namespace ink

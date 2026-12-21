@@ -37,11 +37,11 @@
 #include "ink/brush/type_matchers.h"
 #include "ink/color/color.h"
 #include "ink/geometry/angle.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/envelope.h"
 #include "ink/geometry/internal/algorithms.h"
 #include "ink/geometry/mesh_format.h"
 #include "ink/geometry/mutable_mesh.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/type_matchers.h"
 #include "ink/strokes/input/stroke_input.h"
 #include "ink/strokes/input/stroke_input_batch.h"
@@ -164,20 +164,19 @@ MATCHER_P3(UpdateShapeFailsAndDoesNotModifyStroke, current_elapsed_time,
   }
 
   return ExplainMatchResult(
-      AllOf(
-          (brush_before_update == nullptr
-               ? Property(&InProgressStroke::GetBrush, Eq(nullptr))
-               : Property(&InProgressStroke::GetBrush,
-                          Pointee(BrushEq(*brush_before_update)))),
-          Property(&InProgressStroke::GetInputs,
-                   StrokeInputBatchEq(inputs_before_update)),
-          Property(
-              &InProgressStroke::GetUpdatedRegion,
-              (updated_region_before_update.IsEmpty()
-                   ? Property(&Envelope::AsRect, Eq(std::nullopt))
-                   : Property(&Envelope::AsRect,
-                              Optional(RectEq(
-                                  *updated_region_before_update.AsRect())))))),
+      AllOf((brush_before_update == nullptr
+                 ? Property(&InProgressStroke::GetBrush, Eq(nullptr))
+                 : Property(&InProgressStroke::GetBrush,
+                            Pointee(BrushEq(*brush_before_update)))),
+            Property(&InProgressStroke::GetInputs,
+                     StrokeInputBatchEq(inputs_before_update)),
+            Property(
+                &InProgressStroke::GetUpdatedRegion,
+                (updated_region_before_update.IsEmpty()
+                     ? Property(&Envelope::AsBox, Eq(std::nullopt))
+                     : Property(&Envelope::AsBox,
+                                Optional(BoxEq(
+                                    *updated_region_before_update.AsBox())))))),
       *arg, result_listener);
 }
 
@@ -485,14 +484,14 @@ TEST(InProgressStrokeTest, NonEmptyInputs) {
   ASSERT_EQ(stroke.BrushCoatCount(), 1u);
   EXPECT_NE(stroke.GetMesh(0).VertexCount(), 0u);
   EXPECT_NE(stroke.GetMesh(0).TriangleCount(), 0u);
-  EXPECT_THAT(stroke.GetMeshBounds(0).AsRect(),
-              Optional(RectNear(*CalculateEnvelope(stroke.GetMesh(0)).AsRect(),
-                                0.0001)));
+  EXPECT_THAT(
+      stroke.GetMeshBounds(0).AsBox(),
+      Optional(BoxNear(*CalculateEnvelope(stroke.GetMesh(0)).AsBox(), 0.0001)));
 
   EXPECT_THAT(stroke.GetCoatOutlines(0), ElementsAre(Not(IsEmpty())));
-  EXPECT_THAT(stroke.GetUpdatedRegion().AsRect(),
-              Optional(RectNear(
-                  Rect::FromTwoPoints({-0.875, 0.125}, {4.875, 5.875}), 0.01)));
+  EXPECT_THAT(stroke.GetUpdatedRegion().AsBox(),
+              Optional(BoxNear(
+                  Box::FromTwoPoints({-0.875, 0.125}, {4.875, 5.875}), 0.01)));
 
   absl::StatusOr<StrokeInputBatch> real_inputs_1 = StrokeInputBatch::Create(
       {{.position = {3, 0}, .elapsed_time = Duration32::Seconds(0.2)}});
@@ -511,14 +510,14 @@ TEST(InProgressStrokeTest, NonEmptyInputs) {
   EXPECT_THAT(stroke.GetInputs(), StrokeInputBatchEq(combined_inputs));
   EXPECT_NE(stroke.GetMesh(0).VertexCount(), 0u);
   EXPECT_NE(stroke.GetMesh(0).TriangleCount(), 0u);
-  EXPECT_THAT(stroke.GetMeshBounds(0).AsRect(),
-              Optional(RectNear(*CalculateEnvelope(stroke.GetMesh(0)).AsRect(),
-                                0.0001)));
+  EXPECT_THAT(
+      stroke.GetMeshBounds(0).AsBox(),
+      Optional(BoxNear(*CalculateEnvelope(stroke.GetMesh(0)).AsBox(), 0.0001)));
 
   EXPECT_THAT(stroke.GetCoatOutlines(0), ElementsAre(Not(IsEmpty())));
-  EXPECT_THAT(stroke.GetUpdatedRegion().AsRect(),
-              Optional(RectNear(
-                  Rect::FromTwoPoints({-0.88, -2.88}, {5.88, 5.87}), 0.01)));
+  EXPECT_THAT(stroke.GetUpdatedRegion().AsBox(),
+              Optional(BoxNear(Box::FromTwoPoints({-0.88, -2.88}, {5.88, 5.87}),
+                               0.01)));
 }
 
 TEST(InProgressStrokeTest,
@@ -570,15 +569,14 @@ TEST(InProgressStrokeTest, ExtendWithEmptyPredictedButNonEmptyReal) {
   ASSERT_EQ(stroke.BrushCoatCount(), 1u);
   EXPECT_NE(stroke.GetMesh(0).VertexCount(), 0u);
   EXPECT_NE(stroke.GetMesh(0).TriangleCount(), 0u);
-  EXPECT_THAT(
-      stroke.GetMeshBounds(0),
-      EnvelopeNear(CalculateEnvelope(stroke.GetMesh(0)).AsRect().value(),
-                   0.0001));
+  EXPECT_THAT(stroke.GetMeshBounds(0),
+              EnvelopeNear(CalculateEnvelope(stroke.GetMesh(0)).AsBox().value(),
+                           0.0001));
 
   EXPECT_THAT(stroke.GetCoatOutlines(0), ElementsAre(Not(IsEmpty())));
-  EXPECT_THAT(stroke.GetUpdatedRegion().AsRect(),
-              Optional(RectNear(
-                  Rect::FromTwoPoints({-0.88, 0.13}, {4.87, 3.87}), 0.01)));
+  EXPECT_THAT(
+      stroke.GetUpdatedRegion().AsBox(),
+      Optional(BoxNear(Box::FromTwoPoints({-0.88, 0.13}, {4.87, 3.87}), 0.01)));
 
   absl::StatusOr<StrokeInputBatch> real_inputs_1 = StrokeInputBatch::Create(
       {{.position = {3, 0}, .elapsed_time = Duration32::Seconds(0.2)}});
@@ -593,16 +591,14 @@ TEST(InProgressStrokeTest, ExtendWithEmptyPredictedButNonEmptyReal) {
   EXPECT_THAT(stroke.GetInputs(), StrokeInputBatchEq(combined_inputs));
   EXPECT_NE(stroke.GetMesh(0).VertexCount(), 0u);
   EXPECT_NE(stroke.GetMesh(0).TriangleCount(), 0u);
-  EXPECT_THAT(
-      stroke.GetMeshBounds(0),
-      EnvelopeNear(CalculateEnvelope(stroke.GetMesh(0)).AsRect().value(),
-                   0.0001));
+  EXPECT_THAT(stroke.GetMeshBounds(0),
+              EnvelopeNear(CalculateEnvelope(stroke.GetMesh(0)).AsBox().value(),
+                           0.0001));
 
   EXPECT_THAT(stroke.GetCoatOutlines(0), ElementsAre(Not(IsEmpty())));
-  EXPECT_THAT(
-      stroke.GetUpdatedRegion().AsRect(),
-      Optional(RectNear(Rect::FromTwoPoints({-0.875, -1.875}, {4.875, 3.875}),
-                        0.01)));
+  EXPECT_THAT(stroke.GetUpdatedRegion().AsBox(),
+              Optional(BoxNear(
+                  Box::FromTwoPoints({-0.875, -1.875}, {4.875, 3.875}), 0.01)));
 }
 
 TEST(InProgressStrokeTest, EnqueueInputsWithDifferentToolTypes) {
@@ -924,9 +920,9 @@ TEST(InProgressStrokeTest, CopyToStroke) {
   EXPECT_THAT(finished_stroke.GetInputs(),
               StrokeInputBatchEq(all_original_inputs));
   EXPECT_EQ(finished_stroke.GetShape().Meshes().size(), 1u);
-  EXPECT_THAT(finished_stroke.GetShape().Bounds(),
-              EnvelopeNear(
-                  Rect::FromTwoPoints({-0.875, -1.875}, {4.875, 3.875}), 0.01));
+  EXPECT_THAT(
+      finished_stroke.GetShape().Bounds(),
+      EnvelopeNear(Box::FromTwoPoints({-0.875, -1.875}, {4.875, 3.875}), 0.01));
 
   Stroke another_finished_stroke = stroke.CopyToStroke();
 
@@ -948,9 +944,9 @@ TEST(InProgressStrokeTest, CopyToStroke) {
   EXPECT_THAT(finished_stroke.GetInputs(),
               StrokeInputBatchEq(all_original_inputs));
   EXPECT_EQ(finished_stroke.GetShape().Meshes().size(), 1u);
-  EXPECT_THAT(finished_stroke.GetShape().Bounds(),
-              EnvelopeNear(
-                  Rect::FromTwoPoints({-0.875, -1.875}, {4.875, 3.875}), 0.01));
+  EXPECT_THAT(
+      finished_stroke.GetShape().Bounds(),
+      EnvelopeNear(Box::FromTwoPoints({-0.875, -1.875}, {4.875, 3.875}), 0.01));
 }
 
 TEST(InProgressStrokeTest, CopyToStrokeOmitUnneededAttributes) {
@@ -980,7 +976,7 @@ TEST(InProgressStrokeTest, CopyToStrokeOmitUnneededAttributes) {
   // The position data should be unaffected by the omission of other attributes.
   EXPECT_THAT(
       finished_stroke.GetShape().Bounds(),
-      EnvelopeNear(Rect::FromTwoPoints({-0.875, 0.125}, {4.868, 3.875}), 0.01));
+      EnvelopeNear(Box::FromTwoPoints({-0.875, 0.125}, {4.868, 3.875}), 0.01));
 }
 
 Brush CreateTestBrushWithBehavior(BrushBehavior behavior,
@@ -1049,8 +1045,8 @@ TEST(InProgressStrokeTest,
   ASSERT_THAT(stroke.UpdateShape(Duration32::Seconds(0.1)), IsOk());
   ASSERT_EQ(stroke.PredictedInputCount(), 1);
   ASSERT_FALSE(stroke.NeedsUpdate());
-  ASSERT_TRUE(stroke.GetMeshBounds(0).AsRect().has_value());
-  ASSERT_GT(stroke.GetMeshBounds(0).AsRect()->XMax(), 25.0f);
+  ASSERT_TRUE(stroke.GetMeshBounds(0).AsBox().has_value());
+  ASSERT_GT(stroke.GetMeshBounds(0).AsBox()->XMax(), 25.0f);
 
   stroke.FinishInputs();
   EXPECT_TRUE(stroke.NeedsUpdate());
@@ -1059,8 +1055,8 @@ TEST(InProgressStrokeTest,
   EXPECT_EQ(stroke.RealInputCount(), 2);
   EXPECT_EQ(stroke.PredictedInputCount(), 0);
   EXPECT_EQ(stroke.InputCount(), 2);
-  ASSERT_TRUE(stroke.GetMeshBounds(0).AsRect().has_value());
-  EXPECT_LT(stroke.GetMeshBounds(0).AsRect()->XMax(), 15.0f);
+  ASSERT_TRUE(stroke.GetMeshBounds(0).AsBox().has_value());
+  EXPECT_LT(stroke.GetMeshBounds(0).AsBox()->XMax(), 15.0f);
 
   // Should match explicitly clearing the prediction with an empty enqueue
   // before finishing.

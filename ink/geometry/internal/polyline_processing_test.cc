@@ -5,10 +5,10 @@
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "fuzztest/fuzztest.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/fuzz_domains.h"
 #include "ink/geometry/internal/static_rtree.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/type_matchers.h"
 
@@ -37,8 +37,8 @@ PolylineData CreateWalkingPolylineData() {
 
 // function for use in rtree traversals.
 auto segment_bounds = [](SegmentBundle segment_data) {
-  return Rect::FromTwoPoints(segment_data.segment.start,
-                             segment_data.segment.end);
+  return Box::FromTwoPoints(segment_data.segment.start,
+                            segment_data.segment.end);
 };
 
 PolylineData CreatePolylineAndFindIntersections(

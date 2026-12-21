@@ -143,11 +143,11 @@ cc_library(
     deps = [
         "//ink/geometry:affine_transform",
         "//ink/geometry:angle",
+        "//ink/geometry:box",
         "//ink/geometry:intersects",
         "//ink/geometry:parallelogram",
         "//ink/geometry:partitioned_mesh",
         "//ink/geometry:point",
-        "//ink/geometry:rect",
         "//ink/geometry:segment",
         "//ink/geometry:triangle",
         "//ink/jni/internal:native_object_helper",
@@ -182,13 +182,13 @@ cc_library(
         ":geometry_types_native",
         "//ink/geometry:affine_transform",
         "//ink/geometry:angle",
+        "//ink/geometry:box",
         "//ink/geometry:mesh",
         "//ink/geometry:mesh_format",
         "//ink/geometry:mesh_index_types",
         "//ink/geometry:parallelogram",
         "//ink/geometry:partitioned_mesh",
         "//ink/geometry:point",
-        "//ink/geometry:rect",
         "//ink/geometry:triangle",
         "//ink/jni/internal:native_object_helper",
         "@abseil-cpp//absl/log:absl_check",
@@ -228,11 +228,11 @@ cc_library(
     hdrs = ["mesh_native.h"],
     deps = [
         ":geometry_types_native",
+        "//ink/geometry:box",
         "//ink/geometry:mesh",
         "//ink/geometry:mesh_format",
         "//ink/geometry:mesh_packing_types",
         "//ink/geometry:point",
-        "//ink/geometry:rect",
         "//ink/jni/internal:native_object_helper",
         "@abseil-cpp//absl/log:absl_check",
         "@abseil-cpp//absl/types:span",
@@ -273,8 +273,8 @@ cc_library(
     hdrs = ["box_accumulator_jni_helper.h"],
     visibility = ["//ink:__subpackages__"],
     deps = [
+        "//ink/geometry:box",
         "//ink/geometry:envelope",
-        "//ink/geometry:rect",
         "//ink/jni/internal:jni_jvm_interface",
     ] + select({
         "@platforms//os:android": [],
@@ -308,8 +308,8 @@ cc_library(
     hdrs = ["box_native.h"],
     deps = [
         ":geometry_types_native",
+        "//ink/geometry:box",
         "//ink/geometry:point",
-        "//ink/geometry:rect",
     ],
 )
 
@@ -387,10 +387,10 @@ cc_library(
     deps = [
         ":geometry_types_native",
         "//ink/geometry:angle",
+        "//ink/geometry:box",
         "//ink/geometry:envelope",
         "//ink/geometry:parallelogram",
         "//ink/geometry:point",
-        "//ink/geometry:rect",
         "//ink/geometry:vec",
     ],
 )

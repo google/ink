@@ -41,12 +41,12 @@
 #include "ink/color/color.h"
 #include "ink/geometry/affine_transform.h"
 #include "ink/geometry/angle.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/envelope.h"
 #include "ink/geometry/mesh_format.h"
 #include "ink/geometry/mesh_test_helpers.h"
 #include "ink/geometry/partitioned_mesh.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/type_matchers.h"
 #include "ink/strokes/in_progress_stroke.h"
 #include "ink/strokes/input/fuzz_domains.h"
@@ -138,10 +138,9 @@ TEST(StrokeTest, ConstructFromBrushAndInputs) {
   Stroke stroke(brush, inputs);
 
   EXPECT_EQ(stroke.GetShape().Meshes().size(), 1u);
-  EXPECT_THAT(
-      stroke.GetShape().Bounds(),
-      EnvelopeNear(Rect::FromTwoPoints({5.757, -2.243}, {16.243, 9.230}),
-                   0.001));
+  EXPECT_THAT(stroke.GetShape().Bounds(),
+              EnvelopeNear(Box::FromTwoPoints({5.757, -2.243}, {16.243, 9.230}),
+                           0.001));
 
   // Modifying the original brush and inputs should not modify the Stroke since
   // it has its own copies.
@@ -184,7 +183,7 @@ TEST(StrokeTest, GetBounds) {
   Stroke stroke(brush, inputs, shape);
 
   EXPECT_THAT(stroke.GetShape().Bounds(),
-              EnvelopeEq(Rect::FromTwoPoints({0, -1}, {19, 0})));
+              EnvelopeEq(Box::FromTwoPoints({0, -1}, {19, 0})));
 }
 
 TEST(StrokeTest, GetBoundsWithEmptyMesh) {
@@ -217,14 +216,14 @@ TEST(StrokeTest, SetValidBrushSize) {
   auto brush = Brush::Create({}, Color::Red(), 12, 1);
   ASSERT_THAT(brush, IsOk());
   Stroke stroke(*brush, CreateFilledInputs(), CreateFilledShape());
-  auto mbr_before = stroke.GetShape().Bounds().AsRect();
+  auto mbr_before = stroke.GetShape().Bounds().AsBox();
   ASSERT_TRUE(mbr_before.has_value());
   EXPECT_EQ(stroke.GetBrush().GetSize(), 12u);
   EXPECT_THAT(stroke.SetBrushSize(80), IsOk());
   EXPECT_EQ(stroke.GetBrush().GetSize(), 80u);
-  auto mbr_after = stroke.GetShape().Bounds().AsRect();
+  auto mbr_after = stroke.GetShape().Bounds().AsBox();
   EXPECT_TRUE(mbr_after.has_value());
-  EXPECT_THAT(*mbr_before, Not(RectEq(*mbr_after)));
+  EXPECT_THAT(*mbr_before, Not(BoxEq(*mbr_after)));
 }
 
 TEST(StrokeTest, SetInvalidBrushSize) {

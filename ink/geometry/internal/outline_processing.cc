@@ -32,11 +32,11 @@
 #include "absl/container/inlined_vector.h"
 #include "absl/log/absl_check.h"
 #include "absl/types/span.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/envelope.h"
 #include "ink/geometry/internal/intersects_internal.h"
 #include "ink/geometry/internal/predicates.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
 #include "ink/geometry/vec.h"
@@ -976,7 +976,7 @@ std::vector<MonotoneChain> ComputeChains(const Triangle& triangle) {
 MonotoneChain::MonotoneChain(std::vector<Point> vertices, int orientation)
     : vertices_(std::move(vertices)),
       orientation_(orientation),
-      bounds_(Envelope(vertices_).AsRect().value_or(Rect())) {
+      bounds_(Envelope(vertices_).AsBox().value_or(Box())) {
   ABSL_DCHECK(absl::c_is_sorted(vertices_, IsLeftOrBelow));
 }
 
@@ -1087,66 +1087,66 @@ bool Intersects(const ShapeOutline& shape, const Point& p) {
   return (crossings % 2) != 0;
 }
 
-bool Intersects(const ShapeOutline& shape, const Rect& rect) {
-  // A rect and shape intersect if the boundary of the shape intersects the
-  // boundary of the rect, or the shape is contained in the rect, or the rect is
+bool Intersects(const ShapeOutline& shape, const Box& box) {
+  // A box and shape intersect if the boundary of the shape intersects the
+  // boundary of the box, or the shape is contained in the box, or the box is
   // contained shape.
 
-  // Check if the boundary of shape intersects the boundary of rect, or is
-  // contained in rect.
+  // Check if the boundary of shape intersects the boundary of box, or is
+  // contained in box.
   for (const MonotoneChain& chain : shape.Chains()) {
     // Since the chains in the shape are sorted, if the point is below the
     // lower bound of this chain, we can safely skip the rest.
-    if (rect.YMax() < chain.Bounds().YMin()) break;
-    if (!IntersectsInternal(chain.Bounds(), rect)) continue;
+    if (box.YMax() < chain.Bounds().YMin()) break;
+    if (!IntersectsInternal(chain.Bounds(), box)) continue;
 
     absl::Span<const Point> pts = chain.Vertices();
 
-    // To determine if the chain intersects the rect, we find the portion of the
-    // chain with x-coordinates in the range [rect.XMin(), rect.XMax()]. For
+    // To determine if the chain intersects the box, we find the portion of the
+    // chain with x-coordinates in the range [box.XMin(), box.XMax()]. For
     // vertices in this range, we can check for intersection easily -- there is
     // no intersection if and only if all vertices are either strictly below
-    // rect.YMin() or strictly above rect.YMax(). Then we also check the
+    // box.YMin() or strictly above box.YMax(). Then we also check the
     // incoming and leaving segments (crossing XMin and XMax) with a standard
     // segment-box intersection check.
 
     // Look for the first point with x-coordinate greater than or equal to
-    // rect.XMin().
+    // box.XMin().
     auto left_it =
-        std::lower_bound(pts.begin(), pts.end(), Point{rect.XMin(), 0},
+        std::lower_bound(pts.begin(), pts.end(), Point{box.XMin(), 0},
                          [](Point a, Point b) { return a.x < b.x; });
 
     // Iterate through all points with x-coordinates in the range
-    // [rect.XMin(), rect.XMax()].
+    // [box.XMin(), box.XMax()].
     bool above = false, below = false;
     auto it = left_it;
     for (; it != pts.end(); ++it) {
-      if (it->x > rect.XMax()) break;
-      if (it->y > rect.YMax())
+      if (it->x > box.XMax()) break;
+      if (it->y > box.YMax())
         above = true;
-      else if (it->y < rect.YMin())
+      else if (it->y < box.YMin())
         below = true;
       else
         return true;
       if (above && below) return true;
     }
 
-    // First point to the right of the rect.
+    // First point to the right of the box.
     auto right_it = it;
 
     // Lastly, check the incoming and leaving segments.
     if (left_it != pts.begin() &&
-        IntersectsInternal(rect, Segment{*(left_it - 1), *left_it})) {
+        IntersectsInternal(box, Segment{*(left_it - 1), *left_it})) {
       return true;
     }
     if (right_it != pts.end() && right_it != left_it &&
-        IntersectsInternal(rect, Segment{*(right_it - 1), *right_it})) {
+        IntersectsInternal(box, Segment{*(right_it - 1), *right_it})) {
       return true;
     }
   }
 
-  // If no intersections, check if rect is contained in shape.
-  return Intersects(shape, rect.Center());
+  // If no intersections, check if box is contained in shape.
+  return Intersects(shape, box.Center());
 }
 
 ShapeOutline ComputeSubtraction(const ShapeOutline& shape_a,

@@ -16,8 +16,8 @@
 
 #include <jni.h>
 
+#include "ink/geometry/box.h"
 #include "ink/geometry/envelope.h"
-#include "ink/geometry/rect.h"
 #include "ink/jni/internal/jni_jvm_interface.h"
 
 namespace ink::jni {
@@ -27,10 +27,10 @@ void FillJBoxAccumulatorOrThrow(JNIEnv* env, const Envelope& envelope,
   if (envelope.IsEmpty()) {
     env->CallObjectMethod(box_accumulator, MethodBoxAccumulatorReset(env));
   } else {
-    const Rect rect = *envelope.AsRect();
+    const Box box = *envelope.AsBox();
     env->CallObjectMethod(box_accumulator,
-                          MethodBoxAccumulatorPopulateFrom(env), rect.XMin(),
-                          rect.YMin(), rect.XMax(), rect.YMax());
+                          MethodBoxAccumulatorPopulateFrom(env), box.XMin(),
+                          box.YMin(), box.XMax(), box.YMax());
   }
 }
 

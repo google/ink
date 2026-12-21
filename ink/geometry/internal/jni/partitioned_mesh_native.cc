@@ -23,6 +23,7 @@
 #include "absl/types/span.h"
 #include "ink/geometry/affine_transform.h"
 #include "ink/geometry/angle.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/internal/jni/geometry_types_native.h"
 #include "ink/geometry/mesh.h"
 #include "ink/geometry/mesh_format.h"
@@ -30,18 +31,17 @@
 #include "ink/geometry/parallelogram.h"
 #include "ink/geometry/partitioned_mesh.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/triangle.h"
 #include "ink/jni/internal/native_object_helper.h"
 
 using ::ink::AffineTransform;
 using ::ink::Angle;
+using ::ink::Box;
 using ::ink::Mesh;
 using ::ink::MeshFormat;
 using ::ink::Parallelogram;
 using ::ink::PartitionedMesh;
 using ::ink::Point;
-using ::ink::Rect;
 using ::ink::Triangle;
 using ::ink::VertexIndexPair;
 using ::ink::native::CastToObject;
@@ -117,11 +117,11 @@ bool PartitionedMeshNative_isEmpty(int64_t native_ptr) {
 }
 
 GeometryNative_Box PartitionedMeshNative_getBounds(int64_t native_ptr) {
-  std::optional<Rect> bounds_rect =
-      CastToObject<PartitionedMesh>(native_ptr).Bounds().AsRect();
-  ABSL_CHECK(bounds_rect.has_value());
-  return {bounds_rect->XMin(), bounds_rect->YMin(), bounds_rect->XMax(),
-          bounds_rect->YMax()};
+  std::optional<Box> bounds_box =
+      CastToObject<PartitionedMesh>(native_ptr).Bounds().AsBox();
+  ABSL_CHECK(bounds_box.has_value());
+  return {bounds_box->XMin(), bounds_box->YMin(), bounds_box->XMax(),
+          bounds_box->YMax()};
 }
 
 float PartitionedMeshNative_triangleCoverage(
@@ -140,7 +140,7 @@ float PartitionedMeshNative_boxCoverage(int64_t native_ptr, float x_min,
                                         float a, float b, float c, float d,
                                         float e, float f) {
   return CastToObject<PartitionedMesh>(native_ptr)
-      .Coverage(Rect::FromTwoPoints({x_min, y_min}, {x_max, y_max}),
+      .Coverage(Box::FromTwoPoints({x_min, y_min}, {x_max, y_max}),
                 AffineTransform(a, b, c, d, e, f));
 }
 
@@ -180,9 +180,8 @@ bool PartitionedMeshNative_boxCoverageIsGreaterThan(
     int64_t native_ptr, float x_min, float y_min, float x_max, float y_max,
     float threshold, float a, float b, float c, float d, float e, float f) {
   return CastToObject<PartitionedMesh>(native_ptr)
-      .CoverageIsGreaterThan(
-          Rect::FromTwoPoints({x_min, y_min}, {x_max, y_max}), threshold,
-          AffineTransform(a, b, c, d, e, f));
+      .CoverageIsGreaterThan(Box::FromTwoPoints({x_min, y_min}, {x_max, y_max}),
+                             threshold, AffineTransform(a, b, c, d, e, f));
 }
 
 bool PartitionedMeshNative_parallelogramCoverageIsGreaterThan(

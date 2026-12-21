@@ -28,10 +28,10 @@
 #include "absl/types/span.h"
 #include "ink/geometry/affine_transform.h"
 #include "ink/geometry/angle.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/internal/algorithms.h"
 #include "ink/geometry/internal/circle.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/vec.h"
 #include "ink/strokes/internal/brush_tip_state.h"
@@ -449,18 +449,17 @@ BrushTipShape::TangentCircleIndices BrushTipShape::GetTangentCircleIndices(
   return indices;
 }
 
-// Returns the minimum bounding rectangle of the `BrushTipShape`.
-Rect BrushTipShape::Bounds() const {
+Box BrushTipShape::Bounds() const {
   absl::Span<const Circle> circles = PerimeterCircles();
   ABSL_DCHECK(
       !circles.empty());  // There is no way to construct an "empty" shape.
 
   float d = 2 * circles.front().Radius();
-  Rect bounds = Rect::FromCenterAndDimensions(circles.front().Center(), d, d);
+  Box bounds = Box::FromCenterAndDimensions(circles.front().Center(), d, d);
   circles.remove_prefix(1);
   for (const Circle& c : circles) {
     d = 2 * c.Radius();
-    bounds.Join(Rect::FromCenterAndDimensions(c.Center(), d, d));
+    bounds.Join(Box::FromCenterAndDimensions(c.Center(), d, d));
   }
   return bounds;
 }

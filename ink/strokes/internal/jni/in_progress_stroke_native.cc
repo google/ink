@@ -21,10 +21,10 @@
 #include "absl/status/status.h"
 #include "absl/types/span.h"
 #include "ink/brush/brush.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/internal/jni/geometry_types_native.h"
 #include "ink/geometry/mesh_format.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/jni/internal/native_object_helper.h"
 #include "ink/jni/internal/status_native.h"
 #include "ink/strokes/in_progress_stroke.h"
@@ -36,12 +36,12 @@
 #include "ink/types/duration.h"
 #include "ink/types/internal/float.h"
 
+using ::ink::Box;
 using ::ink::Brush;
 using ::ink::Duration32;
 using ::ink::InProgressStroke;
 using ::ink::MeshFormat;
 using ::ink::Point;
-using ::ink::Rect;
 using ::ink::Stroke;
 using ::ink::StrokeInput;
 using ::ink::StrokeInputBatch;
@@ -220,11 +220,11 @@ bool InProgressStrokeNative_hasMeshBounds(int64_t native_pointer,
 
 GeometryNative_Box InProgressStrokeNative_getMeshBounds(int64_t native_pointer,
                                                         int coat_index) {
-  const std::optional<Rect>& mesh_bounds =
+  const std::optional<Box>& mesh_bounds =
       CastToObject<InProgressStrokeWrapper>(native_pointer)
           .Stroke()
           .GetMeshBounds(coat_index)
-          .AsRect();
+          .AsBox();
   ABSL_CHECK(mesh_bounds.has_value());
   return {.x_min = mesh_bounds->XMin(),
           .y_min = mesh_bounds->YMin(),
@@ -241,11 +241,11 @@ bool InProgressStrokeNative_hasUpdatedRegion(int64_t native_pointer) {
 
 GeometryNative_Box InProgressStrokeNative_getUpdatedRegion(
     int64_t native_pointer) {
-  const std::optional<Rect>& updated_region =
+  const std::optional<Box>& updated_region =
       CastToObject<InProgressStrokeWrapper>(native_pointer)
           .Stroke()
           .GetUpdatedRegion()
-          .AsRect();
+          .AsBox();
   ABSL_CHECK(updated_region.has_value());
   return {.x_min = updated_region->XMin(),
           .y_min = updated_region->YMin(),

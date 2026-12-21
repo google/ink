@@ -119,19 +119,19 @@ JNI_METHOD(geometry, PartitionedMeshNative, jfloat, triangleCoverage)
 }
 
 JNI_METHOD(geometry, PartitionedMeshNative, jfloat, boxCoverage)
-(JNIEnv* env, jobject object, jlong native_pointer, jfloat rect_x_min,
- jfloat rect_y_min, jfloat rect_x_max, jfloat rect_y_max,
- jfloat rect_to_partitionedMesh_transform_a,
- jfloat rect_to_partitionedMesh_transform_b,
- jfloat rect_to_partitionedMesh_transform_c,
- jfloat rect_to_partitionedMesh_transform_d,
- jfloat rect_to_partitionedMesh_transform_e,
- jfloat rect_to_partitionedMesh_transform_f) {
+(JNIEnv* env, jobject object, jlong native_pointer, jfloat box_x_min,
+ jfloat box_y_min, jfloat box_x_max, jfloat box_y_max,
+ jfloat box_to_partitionedMesh_transform_a,
+ jfloat box_to_partitionedMesh_transform_b,
+ jfloat box_to_partitionedMesh_transform_c,
+ jfloat box_to_partitionedMesh_transform_d,
+ jfloat box_to_partitionedMesh_transform_e,
+ jfloat box_to_partitionedMesh_transform_f) {
   return PartitionedMeshNative_boxCoverage(
-      native_pointer, rect_x_min, rect_y_min, rect_x_max, rect_y_max,
-      rect_to_partitionedMesh_transform_a, rect_to_partitionedMesh_transform_b,
-      rect_to_partitionedMesh_transform_c, rect_to_partitionedMesh_transform_d,
-      rect_to_partitionedMesh_transform_e, rect_to_partitionedMesh_transform_f);
+      native_pointer, box_x_min, box_y_min, box_x_max, box_y_max,
+      box_to_partitionedMesh_transform_a, box_to_partitionedMesh_transform_b,
+      box_to_partitionedMesh_transform_c, box_to_partitionedMesh_transform_d,
+      box_to_partitionedMesh_transform_e, box_to_partitionedMesh_transform_f);
 }
 
 JNI_METHOD(geometry, PartitionedMeshNative, jfloat, parallelogramCoverage)
@@ -192,20 +192,20 @@ JNI_METHOD(geometry, PartitionedMeshNative, jboolean,
 }
 
 JNI_METHOD(geometry, PartitionedMeshNative, jboolean, boxCoverageIsGreaterThan)
-(JNIEnv* env, jobject object, jlong native_pointer, jfloat rect_x_min,
- jfloat rect_y_min, jfloat rect_x_max, jfloat rect_y_max,
- jfloat coverage_threshold, jfloat rect_to_partitionedMesh_transform_a,
- jfloat rect_to_partitionedMesh_transform_b,
- jfloat rect_to_partitionedMesh_transform_c,
- jfloat rect_to_partitionedMesh_transform_d,
- jfloat rect_to_partitionedMesh_transform_e,
- jfloat rect_to_partitionedMesh_transform_f) {
+(JNIEnv* env, jobject object, jlong native_pointer, jfloat box_x_min,
+ jfloat box_y_min, jfloat box_x_max, jfloat box_y_max,
+ jfloat coverage_threshold, jfloat box_to_partitionedMesh_transform_a,
+ jfloat box_to_partitionedMesh_transform_b,
+ jfloat box_to_partitionedMesh_transform_c,
+ jfloat box_to_partitionedMesh_transform_d,
+ jfloat box_to_partitionedMesh_transform_e,
+ jfloat box_to_partitionedMesh_transform_f) {
   return PartitionedMeshNative_boxCoverageIsGreaterThan(
-      native_pointer, rect_x_min, rect_y_min, rect_x_max, rect_y_max,
-      coverage_threshold, rect_to_partitionedMesh_transform_a,
-      rect_to_partitionedMesh_transform_b, rect_to_partitionedMesh_transform_c,
-      rect_to_partitionedMesh_transform_d, rect_to_partitionedMesh_transform_e,
-      rect_to_partitionedMesh_transform_f);
+      native_pointer, box_x_min, box_y_min, box_x_max, box_y_max,
+      coverage_threshold, box_to_partitionedMesh_transform_a,
+      box_to_partitionedMesh_transform_b, box_to_partitionedMesh_transform_c,
+      box_to_partitionedMesh_transform_d, box_to_partitionedMesh_transform_e,
+      box_to_partitionedMesh_transform_f);
 }
 
 JNI_METHOD(geometry, PartitionedMeshNative, jboolean,

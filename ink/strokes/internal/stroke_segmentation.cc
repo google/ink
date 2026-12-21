@@ -25,6 +25,7 @@
 #include "absl/status/statusor.h"
 #include "absl/types/span.h"
 #include "ink/geometry/affine_transform.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/distance.h"
 #include "ink/geometry/envelope.h"
 #include "ink/geometry/intersects.h"
@@ -33,7 +34,6 @@
 #include "ink/geometry/mutable_mesh.h"
 #include "ink/geometry/partitioned_mesh.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/triangle.h"
 #include "ink/strokes/internal/stroke_vertex.h"
 
@@ -167,7 +167,7 @@ void ConnectBySpatialProximity(const PartitionedMesh& shape,
       Triangle tri_i{vertices[offset_i + idx_i[0]],
                      vertices[offset_i + idx_i[1]],
                      vertices[offset_i + idx_i[2]]};
-      Rect bounds_i = *Envelope(tri_i).AsRect();
+      Box bounds_i = *Envelope(tri_i).AsBox();
       bounds_i.Offset(tolerance);
       uint32_t offset_j = offset_i;
       for (size_t m_j = m_i; m_j < meshes.size(); ++m_j) {
@@ -177,7 +177,7 @@ void ConnectBySpatialProximity(const PartitionedMesh& shape,
           Triangle tri_j{vertices[offset_j + idx_j[0]],
                          vertices[offset_j + idx_j[1]],
                          vertices[offset_j + idx_j[2]]};
-          if (!Intersects(bounds_i, *Envelope(tri_j).AsRect())) continue;
+          if (!Intersects(bounds_i, *Envelope(tri_j).AsBox())) continue;
           if (Distance(tri_i, tri_j) <= tolerance) {
             components.Union(offset_i + idx_i[0], offset_j + idx_j[0]);
           }

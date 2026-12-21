@@ -25,33 +25,32 @@ using ::ink::jni::FillJMutableVecOrThrow;
 extern "C" {
 
 JNI_METHOD(geometry, BoxNative, jobject, createCenter)
-(JNIEnv* env, jobject object, float rect_x_min, jfloat rect_y_min,
- jfloat rect_x_max, jfloat rect_y_max) {
+(JNIEnv* env, jobject object, float box_x_min, jfloat box_y_min,
+ jfloat box_x_max, jfloat box_y_max) {
   return CreateJImmutableVecOrThrow(
-      env,
-      BoxNative_createCenter(rect_x_min, rect_y_min, rect_x_max, rect_y_max));
+      env, BoxNative_createCenter(box_x_min, box_y_min, box_x_max, box_y_max));
 }
 
 JNI_METHOD(geometry, BoxNative, void, populateCenter)
-(JNIEnv* env, jobject object, float rect_x_min, jfloat rect_y_min,
- jfloat rect_x_max, jfloat rect_y_max, jobject mutable_vec) {
+(JNIEnv* env, jobject object, float box_x_min, jfloat box_y_min,
+ jfloat box_x_max, jfloat box_y_max, jobject mutable_vec) {
   GeometryNative_Vec center =
-      BoxNative_createCenter(rect_x_min, rect_y_min, rect_x_max, rect_y_max);
+      BoxNative_createCenter(box_x_min, box_y_min, box_x_max, box_y_max);
   FillJMutableVecOrThrow(env, center, mutable_vec);
 }
 
 JNI_METHOD(geometry, BoxNative, jboolean, containsPoint)
-(JNIEnv* env, jobject object, jfloat rect_x_min, jfloat rect_y_min,
- jfloat rect_x_max, jfloat rect_y_max, jfloat point_x, jfloat point_y) {
-  return BoxNative_containsPoint(rect_x_min, rect_y_min, rect_x_max, rect_y_max,
+(JNIEnv* env, jobject object, jfloat box_x_min, jfloat box_y_min,
+ jfloat box_x_max, jfloat box_y_max, jfloat point_x, jfloat point_y) {
+  return BoxNative_containsPoint(box_x_min, box_y_min, box_x_max, box_y_max,
                                  point_x, point_y);
 }
 
 JNI_METHOD(geometry, BoxNative, jboolean, containsBox)
-(JNIEnv* env, jobject object, jfloat rect_x_min, jfloat rect_y_min,
- jfloat rect_x_max, jfloat rect_y_max, jfloat other_x_min, jfloat other_y_min,
+(JNIEnv* env, jobject object, jfloat box_x_min, jfloat box_y_min,
+ jfloat box_x_max, jfloat box_y_max, jfloat other_x_min, jfloat other_y_min,
  jfloat other_x_max, jfloat other_y_max) {
-  return BoxNative_containsBox(rect_x_min, rect_y_min, rect_x_max, rect_y_max,
+  return BoxNative_containsBox(box_x_min, box_y_min, box_x_max, box_y_max,
                                other_x_min, other_y_min, other_x_max,
                                other_y_max);
 }

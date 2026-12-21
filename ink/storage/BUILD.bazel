@@ -53,7 +53,7 @@ cc_library(
     deps = [
         ":input_batch",
         "//ink/geometry:angle",
-        "//ink/geometry:rect",
+        "//ink/geometry:box",
         "//ink/storage/proto:coded_numeric_run_cc_proto",
         "//ink/storage/proto:stroke_input_batch_cc_proto",
         "//ink/strokes/input:stroke_input",

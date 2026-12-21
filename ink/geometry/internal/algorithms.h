@@ -21,11 +21,11 @@
 
 #include "absl/types/span.h"
 #include "ink/geometry/affine_transform.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/envelope.h"
 #include "ink/geometry/mesh.h"
 #include "ink/geometry/mutable_mesh.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
 #include "ink/geometry/vec.h"
@@ -100,7 +100,7 @@ std::optional<Point> SegmentIntersection(const Segment& a, const Segment& b);
 // expected to contain each element of `meshes`; these are `DCHECK`ed, and
 // should be guaranteed by higher-level logic.
 Segment CalculateCollapsedSegment(
-    absl::Span<const Mesh> meshes, const Rect& bounds,
+    absl::Span<const Mesh> meshes, const Box& bounds,
     const AffineTransform& non_invertible_transform);
 
 }  // namespace ink::geometry_internal

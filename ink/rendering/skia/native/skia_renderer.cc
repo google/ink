@@ -41,12 +41,12 @@
 #include "ink/brush/brush_tip.h"
 #include "ink/color/color.h"
 #include "ink/geometry/affine_transform.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/mesh.h"
 #include "ink/geometry/mesh_format.h"
 #include "ink/geometry/mesh_packing_types.h"
 #include "ink/geometry/mutable_mesh.h"
 #include "ink/geometry/partitioned_mesh.h"
-#include "ink/geometry/rect.h"
 #include "ink/rendering/skia/native/internal/mesh_drawable.h"
 #include "ink/rendering/skia/native/internal/mesh_uniform_data.h"
 #include "ink/rendering/skia/native/internal/path_drawable.h"
@@ -85,8 +85,8 @@ void FillTemporaryIndices(const MutableMesh& mesh,
   }
 }
 
-SkRect ToSkiaRect(const Rect& rect) {
-  return SkRect::MakeLTRB(rect.XMin(), rect.YMin(), rect.XMax(), rect.YMax());
+SkRect ToSkiaRect(const Box& box) {
+  return SkRect::MakeLTRB(box.XMin(), box.YMin(), box.XMax(), box.YMax());
 }
 
 // Returns whether mesh rendering is supported for the given `paint` and
@@ -277,7 +277,7 @@ absl::StatusOr<MeshDrawable> SkiaRenderer::CreateMeshDrawable(
               temporary_indices_.size() * sizeof(uint16_t)),
           .vertex_count = static_cast<int32_t>(mesh.VertexCount()),
           .index_count = static_cast<int32_t>(3 * mesh.TriangleCount()),
-          .bounds = ToSkiaRect(*stroke.GetMeshBounds(coat_index).AsRect()),
+          .bounds = ToSkiaRect(*stroke.GetMeshBounds(coat_index).AsBox()),
       }});
 }
 
@@ -387,7 +387,7 @@ absl::StatusOr<MeshDrawable> SkiaRenderer::CreateMeshDrawable(
                                                   index_data.size()),
         .vertex_count = static_cast<int32_t>(mesh.VertexCount()),
         .index_count = static_cast<int32_t>(3 * mesh.TriangleCount()),
-        .bounds = ToSkiaRect(*mesh.Bounds().AsRect()),
+        .bounds = ToSkiaRect(*mesh.Bounds().AsBox()),
     });
   }
 

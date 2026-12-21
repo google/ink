@@ -12,8 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#ifndef INK_GEOMETRY_RECT_H_
-#define INK_GEOMETRY_RECT_H_
+#ifndef INK_GEOMETRY_BOX_H_
+#define INK_GEOMETRY_BOX_H_
 
 #include <algorithm>
 #include <array>
@@ -29,29 +29,29 @@ namespace ink {
 // This class represents an axis-aligned rectangle, a.k.a. an axis-aligned
 // bounding box (AABB). It is defined by four values, at the minimum and maximum
 // x- and y-values.
-class Rect {
+class Box {
  public:
-  // Constructs the Rect from (0, 0) to (0, 0).
-  Rect() = default;
+  // Constructs the Box from (0, 0) to (0, 0).
+  Box() = default;
 
-  Rect(const Rect&) = default;
-  Rect(Rect&&) = default;
-  Rect& operator=(const Rect&) = default;
-  Rect& operator=(Rect&&) = default;
+  Box(const Box&) = default;
+  Box(Box&&) = default;
+  Box& operator=(const Box&) = default;
+  Box& operator=(Box&&) = default;
 
-  // Constructs a Rect centered on the given point, with the given width and
+  // Constructs a Box centered on the given point, with the given width and
   // height. This CHECK-fails if either width or height is less than zero.
-  static Rect FromCenterAndDimensions(Point center, float width, float height) {
+  static Box FromCenterAndDimensions(Point center, float width, float height) {
     ABSL_CHECK(width >= 0 && height >= 0)
         << "Cannot construct a rectangle with negative width or height";
-    return Rect(center.x - width / 2, center.y - height / 2,
-                center.x + width / 2, center.y + height / 2);
+    return Box(center.x - width / 2, center.y - height / 2,
+               center.x + width / 2, center.y + height / 2);
   }
 
-  // Constructs the smallest Rect containing the two given points.
-  static Rect FromTwoPoints(Point a, Point b) {
-    return Rect(std::min(a.x, b.x), std::min(a.y, b.y), std::max(a.x, b.x),
-                std::max(a.y, b.y));
+  // Constructs the smallest Box containing the two given points.
+  static Box FromTwoPoints(Point a, Point b) {
+    return Box(std::min(a.x, b.x), std::min(a.y, b.y), std::max(a.x, b.x),
+               std::max(a.y, b.y));
   }
 
   // Accessors for the bounding values.
@@ -60,39 +60,39 @@ class Rect {
   float XMax() const { return x_max_; }
   float YMax() const { return y_max_; }
 
-  // Returns the point at the center of the Rect.
+  // Returns the point at the center of the Box.
   Point Center() const;
 
-  // Sets the center of the Rect, preserving the width and height.
+  // Sets the center of the Box, preserving the width and height.
   void SetCenter(Point center);
 
-  // Returns the width of the Rect.
+  // Returns the width of the Box.
   float Width() const;
 
-  // Sets the width of the Rect, preserving the center and height. This
+  // Sets the width of the Box, preserving the center and height. This
   // CHECK-fails if the given width is less than zero.
   void SetWidth(float width);
 
-  // Returns half the width of the Rect.  Mathematically, this is equivalent to
+  // Returns half the width of the Box.  Mathematically, this is equivalent to
   // Width() / 2, however this method comes with the additional guarantee that
-  // if the bounds of the Rect are finite, then SemiWidth() will be finite
+  // if the bounds of the Box are finite, then SemiWidth() will be finite
   // (whereas Width() can potentially overflow to infinity).
   float SemiWidth() const;
 
-  // Returns the height of the Rect.
+  // Returns the height of the Box.
   float Height() const;
 
-  // Sets the height of the Rect, preserving the center and width. This
+  // Sets the height of the Box, preserving the center and width. This
   // CHECK-fails if the given height is less than zero.
   void SetHeight(float height);
 
-  // Returns half the height of the Rect.  Mathematically, this is equivalent to
+  // Returns half the height of the Box.  Mathematically, this is equivalent to
   // Height() / 2, however this method comes with the additional guarantee that
-  // if the bounds of the Rect are finite, then SemiHeight() will be finite
+  // if the bounds of the Box are finite, then SemiHeight() will be finite
   // (whereas Height() can potentially overflow to infinity).
   float SemiHeight() const;
 
-  // Returns the aspect ration of the Rect, i.e. the width divided by the
+  // Returns the aspect ration of the Box, i.e. the width divided by the
   // height. This CHECK-fails if the height is zero.
   float AspectRatio() const {
     ABSL_CHECK(Height() != 0)
@@ -100,43 +100,43 @@ class Rect {
     return Width() / Height();
   }
 
-  // Returns the area of the Rect. This will always be non-negative.
+  // Returns the area of the Box. This will always be non-negative.
   float Area() const { return Width() * Height(); }
 
-  // Returns the corners of the Rect. The order of the corners is:
+  // Returns the corners of the Box. The order of the corners is:
   // (x_min, y_min), (x_max, y_min), (x_max, y_max), (x_min, y_max)
   std::array<Point, 4> Corners() const {
     return std::array<Point, 4>{Point{x_min_, y_min_}, Point{x_max_, y_min_},
                                 Point{x_max_, y_max_}, Point{x_min_, y_max_}};
   }
 
-  // Returns the segment of the Rect between the corner at `index` and the point
+  // Returns the segment of the Box between the corner at `index` and the point
   // at `index` + 1 modulo 4, as per the `Corners` method. This CHECK-fails if
   // `index` is not 0, 1, 2, or 3.
   Segment GetEdge(int index) const;
 
-  // Returns whether the given point is contained within the Rect. Points that
-  // lie exactly on the Rect's boundary are considered to be contained.
+  // Returns whether the given point is contained within the Box. Points that
+  // lie exactly on the Box's boundary are considered to be contained.
   bool Contains(Point point) const {
     return x_min_ <= point.x && x_max_ >= point.x && y_min_ <= point.y &&
            y_max_ >= point.y;
   }
 
-  // Returns whether the given Rect is contained within this Rect. Edges of the
-  // given Rect that overlap with this one's boundary are considered to be
+  // Returns whether the given Box is contained within this Box. Edges of the
+  // given Box that overlap with this one's boundary are considered to be
   // contained.
-  bool Contains(const Rect& rect) const {
-    return x_min_ <= rect.XMin() && x_max_ >= rect.XMax() &&
-           y_min_ <= rect.YMin() && y_max_ >= rect.YMax();
+  bool Contains(const Box& box) const {
+    return x_min_ <= box.XMin() && x_max_ >= box.XMax() &&
+           y_min_ <= box.YMin() && y_max_ >= box.YMax();
   }
 
-  // Expands the Rect such that sides are a distance of `offset` from their
-  // previous positions. This may also be used to inset the Rect, by specifying
+  // Expands the Box such that sides are a distance of `offset` from their
+  // previous positions. This may also be used to inset the Box, by specifying
   // a negative value. If the inset would reduce the width or height below zero,
   // it is set to zero instead.
   void Offset(float offset) { Offset(offset, offset); }
 
-  // Expands the Rect, as per the single argument overload, but the offset
+  // Expands the Box, as per the single argument overload, but the offset
   // distance is specified independently for each dimension.
   void Offset(float horizontal_offset, float vertical_offset) {
     x_min_ -= horizontal_offset;
@@ -147,11 +147,11 @@ class Rect {
     if (Height() < 0) SetHeight(0);
   }
 
-  // Scales the Rect's width and height by the given value, preserving its
+  // Scales the Box's width and height by the given value, preserving its
   // center. This CHECK-fails if the scale factor is less than zero.
   void Scale(float scale) { Scale(scale, scale); }
 
-  // Scales the Rect's width and height by the given pair of values, preserving
+  // Scales the Box's width and height by the given pair of values, preserving
   // its center. This CHECK-fails if either scale factor is less than zero.
   void Scale(float x_scale, float y_scale) {
     ABSL_CHECK(x_scale >= 0 && y_scale >= 0)
@@ -160,7 +160,7 @@ class Rect {
            (-0.5f * (1 - y_scale) * Height()));
   }
 
-  // Translates the Rect, moving its center by the given offset, and preserving
+  // Translates the Box, moving its center by the given offset, and preserving
   // its width and height.
   void Translate(Vec offset) {
     x_min_ += offset.x;
@@ -169,28 +169,28 @@ class Rect {
     y_max_ += offset.y;
   }
 
-  // Expands the Rect such that it contains the given point.
+  // Expands the Box such that it contains the given point.
   void Join(Point point);
 
-  // Expands the Rect such that it contains the given Rect.
-  void Join(const Rect& rect);
+  // Expands the Box such that it contains the given Box.
+  void Join(const Box& box);
 
-  // Returns a Rect that contains this one and has the specified aspect ratio.
-  // The returned Rect will have the same center, and one of either the width or
-  // the height will be the same as this Rect, and the other will be greater
+  // Returns a Box that contains this one and has the specified aspect ratio.
+  // The returned Box will have the same center, and one of either the width or
+  // the height will be the same as this Box, and the other will be greater
   // than or equal. This CHECK-fails if the given aspect_ratio is less than or
   // equal to zero.
-  Rect ContainingRectWithAspectRatio(float aspect_ratio) const;
+  Box ContainingBoxWithAspectRatio(float aspect_ratio) const;
 
-  // Returns a Rect that is contained within this one and has the specified
-  // aspect ratio. The returned Rect will have the same center, and one of
-  // either the width or the height will be the same as this Rect, and the other
+  // Returns a Box that is contained within this one and has the specified
+  // aspect ratio. The returned Box will have the same center, and one of
+  // either the width or the height will be the same as this Box, and the other
   // will be less than or equal. If the specified aspect ratio is 0, the width
-  // of the Rect will be 0 and its height will be the same as this one's. This
+  // of the Box will be 0 and its height will be the same as this one's. This
   // CHECK-fails if the given aspect_ratio is less than zero.
-  Rect InteriorRectWithAspectRatio(float aspect_ratio) const;
+  Box InteriorBoxWithAspectRatio(float aspect_ratio) const;
 
-  // Resizes the Rect, setting the specified value to the given one.
+  // Resizes the Box, setting the specified value to the given one.
   // If setting the value would cause the extrema to flip, then
   // the other extremum is also set to the given value.
   void ResizeSettingXMinTo(float x_min);
@@ -198,27 +198,27 @@ class Rect {
   void ResizeSettingXMaxTo(float x_max);
   void ResizeSettingYMaxTo(float y_max);
 
-  // Translates the Rect, setting the specified value to the given one,
+  // Translates the Box, setting the specified value to the given one,
   // and preserving width and height.
   // These functions are respectively equivalent to:
-  //   rect.Translate({x_min - rect.XMin(), 0});
-  //   rect.Translate({0, y_min - rect.YMin()});
-  //   rect.Translate({x_max - rect.XMax(), 0});
-  //   rect.Translate({0, y_max - rect.YMax()});
+  //   box.Translate({x_min - box.XMin(), 0});
+  //   box.Translate({0, y_min - box.YMin()});
+  //   box.Translate({x_max - box.XMax(), 0});
+  //   box.Translate({0, y_max - box.YMax()});
   void TranslateSettingXMinTo(float x_min);
   void TranslateSettingYMinTo(float y_min);
   void TranslateSettingXMaxTo(float x_max);
   void TranslateSettingYMaxTo(float y_max);
 
-  friend bool operator==(const Rect&, const Rect&) = default;
+  friend bool operator==(const Box&, const Box&) = default;
 
   template <typename Sink>
-  friend void AbslStringify(Sink& sink, const Rect& rect) {
-    sink.Append(rect.ToFormattedString());
+  friend void AbslStringify(Sink& sink, const Box& box) {
+    sink.Append(box.ToFormattedString());
   }
 
  private:
-  constexpr Rect(float x1, float y1, float x2, float y2) {
+  constexpr Box(float x1, float y1, float x2, float y2) {
     x_min_ = x1;
     y_min_ = y1;
     x_max_ = x2;
@@ -238,7 +238,7 @@ class Rect {
 // Inline function definitions
 ////////////////////////////////////////////////////////////////////////////////
 
-inline void Rect::SetCenter(Point center) {
+inline void Box::SetCenter(Point center) {
   float half_width = SemiWidth();
   float half_height = SemiHeight();
   x_min_ = center.x - half_width;
@@ -247,18 +247,18 @@ inline void Rect::SetCenter(Point center) {
   y_max_ = center.y + half_height;
 }
 
-inline float Rect::Width() const { return x_max_ - x_min_; }
+inline float Box::Width() const { return x_max_ - x_min_; }
 
-inline void Rect::SetWidth(float width) {
+inline void Box::SetWidth(float width) {
   ABSL_CHECK(width >= 0) << "Cannot set a width less than 0";
   float x_center = (x_min_ + x_max_) / 2;
   x_min_ = x_center - width / 2;
   x_max_ = x_center + width / 2;
 }
 
-inline float Rect::Height() const { return y_max_ - y_min_; }
+inline float Box::Height() const { return y_max_ - y_min_; }
 
-inline void Rect::SetHeight(float height) {
+inline void Box::SetHeight(float height) {
   ABSL_CHECK(height >= 0) << "Cannot set a height less than 0";
   float y_center = (y_min_ + y_max_) / 2;
   y_min_ = y_center - height / 2;
@@ -266,61 +266,61 @@ inline void Rect::SetHeight(float height) {
 }
 
 // Halve before subtracting in order to avoid potential overflow.
-inline float Rect::SemiWidth() const { return 0.5f * x_max_ - 0.5f * x_min_; }
-inline float Rect::SemiHeight() const { return 0.5f * y_max_ - 0.5f * y_min_; }
+inline float Box::SemiWidth() const { return 0.5f * x_max_ - 0.5f * x_min_; }
+inline float Box::SemiHeight() const { return 0.5f * y_max_ - 0.5f * y_min_; }
 
-inline void Rect::Join(Point point) {
+inline void Box::Join(Point point) {
   x_min_ = std::min(x_min_, point.x);
   x_max_ = std::max(x_max_, point.x);
   y_min_ = std::min(y_min_, point.y);
   y_max_ = std::max(y_max_, point.y);
 }
 
-inline void Rect::Join(const Rect& rect) {
-  x_min_ = std::min(x_min_, rect.XMin());
-  x_max_ = std::max(x_max_, rect.XMax());
-  y_min_ = std::min(y_min_, rect.YMin());
-  y_max_ = std::max(y_max_, rect.YMax());
+inline void Box::Join(const Box& box) {
+  x_min_ = std::min(x_min_, box.XMin());
+  x_max_ = std::max(x_max_, box.XMax());
+  y_min_ = std::min(y_min_, box.YMin());
+  y_max_ = std::max(y_max_, box.YMax());
 }
 
-inline void Rect::ResizeSettingXMinTo(float x_min) {
+inline void Box::ResizeSettingXMinTo(float x_min) {
   x_min_ = x_min;
   if (x_max_ < x_min_) {
     x_max_ = x_min_;
   }
 }
-inline void Rect::ResizeSettingYMinTo(float y_min) {
+inline void Box::ResizeSettingYMinTo(float y_min) {
   y_min_ = y_min;
   if (y_max_ < y_min_) {
     y_max_ = y_min_;
   }
 }
-inline void Rect::ResizeSettingXMaxTo(float x_max) {
+inline void Box::ResizeSettingXMaxTo(float x_max) {
   x_max_ = x_max;
   if (x_min_ > x_max_) {
     x_min_ = x_max_;
   }
 }
-inline void Rect::ResizeSettingYMaxTo(float y_max) {
+inline void Box::ResizeSettingYMaxTo(float y_max) {
   y_max_ = y_max;
   if (y_min_ > y_max_) {
     y_min_ = y_max_;
   }
 }
 
-inline void Rect::TranslateSettingXMinTo(float x_min) {
+inline void Box::TranslateSettingXMinTo(float x_min) {
   Translate(Vec{x_min - x_min_, 0});
 }
-inline void Rect::TranslateSettingYMinTo(float y_min) {
+inline void Box::TranslateSettingYMinTo(float y_min) {
   Translate(Vec{0, y_min - y_min_});
 }
-inline void Rect::TranslateSettingXMaxTo(float x_max) {
+inline void Box::TranslateSettingXMaxTo(float x_max) {
   Translate(Vec{x_max - x_max_, 0});
 }
-inline void Rect::TranslateSettingYMaxTo(float y_max) {
+inline void Box::TranslateSettingYMaxTo(float y_max) {
   Translate(Vec{0, y_max - y_max_});
 }
 
 }  // namespace ink
 
-#endif  // INK_GEOMETRY_RECT_H_
+#endif  // INK_GEOMETRY_BOX_H_

@@ -18,18 +18,18 @@
 #include <utility>
 
 #include "ink/geometry/angle.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/envelope.h"
 #include "ink/geometry/internal/jni/geometry_types_native.h"
 #include "ink/geometry/parallelogram.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/vec.h"
 
 using ::ink::Angle;
+using ::ink::Box;
 using ::ink::Envelope;
 using ::ink::Parallelogram;
 using ::ink::Point;
-using ::ink::Rect;
 using ::ink::Vec;
 
 extern "C" {
@@ -41,8 +41,8 @@ GeometryNative_Box ParallelogramNative_computeBoundingBox(
       Parallelogram::FromCenterDimensionsRotationAndSkew(
           {center_x, center_y}, width, height, Angle::Degrees(rotation_degrees),
           skew);
-  Rect rect = Envelope(parallelogram).AsRect().value();
-  return {rect.XMin(), rect.YMin(), rect.XMax(), rect.YMax()};
+  Box box = Envelope(parallelogram).AsBox().value();
+  return {box.XMin(), box.YMin(), box.XMax(), box.YMax()};
 }
 
 ParallelogramNative_SemiAxes ParallelogramNative_computeSemiAxes(

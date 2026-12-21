@@ -23,10 +23,10 @@
 #include "fuzztest/fuzztest.h"
 #include "absl/strings/str_cat.h"
 #include "ink/geometry/angle.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/fuzz_domains.h"
 #include "ink/geometry/parallelogram.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
 #include "ink/geometry/type_matchers.h"
@@ -356,201 +356,201 @@ TEST(AffineTransformTest, ApplyTriangle) {
               TriangleEq(Triangle{{-2.0f, 1.0f}, {3.0f, 6.0f}, {6.0f, -4.0f}}));
 }
 
-TEST(AffineTransformTest, ApplyRect) {
-  Rect test_rect = Rect::FromCenterAndDimensions({4.0f, 1.0f}, 6.0f, 8.0f);
-  EXPECT_THAT(AffineTransform::Identity().Apply(test_rect),
+TEST(AffineTransformTest, ApplyBox) {
+  Box test_box = Box::FromCenterAndDimensions({4.0f, 1.0f}, 6.0f, 8.0f);
+  EXPECT_THAT(AffineTransform::Identity().Apply(test_box),
               ParallelogramEq(Parallelogram::FromCenterAndDimensions(
                   {4.0f, 1.0f}, 6.0f, 8.0f)));
-  EXPECT_THAT(AffineTransform(0, 0, 0, 0, 0, 0).Apply(test_rect),
+  EXPECT_THAT(AffineTransform(0, 0, 0, 0, 0, 0).Apply(test_box),
               ParallelogramEq(Parallelogram::FromCenterAndDimensions(
                   {0.0f, 0.0f}, 0.0f, 0.0f)));
-  EXPECT_THAT(AffineTransform::Translate(Vec{1.0f, 3.0f}).Apply(test_rect),
+  EXPECT_THAT(AffineTransform::Translate(Vec{1.0f, 3.0f}).Apply(test_box),
               ParallelogramEq(Parallelogram::FromCenterAndDimensions(
                   {5.0f, 4.0f}, 6.0f, 8.0f)));
-  EXPECT_THAT(AffineTransform::ScaleX(2.5f).Apply(test_rect),
+  EXPECT_THAT(AffineTransform::ScaleX(2.5f).Apply(test_box),
               ParallelogramEq(Parallelogram::FromCenterAndDimensions(
                   {10.0f, 1.0f}, 15.0f, 8.0f)));
-  EXPECT_THAT(AffineTransform::ScaleY(2.5f).Apply(test_rect),
+  EXPECT_THAT(AffineTransform::ScaleY(2.5f).Apply(test_box),
               ParallelogramEq(Parallelogram::FromCenterAndDimensions(
                   {4.0f, 2.5f}, 6.0f, 20.0f)));
-  EXPECT_THAT(AffineTransform::Scale(2.5f).Apply(test_rect),
+  EXPECT_THAT(AffineTransform::Scale(2.5f).Apply(test_box),
               ParallelogramEq(Parallelogram::FromCenterAndDimensions(
                   {10.0f, 2.5f}, 15.0f, 20.0f)));
-  EXPECT_THAT(AffineTransform::Scale(2.5f, -.5f).Apply(test_rect),
+  EXPECT_THAT(AffineTransform::Scale(2.5f, -.5f).Apply(test_box),
               ParallelogramEq(Parallelogram::FromCenterAndDimensions(
                   {10.0f, -0.5f}, 15.0f, -4.0f)));
   EXPECT_THAT(
-      AffineTransform::SkewX(2.5f).Apply(test_rect),
+      AffineTransform::SkewX(2.5f).Apply(test_box),
       ParallelogramEq(Parallelogram::FromCenterDimensionsRotationAndSkew(
           {6.5f, 1.0f}, 6.0f, 8.0f, Angle(), 2.5f)));
-  EXPECT_THAT(AffineTransform::Rotate(kHalfTurn).Apply(test_rect),
+  EXPECT_THAT(AffineTransform::Rotate(kHalfTurn).Apply(test_box),
               ParallelogramEq(Parallelogram::FromCenterDimensionsAndRotation(
                   {-4.0f, -1.0f}, 6.0f, 8.0f, kHalfTurn)));
   EXPECT_THAT(
-      AffineTransform::ScaleAboutPoint(2.0f, {4.0f, 1.0f}).Apply(test_rect),
+      AffineTransform::ScaleAboutPoint(2.0f, {4.0f, 1.0f}).Apply(test_box),
       ParallelogramEq(
           Parallelogram::FromCenterAndDimensions({4.0f, 1.0f}, 12.0f, 16.0f)));
   EXPECT_THAT(
-      AffineTransform::ScaleAboutPoint(0.0f, {4.0f, 1.0f}).Apply(test_rect),
+      AffineTransform::ScaleAboutPoint(0.0f, {4.0f, 1.0f}).Apply(test_box),
       ParallelogramEq(
           Parallelogram::FromCenterAndDimensions({4.0f, 1.0f}, 0.0f, 0.0f)));
   EXPECT_THAT(AffineTransform::RotateAboutPoint(kQuarterTurn, {4.0f, 1.0f})
-                  .Apply(test_rect),
+                  .Apply(test_box),
               ParallelogramEq(Parallelogram::FromCenterDimensionsAndRotation(
                   {4.0f, 1.0f}, 6.0f, 8.0f, kQuarterTurn)));
   std::array<Point, 4> test_corners =
-      AffineTransform::SkewY(2.5f).Apply(test_rect).Corners();
+      AffineTransform::SkewY(2.5f).Apply(test_box).Corners();
   EXPECT_THAT(test_corners[0], PointEq({1.0f, -0.5f}));
   EXPECT_THAT(test_corners[1], PointEq({7.0f, 14.5f}));
   EXPECT_THAT(test_corners[2], PointEq({7.0f, 22.5f}));
   EXPECT_THAT(test_corners[3], PointEq({1.0f, 7.5f}));
 }
 
-TEST(AffineTransformTest, ApplyZeroWidthRect) {
-  Rect test_rect = Rect::FromCenterAndDimensions({1.0f, 2.0f}, 0.0f, 8.0f);
+TEST(AffineTransformTest, ApplyZeroWidthBox) {
+  Box test_box = Box::FromCenterAndDimensions({1.0f, 2.0f}, 0.0f, 8.0f);
 
-  EXPECT_THAT(AffineTransform::Identity().Apply(test_rect),
+  EXPECT_THAT(AffineTransform::Identity().Apply(test_box),
               ParallelogramEq(Parallelogram::FromCenterAndDimensions(
                   {1.0f, 2.0f}, 0.0f, 8.0f)));
-  EXPECT_THAT(AffineTransform(0, 0, 0, 0, 0, 0).Apply(test_rect),
+  EXPECT_THAT(AffineTransform(0, 0, 0, 0, 0, 0).Apply(test_box),
               ParallelogramEq(Parallelogram::FromCenterAndDimensions(
                   {0.0f, 0.0f}, 0.0f, 0.0f)));
-  EXPECT_THAT(AffineTransform::Translate(Vec{1.0f, 3.0f}).Apply(test_rect),
+  EXPECT_THAT(AffineTransform::Translate(Vec{1.0f, 3.0f}).Apply(test_box),
               ParallelogramEq(Parallelogram::FromCenterAndDimensions(
                   {2.0f, 5.0f}, 0.0f, 8.0f)));
-  EXPECT_THAT(AffineTransform::ScaleX(2.5f).Apply(test_rect),
+  EXPECT_THAT(AffineTransform::ScaleX(2.5f).Apply(test_box),
               ParallelogramEq(Parallelogram::FromCenterAndDimensions(
                   {2.5f, 2.0f}, 0.0f, 8.0f)));
-  EXPECT_THAT(AffineTransform::ScaleY(2.5f).Apply(test_rect),
+  EXPECT_THAT(AffineTransform::ScaleY(2.5f).Apply(test_box),
               ParallelogramEq(Parallelogram::FromCenterAndDimensions(
                   {1.0f, 5.0f}, 0.0f, 20.0f)));
-  EXPECT_THAT(AffineTransform::Scale(2.5f).Apply(test_rect),
+  EXPECT_THAT(AffineTransform::Scale(2.5f).Apply(test_box),
               ParallelogramEq(Parallelogram::FromCenterAndDimensions(
                   {2.5f, 5.0f}, 0.0f, 20.0f)));
-  EXPECT_THAT(AffineTransform::Scale(2.5f, -.5f).Apply(test_rect),
+  EXPECT_THAT(AffineTransform::Scale(2.5f, -.5f).Apply(test_box),
               ParallelogramEq(Parallelogram::FromCenterAndDimensions(
                   {2.5f, -1.0f}, 0.0f, -4.0f)));
   EXPECT_THAT(
-      AffineTransform::SkewX(2.5f).Apply(test_rect),
+      AffineTransform::SkewX(2.5f).Apply(test_box),
       ParallelogramEq(Parallelogram::FromCenterDimensionsRotationAndSkew(
           {6.0f, 2.0f}, 0.0f, 8.0f, Angle(), 2.5f)));
-  EXPECT_THAT(AffineTransform::Rotate(kHalfTurn).Apply(test_rect),
+  EXPECT_THAT(AffineTransform::Rotate(kHalfTurn).Apply(test_box),
               ParallelogramEq(Parallelogram::FromCenterDimensionsAndRotation(
                   {-1.0f, -2.0f}, 0.0f, 8.0f, kHalfTurn)));
   EXPECT_THAT(
-      AffineTransform::ScaleAboutPoint(2.0f, {1.0f, 2.0f}).Apply(test_rect),
+      AffineTransform::ScaleAboutPoint(2.0f, {1.0f, 2.0f}).Apply(test_box),
       ParallelogramEq(
           Parallelogram::FromCenterAndDimensions({1.0f, 2.0f}, 0.0f, 16.0f)));
   EXPECT_THAT(
-      AffineTransform::ScaleAboutPoint(0.0f, {1.0f, 2.0f}).Apply(test_rect),
+      AffineTransform::ScaleAboutPoint(0.0f, {1.0f, 2.0f}).Apply(test_box),
       ParallelogramEq(
           Parallelogram::FromCenterAndDimensions({1.0f, 2.0f}, 0.0f, 0.0f)));
   EXPECT_THAT(AffineTransform::RotateAboutPoint(kQuarterTurn, {1.0f, 2.0f})
-                  .Apply(test_rect),
+                  .Apply(test_box),
               ParallelogramEq(Parallelogram::FromCenterDimensionsAndRotation(
                   {1.0f, 2.0f}, 0.0f, 8.0f, kQuarterTurn)));
   std::array<Point, 4> test_corners =
-      AffineTransform::SkewY(2.5f).Apply(test_rect).Corners();
+      AffineTransform::SkewY(2.5f).Apply(test_box).Corners();
   EXPECT_THAT(test_corners[0], PointEq({1.0f, 0.5f}));
   EXPECT_THAT(test_corners[1], PointEq({1.0f, 0.5f}));
   EXPECT_THAT(test_corners[2], PointEq({1.0f, 8.5f}));
   EXPECT_THAT(test_corners[3], PointEq({1.0f, 8.5f}));
 }
 
-TEST(AffineTransformTest, ApplyZeroHeightRect) {
-  Rect test_rect = Rect::FromCenterAndDimensions({1.0f, 2.0f}, 8.0f, 0.0f);
-  EXPECT_THAT(AffineTransform::Identity().Apply(test_rect),
+TEST(AffineTransformTest, ApplyZeroHeightBox) {
+  Box test_box = Box::FromCenterAndDimensions({1.0f, 2.0f}, 8.0f, 0.0f);
+  EXPECT_THAT(AffineTransform::Identity().Apply(test_box),
               ParallelogramEq(Parallelogram::FromCenterAndDimensions(
                   {1.0f, 2.0f}, 8.0f, 0.0f)));
-  EXPECT_THAT(AffineTransform(0, 0, 0, 0, 0, 0).Apply(test_rect),
+  EXPECT_THAT(AffineTransform(0, 0, 0, 0, 0, 0).Apply(test_box),
               ParallelogramEq(Parallelogram::FromCenterAndDimensions(
                   {0.0f, 0.0f}, 0.0f, 0.0f)));
-  EXPECT_THAT(AffineTransform::Translate(Vec{1.0f, 3.0f}).Apply(test_rect),
+  EXPECT_THAT(AffineTransform::Translate(Vec{1.0f, 3.0f}).Apply(test_box),
               ParallelogramEq(Parallelogram::FromCenterAndDimensions(
                   {2.0f, 5.0f}, 8.0f, 0.0f)));
-  EXPECT_THAT(AffineTransform::ScaleX(2.5f).Apply(test_rect),
+  EXPECT_THAT(AffineTransform::ScaleX(2.5f).Apply(test_box),
               ParallelogramEq(Parallelogram::FromCenterAndDimensions(
                   {2.5f, 2.0f}, 20.0f, 0.0f)));
-  EXPECT_THAT(AffineTransform::ScaleY(2.5f).Apply(test_rect),
+  EXPECT_THAT(AffineTransform::ScaleY(2.5f).Apply(test_box),
               ParallelogramEq(Parallelogram::FromCenterAndDimensions(
                   {1.0f, 5.0f}, 8.0f, 0.0f)));
-  EXPECT_THAT(AffineTransform::Scale(2.5f).Apply(test_rect),
+  EXPECT_THAT(AffineTransform::Scale(2.5f).Apply(test_box),
               ParallelogramEq(Parallelogram::FromCenterAndDimensions(
                   {2.5f, 5.0f}, 20.0f, 0.0f)));
-  EXPECT_THAT(AffineTransform::Scale(2.5f, -.5f).Apply(test_rect),
+  EXPECT_THAT(AffineTransform::Scale(2.5f, -.5f).Apply(test_box),
               ParallelogramEq(Parallelogram::FromCenterAndDimensions(
                   {2.5f, -1.0f}, 20.0f, 0.0f)));
   EXPECT_THAT(
-      AffineTransform::SkewX(2.5f).Apply(test_rect),
+      AffineTransform::SkewX(2.5f).Apply(test_box),
       ParallelogramEq(Parallelogram::FromCenterDimensionsRotationAndSkew(
           {6.0f, 2.0f}, 8.0f, 0.0f, Angle(), 2.5f)));
-  EXPECT_THAT(AffineTransform::Rotate(kHalfTurn).Apply(test_rect),
+  EXPECT_THAT(AffineTransform::Rotate(kHalfTurn).Apply(test_box),
               ParallelogramEq(Parallelogram::FromCenterDimensionsAndRotation(
                   {-1.0f, -2.0f}, 8.0f, 0.0f, kHalfTurn)));
   EXPECT_THAT(
-      AffineTransform::ScaleAboutPoint(2.0f, {1.0f, 2.0f}).Apply(test_rect),
+      AffineTransform::ScaleAboutPoint(2.0f, {1.0f, 2.0f}).Apply(test_box),
       ParallelogramEq(
           Parallelogram::FromCenterAndDimensions({1.0f, 2.0f}, 16.0f, 0.0f)));
   EXPECT_THAT(
-      AffineTransform::ScaleAboutPoint(0.0f, {1.0f, 2.0f}).Apply(test_rect),
+      AffineTransform::ScaleAboutPoint(0.0f, {1.0f, 2.0f}).Apply(test_box),
       ParallelogramEq(
           Parallelogram::FromCenterAndDimensions({1.0f, 2.0f}, 0.0f, 0.0f)));
   EXPECT_THAT(AffineTransform::RotateAboutPoint(kQuarterTurn, {1.0f, 2.0f})
-                  .Apply(test_rect),
+                  .Apply(test_box),
               ParallelogramEq(Parallelogram::FromCenterDimensionsAndRotation(
                   {1.0f, 2.0f}, 8.0f, 0.0f, kQuarterTurn)));
   std::array<Point, 4> test_corners =
-      AffineTransform::SkewY(2.5f).Apply(test_rect).Corners();
+      AffineTransform::SkewY(2.5f).Apply(test_box).Corners();
   EXPECT_THAT(test_corners[0], PointEq({-3.0f, -5.5f}));
   EXPECT_THAT(test_corners[1], PointEq({5.0f, 14.5f}));
   EXPECT_THAT(test_corners[2], PointEq({5.0f, 14.5f}));
   EXPECT_THAT(test_corners[3], PointEq({-3.0f, -5.5f}));
 }
 
-TEST(AffineTransformTest, ApplyPointLikeRect) {
-  Rect test_rect = Rect::FromCenterAndDimensions({1.0f, 2.0f}, 0.0f, 0.0f);
-  EXPECT_THAT(AffineTransform::Identity().Apply(test_rect),
+TEST(AffineTransformTest, ApplyPointLikeBox) {
+  Box test_box = Box::FromCenterAndDimensions({1.0f, 2.0f}, 0.0f, 0.0f);
+  EXPECT_THAT(AffineTransform::Identity().Apply(test_box),
               ParallelogramEq(Parallelogram::FromCenterAndDimensions(
                   {1.0f, 2.0f}, 0.0f, 0.0f)));
-  EXPECT_THAT(AffineTransform(0, 0, 0, 0, 0, 0).Apply(test_rect),
+  EXPECT_THAT(AffineTransform(0, 0, 0, 0, 0, 0).Apply(test_box),
               ParallelogramEq(Parallelogram::FromCenterAndDimensions(
                   {0.0f, 0.0f}, 0.0f, 0.0f)));
-  EXPECT_THAT(AffineTransform::Translate(Vec{1.0f, 3.0f}).Apply(test_rect),
+  EXPECT_THAT(AffineTransform::Translate(Vec{1.0f, 3.0f}).Apply(test_box),
               ParallelogramEq(Parallelogram::FromCenterAndDimensions(
                   {2.0f, 5.0f}, 0.0f, 0.0f)));
-  EXPECT_THAT(AffineTransform::ScaleX(2.5f).Apply(test_rect),
+  EXPECT_THAT(AffineTransform::ScaleX(2.5f).Apply(test_box),
               ParallelogramEq(Parallelogram::FromCenterAndDimensions(
                   {2.5f, 2.0f}, 0.0f, 0.0f)));
-  EXPECT_THAT(AffineTransform::ScaleY(2.5f).Apply(test_rect),
+  EXPECT_THAT(AffineTransform::ScaleY(2.5f).Apply(test_box),
               ParallelogramEq(Parallelogram::FromCenterAndDimensions(
                   {1.0f, 5.0f}, 0.0f, 0.0f)));
-  EXPECT_THAT(AffineTransform::Scale(2.5f).Apply(test_rect),
+  EXPECT_THAT(AffineTransform::Scale(2.5f).Apply(test_box),
               ParallelogramEq(Parallelogram::FromCenterAndDimensions(
                   {2.5f, 5.0f}, 0.0f, 0.0f)));
-  EXPECT_THAT(AffineTransform::Scale(2.5f, -.5f).Apply(test_rect),
+  EXPECT_THAT(AffineTransform::Scale(2.5f, -.5f).Apply(test_box),
               ParallelogramEq(Parallelogram::FromCenterAndDimensions(
                   {2.5f, -1.0f}, 0.0f, 0.0f)));
   EXPECT_THAT(
-      AffineTransform::SkewX(2.5f).Apply(test_rect),
+      AffineTransform::SkewX(2.5f).Apply(test_box),
       ParallelogramEq(Parallelogram::FromCenterDimensionsRotationAndSkew(
           {6.0f, 2.0f}, 0.0f, 0.0f, Angle(), 2.5f)));
-  EXPECT_THAT(AffineTransform::Rotate(kHalfTurn).Apply(test_rect),
+  EXPECT_THAT(AffineTransform::Rotate(kHalfTurn).Apply(test_box),
               ParallelogramEq(Parallelogram::FromCenterDimensionsAndRotation(
                   {-1.0f, -2.0f}, 0.0f, 0.0f, kHalfTurn)));
   EXPECT_THAT(
-      AffineTransform::ScaleAboutPoint(2.0f, {1.0f, 2.0f}).Apply(test_rect),
+      AffineTransform::ScaleAboutPoint(2.0f, {1.0f, 2.0f}).Apply(test_box),
       ParallelogramEq(
           Parallelogram::FromCenterAndDimensions({1.0f, 2.0f}, 0.0f, 0.0f)));
   EXPECT_THAT(
-      AffineTransform::ScaleAboutPoint(0.0f, {1.0f, 2.0f}).Apply(test_rect),
+      AffineTransform::ScaleAboutPoint(0.0f, {1.0f, 2.0f}).Apply(test_box),
       ParallelogramEq(
           Parallelogram::FromCenterAndDimensions({1.0f, 2.0f}, 0.0f, 0.0f)));
   EXPECT_THAT(AffineTransform::RotateAboutPoint(kQuarterTurn, {1.0f, 2.0f})
-                  .Apply(test_rect),
+                  .Apply(test_box),
               ParallelogramEq(Parallelogram::FromCenterDimensionsAndRotation(
                   {1.0f, 2.0f}, 0.0f, 0.0f, kQuarterTurn)));
   std::array<Point, 4> test_corners =
-      AffineTransform::SkewY(2.5f).Apply(test_rect).Corners();
+      AffineTransform::SkewY(2.5f).Apply(test_box).Corners();
   EXPECT_THAT(test_corners[0], PointEq({1.0f, 4.5f}));
   EXPECT_THAT(test_corners[1], PointEq({1.0f, 4.5f}));
   EXPECT_THAT(test_corners[2], PointEq({1.0f, 4.5f}));
@@ -861,17 +861,17 @@ TEST(AffineTransformTest, ApplyPointLikeParallelogram) {
   EXPECT_THAT(skewy_corners[3], PointNear({4.0f, 11.0f}, 0.0001f));
 }
 
-TEST(AffineTransformTest, ApplyScaleXZeroToUprightRect) {
-  Rect upright = Rect::FromCenterAndDimensions({2.0f, 3.0f}, 6.0f, 8.0f);
+TEST(AffineTransformTest, ApplyScaleXZeroToUprightBox) {
+  Box upright = Box::FromCenterAndDimensions({2.0f, 3.0f}, 6.0f, 8.0f);
   EXPECT_THAT(AffineTransform::ScaleX(0.0f).Apply(upright),
               ParallelogramEq(Parallelogram::FromCenterAndDimensions(
                   {0.0f, 3.0f}, 0.0f, 8.0f)));
 }
 
-TEST(AffineTransformTest, ApplyScaleXZeroAndFlipYToUprightRect) {
+TEST(AffineTransformTest, ApplyScaleXZeroAndFlipYToUprightBox) {
   // Collapsing the width axis preserves the height extent and exact corner
   // order even when the height axis is flipped.
-  Rect upright = Rect::FromCenterAndDimensions({2.0f, 3.0f}, 6.0f, 8.0f);
+  Box upright = Box::FromCenterAndDimensions({2.0f, 3.0f}, 6.0f, 8.0f);
   AffineTransform flip_y = AffineTransform::Scale(0.0f, -1.0f);
   Parallelogram flipped = flip_y.Apply(upright);
   EXPECT_THAT(flipped,
@@ -1249,142 +1249,142 @@ TEST(AffineTransformTest, FindTriangleSimpleTransforms) {
               TriangleNear(Triangle{{1, 3}, {4, 9}, {1, 7}}, 0.0001f));
 }
 
-TEST(AffineTransformTest, FindRectComplexTransforms) {
+TEST(AffineTransformTest, FindBoxComplexTransforms) {
   EXPECT_THAT(
-      AffineTransform::Find(Rect::FromCenterAndDimensions({40, 60}, 30, 50),
-                            Rect::FromCenterAndDimensions({-30, -5}, 6, 170))
+      AffineTransform::Find(Box::FromCenterAndDimensions({40, 60}, 30, 50),
+                            Box::FromCenterAndDimensions({-30, -5}, 6, 170))
           .value()
-          .Apply(Rect::FromCenterAndDimensions({40, 60}, 30, 50)),
-      ParallelogramNear(Parallelogram::FromRect(
-                            Rect::FromCenterAndDimensions({-30, -5}, 6, 170)),
+          .Apply(Box::FromCenterAndDimensions({40, 60}, 30, 50)),
+      ParallelogramNear(Parallelogram::FromBox(
+                            Box::FromCenterAndDimensions({-30, -5}, 6, 170)),
                         0.001f));
   EXPECT_THAT(
-      AffineTransform::Find(Rect::FromCenterAndDimensions({40, 60}, 30, 50),
-                            Rect::FromCenterAndDimensions({0, 0}, 55.8, 3.55))
+      AffineTransform::Find(Box::FromCenterAndDimensions({40, 60}, 30, 50),
+                            Box::FromCenterAndDimensions({0, 0}, 55.8, 3.55))
           .value()
-          .Apply(Rect::FromCenterAndDimensions({40, 60}, 30, 50)),
-      ParallelogramNear(Parallelogram::FromRect(
-                            Rect::FromCenterAndDimensions({0, 0}, 55.8, 3.55)),
+          .Apply(Box::FromCenterAndDimensions({40, 60}, 30, 50)),
+      ParallelogramNear(Parallelogram::FromBox(
+                            Box::FromCenterAndDimensions({0, 0}, 55.8, 3.55)),
                         0.001f));
   EXPECT_THAT(
-      AffineTransform::Find(Rect::FromCenterAndDimensions({40, 60}, 30, 50),
-                            Rect::FromCenterAndDimensions({-30, -5}, 0, 0))
+      AffineTransform::Find(Box::FromCenterAndDimensions({40, 60}, 30, 50),
+                            Box::FromCenterAndDimensions({-30, -5}, 0, 0))
           .value()
-          .Apply(Rect::FromCenterAndDimensions({40, 60}, 30, 50)),
-      ParallelogramNear(Parallelogram::FromRect(
-                            Rect::FromCenterAndDimensions({-30, -5}, 0, 0)),
-                        0.001f));
-  EXPECT_THAT(
-      AffineTransform::Find(Rect::FromCenterAndDimensions({40, 60}, 30, 50),
-                            Rect::FromCenterAndDimensions({0, 0}, 0, 0))
-          .value()
-          .Apply(Rect::FromCenterAndDimensions({40, 60}, 30, 50)),
+          .Apply(Box::FromCenterAndDimensions({40, 60}, 30, 50)),
       ParallelogramNear(
-          Parallelogram::FromRect(Rect::FromCenterAndDimensions({0, 0}, 0, 0)),
+          Parallelogram::FromBox(Box::FromCenterAndDimensions({-30, -5}, 0, 0)),
+          0.001f));
+  EXPECT_THAT(
+      AffineTransform::Find(Box::FromCenterAndDimensions({40, 60}, 30, 50),
+                            Box::FromCenterAndDimensions({0, 0}, 0, 0))
+          .value()
+          .Apply(Box::FromCenterAndDimensions({40, 60}, 30, 50)),
+      ParallelogramNear(
+          Parallelogram::FromBox(Box::FromCenterAndDimensions({0, 0}, 0, 0)),
           0.001f));
 }
 
-TEST(AffineTransformTest, FindRectInvalid) {
-  // A Transform cannot be found for a rect with a 0 for its height, a 0 for its
+TEST(AffineTransformTest, FindBoxInvalid) {
+  // A Transform cannot be found for a box with a 0 for its height, a 0 for its
   // width, or a 0 for both dimensions.
   EXPECT_FALSE(
-      AffineTransform::Find(Rect::FromCenterAndDimensions({40, 60}, 0, 50),
-                            Rect::FromCenterAndDimensions({40, 60}, 0, 50))
+      AffineTransform::Find(Box::FromCenterAndDimensions({40, 60}, 0, 50),
+                            Box::FromCenterAndDimensions({40, 60}, 0, 50))
           .has_value());
   EXPECT_FALSE(
-      AffineTransform::Find(Rect::FromCenterAndDimensions({40, 60}, 30, 0),
-                            Rect::FromCenterAndDimensions({40, 60}, 30, 0))
+      AffineTransform::Find(Box::FromCenterAndDimensions({40, 60}, 30, 0),
+                            Box::FromCenterAndDimensions({40, 60}, 30, 0))
           .has_value());
   EXPECT_FALSE(
-      AffineTransform::Find(Rect::FromCenterAndDimensions({40, 60}, 0, 0),
-                            Rect::FromCenterAndDimensions({40, 60}, 0, 0))
+      AffineTransform::Find(Box::FromCenterAndDimensions({40, 60}, 0, 0),
+                            Box::FromCenterAndDimensions({40, 60}, 0, 0))
           .has_value());
 }
 
-TEST(AffineTransformTest, FindRectSimpleTransforms) {
+TEST(AffineTransformTest, FindBoxSimpleTransforms) {
   // Identity
   EXPECT_THAT(
-      AffineTransform::Find(Rect::FromCenterAndDimensions({40, 60}, 30, 50),
-                            Rect::FromCenterAndDimensions({40, 60}, 30, 50))
+      AffineTransform::Find(Box::FromCenterAndDimensions({40, 60}, 30, 50),
+                            Box::FromCenterAndDimensions({40, 60}, 30, 50))
           .value(),
       AffineTransformEq(AffineTransform::Identity()));
   EXPECT_THAT(
-      AffineTransform::Find(Rect::FromCenterAndDimensions({40, 60}, 30, 50),
-                            Rect::FromCenterAndDimensions({40, 60}, 30, 50))
+      AffineTransform::Find(Box::FromCenterAndDimensions({40, 60}, 30, 50),
+                            Box::FromCenterAndDimensions({40, 60}, 30, 50))
           .value()
-          .Apply(Rect::FromCenterAndDimensions({40, 60}, 30, 50)),
-      ParallelogramNear(Parallelogram::FromRect(
-                            Rect::FromCenterAndDimensions({40, 60}, 30, 50)),
+          .Apply(Box::FromCenterAndDimensions({40, 60}, 30, 50)),
+      ParallelogramNear(Parallelogram::FromBox(
+                            Box::FromCenterAndDimensions({40, 60}, 30, 50)),
                         0.001f));
   // Translate
   EXPECT_THAT(
-      AffineTransform::Find(Rect::FromCenterAndDimensions({40, 60}, 30, 50),
-                            Rect::FromCenterAndDimensions({45, 65}, 30, 50))
+      AffineTransform::Find(Box::FromCenterAndDimensions({40, 60}, 30, 50),
+                            Box::FromCenterAndDimensions({45, 65}, 30, 50))
           .value(),
       AffineTransformEq(AffineTransform::Translate(Vec{5, 5})));
   EXPECT_THAT(
-      AffineTransform::Find(Rect::FromCenterAndDimensions({40, 60}, 30, 50),
-                            Rect::FromCenterAndDimensions({45, 65}, 30, 50))
+      AffineTransform::Find(Box::FromCenterAndDimensions({40, 60}, 30, 50),
+                            Box::FromCenterAndDimensions({45, 65}, 30, 50))
           .value()
-          .Apply(Rect::FromCenterAndDimensions({40, 60}, 30, 50)),
-      ParallelogramNear(Parallelogram::FromRect(
-                            Rect::FromCenterAndDimensions({45, 65}, 30, 50)),
+          .Apply(Box::FromCenterAndDimensions({40, 60}, 30, 50)),
+      ParallelogramNear(Parallelogram::FromBox(
+                            Box::FromCenterAndDimensions({45, 65}, 30, 50)),
                         0.001f));
   // Scale by 1 value
   EXPECT_THAT(
-      AffineTransform::Find(Rect::FromCenterAndDimensions({10, 20}, 10, 30),
-                            Rect::FromCenterAndDimensions({30, 60}, 30, 90))
+      AffineTransform::Find(Box::FromCenterAndDimensions({10, 20}, 10, 30),
+                            Box::FromCenterAndDimensions({30, 60}, 30, 90))
           .value(),
       AffineTransformEq(AffineTransform::Scale(3)));
   EXPECT_THAT(
-      AffineTransform::Find(Rect::FromCenterAndDimensions({10, 20}, 10, 30),
-                            Rect::FromCenterAndDimensions({30, 60}, 30, 90))
+      AffineTransform::Find(Box::FromCenterAndDimensions({10, 20}, 10, 30),
+                            Box::FromCenterAndDimensions({30, 60}, 30, 90))
           .value()
-          .Apply(Rect::FromCenterAndDimensions({10, 20}, 10, 30)),
-      ParallelogramNear(Parallelogram::FromRect(
-                            Rect::FromCenterAndDimensions({30, 60}, 30, 90)),
+          .Apply(Box::FromCenterAndDimensions({10, 20}, 10, 30)),
+      ParallelogramNear(Parallelogram::FromBox(
+                            Box::FromCenterAndDimensions({30, 60}, 30, 90)),
                         0.001f));
   // Scale by 2 values
   EXPECT_THAT(
-      AffineTransform::Find(Rect::FromCenterAndDimensions({10, 20}, 10, 30),
-                            Rect::FromCenterAndDimensions({30, 40}, 30, 60))
+      AffineTransform::Find(Box::FromCenterAndDimensions({10, 20}, 10, 30),
+                            Box::FromCenterAndDimensions({30, 40}, 30, 60))
           .value(),
       AffineTransformEq(AffineTransform::Scale(3, 2)));
   EXPECT_THAT(
-      AffineTransform::Find(Rect::FromCenterAndDimensions({10, 20}, 10, 30),
-                            Rect::FromCenterAndDimensions({30, 40}, 30, 60))
+      AffineTransform::Find(Box::FromCenterAndDimensions({10, 20}, 10, 30),
+                            Box::FromCenterAndDimensions({30, 40}, 30, 60))
           .value()
-          .Apply(Rect::FromCenterAndDimensions({10, 20}, 10, 30)),
-      ParallelogramNear(Parallelogram::FromRect(
-                            Rect::FromCenterAndDimensions({30, 40}, 30, 60)),
+          .Apply(Box::FromCenterAndDimensions({10, 20}, 10, 30)),
+      ParallelogramNear(Parallelogram::FromBox(
+                            Box::FromCenterAndDimensions({30, 40}, 30, 60)),
                         0.001f));
   // ScaleAboutPoint by 1 value
   EXPECT_THAT(
-      AffineTransform::Find(Rect::FromCenterAndDimensions({10, 20}, 10, 30),
-                            Rect::FromCenterAndDimensions({10, 20}, 5, 15))
+      AffineTransform::Find(Box::FromCenterAndDimensions({10, 20}, 10, 30),
+                            Box::FromCenterAndDimensions({10, 20}, 5, 15))
           .value(),
       AffineTransformEq(AffineTransform::ScaleAboutPoint(.5f, {10, 20})));
   EXPECT_THAT(
-      AffineTransform::Find(Rect::FromCenterAndDimensions({10, 20}, 10, 30),
-                            Rect::FromCenterAndDimensions({10, 20}, 5, 15))
+      AffineTransform::Find(Box::FromCenterAndDimensions({10, 20}, 10, 30),
+                            Box::FromCenterAndDimensions({10, 20}, 5, 15))
           .value()
-          .Apply(Rect::FromCenterAndDimensions({10, 20}, 10, 30)),
-      ParallelogramNear(Parallelogram::FromRect(
-                            Rect::FromCenterAndDimensions({10, 20}, 5, 15)),
-                        0.001f));
+          .Apply(Box::FromCenterAndDimensions({10, 20}, 10, 30)),
+      ParallelogramNear(
+          Parallelogram::FromBox(Box::FromCenterAndDimensions({10, 20}, 5, 15)),
+          0.001f));
   // ScaleAboutPoint by 2 values
   EXPECT_THAT(
-      AffineTransform::Find(Rect::FromCenterAndDimensions({10, 20}, 10, 30),
-                            Rect::FromCenterAndDimensions({10, 20}, 40, 180))
+      AffineTransform::Find(Box::FromCenterAndDimensions({10, 20}, 10, 30),
+                            Box::FromCenterAndDimensions({10, 20}, 40, 180))
           .value(),
       AffineTransformEq(AffineTransform::ScaleAboutPoint(4, 6, {10, 20})));
   EXPECT_THAT(
-      AffineTransform::Find(Rect::FromCenterAndDimensions({10, 20}, 10, 30),
-                            Rect::FromCenterAndDimensions({10, 20}, 40, 180))
+      AffineTransform::Find(Box::FromCenterAndDimensions({10, 20}, 10, 30),
+                            Box::FromCenterAndDimensions({10, 20}, 40, 180))
           .value()
-          .Apply(Rect::FromCenterAndDimensions({10, 20}, 10, 30)),
-      ParallelogramNear(Parallelogram::FromRect(
-                            Rect::FromCenterAndDimensions({10, 20}, 40, 180)),
+          .Apply(Box::FromCenterAndDimensions({10, 20}, 10, 30)),
+      ParallelogramNear(Parallelogram::FromBox(
+                            Box::FromCenterAndDimensions({10, 20}, 40, 180)),
                         0.001f));
 }
 

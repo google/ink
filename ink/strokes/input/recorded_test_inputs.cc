@@ -30,9 +30,9 @@
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
 #include "ink/geometry/affine_transform.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/envelope.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/storage/proto/incremental_stroke_inputs.pb.h"
 #include "ink/storage/stroke_input_batch.h"
 #include "ink/strokes/input/stroke_input.h"
@@ -46,7 +46,7 @@ const absl::string_view kRecordedInputsDirectory =
     "_main/ink/strokes/input/testdata/";
 
 // Gets the bounding box for both real and predicted input.
-Rect GetBoundingBox(
+Box GetBoundingBox(
     const std::vector<std::pair<StrokeInputBatch, StrokeInputBatch>>& batches) {
   Envelope envelope;
   for (const auto& [real, predicted] : batches) {
@@ -59,18 +59,18 @@ Rect GetBoundingBox(
   }
   ABSL_CHECK(!envelope.IsEmpty());
 
-  return *envelope.AsRect();
+  return *envelope.AsBox();
 }
 
 // Gets the bounding box for a single StrokeInputBatch.
-Rect GetBoundingBox(const StrokeInputBatch& batch) {
+Box GetBoundingBox(const StrokeInputBatch& batch) {
   Envelope envelope;
   for (StrokeInput input : batch) {
     envelope.Add(input.position);
   }
   ABSL_CHECK(!envelope.IsEmpty());
 
-  return *envelope.AsRect();
+  return *envelope.AsBox();
 }
 
 void ApplyAffineTransform(
@@ -83,17 +83,17 @@ void ApplyAffineTransform(
 }
 
 void BoundTestInputs(
-    const Rect& bounds,
+    const Box& bounds,
     std::vector<std::pair<StrokeInputBatch, StrokeInputBatch>>& batches) {
-  Rect raw_bounds = GetBoundingBox(batches);
+  Box raw_bounds = GetBoundingBox(batches);
   auto transform = AffineTransform::Find(raw_bounds, bounds);
   ABSL_CHECK(transform.has_value());
 
   ApplyAffineTransform(*transform, batches);
 }
 
-void BoundTestInputs(const Rect& bounds, StrokeInputBatch& batch) {
-  Rect raw_bounds = GetBoundingBox(batch);
+void BoundTestInputs(const Box& bounds, StrokeInputBatch& batch) {
+  Box raw_bounds = GetBoundingBox(batch);
   auto transform = AffineTransform::Find(raw_bounds, bounds);
   ABSL_CHECK(transform.has_value());
 
@@ -144,14 +144,14 @@ LoadRawIncrementalStrokeInputs(absl::string_view filename) {
 
 absl::StatusOr<std::vector<std::pair<StrokeInputBatch, StrokeInputBatch>>>
 LoadIncrementalStrokeInputs(absl::string_view filename,
-                            std::optional<Rect> bounds) {
+                            std::optional<Box> bounds) {
   ABSL_ASSIGN_OR_RETURN(auto batches, LoadRawIncrementalStrokeInputs(filename));
   if (bounds.has_value()) BoundTestInputs(*bounds, batches);
   return batches;
 }
 
 absl::StatusOr<StrokeInputBatch> LoadCompleteStrokeInputs(
-    absl::string_view filename, std::optional<Rect> bounds) {
+    absl::string_view filename, std::optional<Box> bounds) {
   ABSL_ASSIGN_OR_RETURN(auto batches, LoadRawIncrementalStrokeInputs(filename));
   ink::StrokeInputBatch batch = GetRealCombinedInputs(batches);
   if (bounds.has_value()) BoundTestInputs(*bounds, batch);

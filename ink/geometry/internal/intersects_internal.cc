@@ -16,9 +16,9 @@
 
 #include <optional>
 
+#include "ink/geometry/box.h"
 #include "ink/geometry/parallelogram.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
 #include "ink/geometry/vec.h"
@@ -37,7 +37,7 @@ bool IntersectsInternal(Point a, const Segment& b) {
   return projection.has_value() && *projection >= 0 && *projection <= 1;
 }
 bool IntersectsInternal(Point a, const Triangle& b) { return b.Contains(a); }
-bool IntersectsInternal(Point a, const Rect& b) { return b.Contains(a); }
+bool IntersectsInternal(Point a, const Box& b) { return b.Contains(a); }
 bool IntersectsInternal(Point a, const Parallelogram& b) {
   return b.Contains(a);
 }
@@ -106,23 +106,23 @@ bool IntersectsInternal(const Segment& a, const Triangle& b) {
   // not fully contain the Segment then there is no intersection.
   return false;
 }
-bool IntersectsInternal(const Segment& a, const Rect& b) {
+bool IntersectsInternal(const Segment& a, const Box& b) {
   // NOMUTANTS -- Reroute to a simpler function when the Segment is Point-like.
   if (a.start == a.end) return IntersectsInternal(a.start, b);
-  // NOMUTANTS -- Reroute to a simpler function when the rect is Point-like.
+  // NOMUTANTS -- Reroute to a simpler function when the box is Point-like.
   if (b.Width() == 0 && b.Height() == 0)
     return IntersectsInternal(b.Center(), a);
-  // No special casing for Segment-like rects because this is faster for the
+  // No special casing for Segment-like boxes because this is faster for the
   // majority of expected inputs.
 
-  // Check if the rect contains a Point from the Segment to verify that the
+  // Check if the box contains a Point from the Segment to verify that the
   // Segment is not fully contained.
   if (b.Contains(a.start)) return true;
-  // Check if any lines of the rect intersect the Segment.
+  // Check if any lines of the box intersect the Segment.
   for (int i = 0; i < 4; ++i) {
     if (IntersectsInternal(a, b.GetEdge(i))) return true;
   }
-  // If none of the rect's lines intersect the Segment and the rect does not
+  // If none of the box's lines intersect the Segment and the box does not
   // fully contain the Segment then there is no intersection.
   return false;
 }
@@ -176,13 +176,13 @@ bool IntersectsInternal(const Triangle& a, const Triangle& b) {
   // other then there is no intersection.
   return false;
 }
-bool IntersectsInternal(const Triangle& a, const Rect& b) {
+bool IntersectsInternal(const Triangle& a, const Box& b) {
   // NOMUTANTS -- Reroute to a simpler function when the Triangle is Point-like.
   if (a.p0 == a.p1 && a.p0 == a.p2) return IntersectsInternal(a.p0, b);
-  // NOMUTANTS -- Reroute to a simpler function when the rect is Point-like.
+  // NOMUTANTS -- Reroute to a simpler function when the box is Point-like.
   if (b.Width() == 0 && b.Height() == 0)
     return IntersectsInternal(b.Center(), a);
-  // No special casing for Segment-like Triangles and rects because this is
+  // No special casing for Segment-like Triangles and boxes because this is
   // faster for the majority of expected inputs.
 
   // Check if either shape contains a Point from the other to verify that
@@ -223,34 +223,34 @@ bool IntersectsInternal(const Triangle& a, const Parallelogram& b) {
   return false;
 }
 
-bool IntersectsInternal(const Rect& a, Point b) {
+bool IntersectsInternal(const Box& a, Point b) {
   return IntersectsInternal(b, a);
 }
-bool IntersectsInternal(const Rect& a, const Segment& b) {
+bool IntersectsInternal(const Box& a, const Segment& b) {
   return IntersectsInternal(b, a);
 }
-bool IntersectsInternal(const Rect& a, const Triangle& b) {
+bool IntersectsInternal(const Box& a, const Triangle& b) {
   return IntersectsInternal(b, a);
 }
-bool IntersectsInternal(const Rect& a, const Rect& b) {
-  // No special casing for Point-like rects because this is just as fast.
-  // No special casing for Segment-like rects because this is just as fast.
-  // Check if either rect is completely to the left or right of the other.
+bool IntersectsInternal(const Box& a, const Box& b) {
+  // No special casing for Point-like boxes because this is just as fast.
+  // No special casing for Segment-like boxes because this is just as fast.
+  // Check if either box is completely to the left or right of the other.
   if (a.XMin() > b.XMax() || b.XMin() > a.XMax()) return false;
-  // Check if either rect is completely above or below the other.
+  // Check if either box is completely above or below the other.
   if (a.YMin() > b.YMax() || b.YMin() > a.YMax()) return false;
   // If neither is true they must intersect.
   return true;
 }
-bool IntersectsInternal(const Rect& a, const Parallelogram& b) {
-  // NOMUTANTS -- Reroute to a simpler function when the rect is Point-like.
+bool IntersectsInternal(const Box& a, const Parallelogram& b) {
+  // NOMUTANTS -- Reroute to a simpler function when the box is Point-like.
   if (a.Width() == 0 && a.Height() == 0)
     return IntersectsInternal(a.Center(), b);
   // NOMUTANTS -- Reroute to a simpler function when the Parallelogram is
   // Point-like.
   if (b.Width() == 0 && b.Height() == 0)
     return IntersectsInternal(b.Center(), a);
-  // No special casing for Segment-like rects and Parallelograms because this is
+  // No special casing for Segment-like boxes and Parallelograms because this is
   // faster for the majority of expected inputs.
 
   // Check if either shape contains a Point from the other to verify that
@@ -276,7 +276,7 @@ bool IntersectsInternal(const Parallelogram& a, const Segment& b) {
 bool IntersectsInternal(const Parallelogram& a, const Triangle& b) {
   return IntersectsInternal(b, a);
 }
-bool IntersectsInternal(const Parallelogram& a, const Rect& b) {
+bool IntersectsInternal(const Parallelogram& a, const Box& b) {
   return IntersectsInternal(b, a);
 }
 bool IntersectsInternal(const Parallelogram& a, const Parallelogram& b) {

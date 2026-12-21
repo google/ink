@@ -18,7 +18,7 @@
 #include <cstddef>
 
 #include "fuzztest/fuzztest.h"
-#include "ink/geometry/rect.h"
+#include "ink/geometry/box.h"
 #include "ink/strokes/input/stroke_input.h"
 #include "ink/strokes/input/stroke_input_batch.h"
 
@@ -39,8 +39,8 @@ fuzztest::Domain<StrokeInputBatch> ArbitraryStrokeInputBatch();
 fuzztest::Domain<StrokeInputBatch> StrokeInputBatchWithMinSize(size_t min_size);
 
 // The domain of StrokeInputBatches whose input positions are all within the
-// given rectangle.
-fuzztest::Domain<StrokeInputBatch> StrokeInputBatchInRect(Rect rect);
+// given bounding box.
+fuzztest::Domain<StrokeInputBatch> StrokeInputBatchInBox(Box box);
 
 }  // namespace ink
 

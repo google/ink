@@ -34,6 +34,7 @@
 #include "absl/synchronization/mutex.h"
 #include "absl/types/span.h"
 #include "ink/geometry/affine_transform.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/envelope.h"
 #include "ink/geometry/internal/algorithms.h"
 #include "ink/geometry/internal/intersects_internal.h"
@@ -46,7 +47,6 @@
 #include "ink/geometry/mutable_mesh.h"
 #include "ink/geometry/parallelogram.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
 
@@ -316,8 +316,8 @@ void VisitIntersectedTrianglesHelper(
     absl::FunctionRef<PartitionedMesh::FlowControl(TriangleIndexPair)> visitor,
     const AffineTransform& query_to_this, absl::Span<const Mesh> meshes,
     const RTree& rtree) {
-  // This is an `auto` instead of `QueryType` because the `Rect` overload of
-  // `AffineTransform::Apply` returns a `Parallelogram`, not a `Rect`.
+  // This is an `auto` instead of `QueryType` because the `Box` overload of
+  // `AffineTransform::Apply` returns a `Parallelogram`, not a `Box`.
   auto transformed_query = query_to_this.Apply(query);
   auto visitor_wrapper = [transformed_query, visitor,
                           &meshes](TriangleIndexPair index) {
@@ -328,7 +328,7 @@ void VisitIntersectedTrianglesHelper(
     }
     return visitor(index) == PartitionedMesh::FlowControl::kContinue;
   };
-  rtree.VisitIntersectedElements(*Envelope(transformed_query).AsRect(),
+  rtree.VisitIntersectedElements(*Envelope(transformed_query).AsBox(),
                                  visitor_wrapper);
 }
 
@@ -364,8 +364,7 @@ void PartitionedMesh::VisitIntersectedTriangles(
 }
 
 void PartitionedMesh::VisitIntersectedTriangles(
-    const Rect& query,
-    absl::FunctionRef<FlowControl(TriangleIndexPair)> visitor,
+    const Box& query, absl::FunctionRef<FlowControl(TriangleIndexPair)> visitor,
     const AffineTransform& query_to_this) const {
   if (Meshes().empty()) return;
 
@@ -397,8 +396,8 @@ void VisitIntersectedTrianglesWithPartitionedMeshWithInvertibleTransform(
   // To find the intersected triangles, we'll first find all triangles that
   // intersect the bounds of `query`, and then test those triangles to see if
   // they actually intersect `query` itself and not just its bounds.
-  Rect query_bounds =
-      *Envelope(query_to_target.Apply(*query.Bounds().AsRect())).AsRect();
+  Box query_bounds =
+      *Envelope(query_to_target.Apply(*query.Bounds().AsBox())).AsBox();
 
   auto visitor_wrapper = [&meshes, &query, &target_to_query,
                           visitor](TriangleIndexPair index) {
@@ -451,7 +450,7 @@ void PartitionedMesh::VisitIntersectedTriangles(
     // Since `query_to_this` is not invertible, it must collapse `query` to
     // either a segment or a point.
     Segment collapsed_query = geometry_internal::CalculateCollapsedSegment(
-        query.Meshes(), *query.Bounds().AsRect(), query_to_this);
+        query.Meshes(), *query.Bounds().AsBox(), query_to_this);
 
     VisitIntersectedTriangles(collapsed_query, visitor);
   }
@@ -489,7 +488,7 @@ float PartitionedMesh::Coverage(const Triangle& query,
                          data_->TotalAbsoluteArea());
 }
 
-float PartitionedMesh::Coverage(const Rect& query,
+float PartitionedMesh::Coverage(const Box& query,
                                 const AffineTransform& query_to_this) const {
   if (Meshes().empty()) return 0;
   return ComputeCoverage(query, query_to_this, *this,
@@ -548,7 +547,7 @@ bool PartitionedMesh::CoverageIsGreaterThan(
 }
 
 bool PartitionedMesh::CoverageIsGreaterThan(
-    const Rect& query, float coverage_threshold,
+    const Box& query, float coverage_threshold,
     const AffineTransform& query_to_this) const {
   if (Meshes().empty()) return false;
   return CoverageIsGreaterThanHelper(query, query_to_this, *this,
@@ -611,7 +610,7 @@ const RTree& PartitionedMesh::Data::SpatialIndex() const {
   // in this `PartitionedMesh`'s meshes.
   auto bounds_func = [&meshes = meshes_](TriangleIndexPair idx) {
     return *Envelope(meshes[idx.mesh_index].GetTriangle(idx.triangle_index))
-                .AsRect();
+                .AsBox();
   };
   rtree_ = std::make_unique<RTree>(n_tris, triangle_index_pair_generator,
                                    bounds_func);

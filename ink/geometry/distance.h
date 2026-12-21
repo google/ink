@@ -17,10 +17,10 @@
 
 #include <algorithm>
 
+#include "ink/geometry/box.h"
 #include "ink/geometry/intersects.h"
 #include "ink/geometry/parallelogram.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
 
@@ -35,31 +35,31 @@ namespace ink {
 float Distance(Point a, Point b);
 float Distance(Point point, const Segment& segment);
 float Distance(Point point, const Triangle& triangle);
-float Distance(Point point, const Rect& rect);
+float Distance(Point point, const Box& box);
 float Distance(Point point, const Parallelogram& parallelogram);
 
 float Distance(const Segment& segment, Point point);
 float Distance(const Segment& a, const Segment& b);
 float Distance(const Segment& segment, const Triangle& triangle);
-float Distance(const Segment& segment, const Rect& rect);
+float Distance(const Segment& segment, const Box& box);
 float Distance(const Segment& segment, const Parallelogram& parallelogram);
 
 float Distance(const Triangle& triangle, Point point);
 float Distance(const Triangle& triangle, const Segment& segment);
 float Distance(const Triangle& a, const Triangle& b);
-float Distance(const Triangle& triangle, const Rect& rect);
+float Distance(const Triangle& triangle, const Box& box);
 float Distance(const Triangle& triangle, const Parallelogram& parallelogram);
 
-float Distance(const Rect& rect, Point point);
-float Distance(const Rect& rect, const Segment& segment);
-float Distance(const Rect& rect, const Triangle& triangle);
-float Distance(const Rect& a, const Rect& b);
-float Distance(const Rect& rect, const Parallelogram& parallelogram);
+float Distance(const Box& box, Point point);
+float Distance(const Box& box, const Segment& segment);
+float Distance(const Box& box, const Triangle& triangle);
+float Distance(const Box& a, const Box& b);
+float Distance(const Box& box, const Parallelogram& parallelogram);
 
 float Distance(const Parallelogram& parallelogram, Point point);
 float Distance(const Parallelogram& parallelogram, const Segment& segment);
 float Distance(const Parallelogram& parallelogram, const Triangle& triangle);
-float Distance(const Parallelogram& parallelogram, const Rect& rect);
+float Distance(const Parallelogram& parallelogram, const Box& box);
 float Distance(const Parallelogram& a, const Parallelogram& b);
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -98,14 +98,14 @@ inline float Distance(const Triangle& triangle, Point point) {
 inline float Distance(const Triangle& triangle, const Segment& segment) {
   return Distance(segment, triangle);
 }
-inline float Distance(const Rect& rect, Point point) {
-  return Distance(point, rect);
+inline float Distance(const Box& box, Point point) {
+  return Distance(point, box);
 }
-inline float Distance(const Rect& rect, const Segment& segment) {
-  return Distance(segment, rect);
+inline float Distance(const Box& box, const Segment& segment) {
+  return Distance(segment, box);
 }
-inline float Distance(const Rect& rect, const Triangle& triangle) {
-  return Distance(triangle, rect);
+inline float Distance(const Box& box, const Triangle& triangle) {
+  return Distance(triangle, box);
 }
 inline float Distance(const Parallelogram& parallelogram, Point point) {
   return Distance(point, parallelogram);
@@ -118,8 +118,8 @@ inline float Distance(const Parallelogram& parallelogram,
                       const Triangle& triangle) {
   return Distance(triangle, parallelogram);
 }
-inline float Distance(const Parallelogram& parallelogram, const Rect& rect) {
-  return Distance(rect, parallelogram);
+inline float Distance(const Parallelogram& parallelogram, const Box& box) {
+  return Distance(box, parallelogram);
 }
 
 }  // namespace ink

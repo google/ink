@@ -19,9 +19,9 @@
 #include <string>
 
 #include "ink/geometry/angle.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/parallelogram.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
 #include "ink/geometry/vec.h"
@@ -177,12 +177,12 @@ class AffineTransform {
   Triangle Apply(const Triangle& t) const;
   Parallelogram Apply(const Parallelogram& p) const;
 
-  // Returns a copy of the Rect with the transformation applied. Note
+  // Returns a copy of the Box with the transformation applied. Note
   // that, since AffineTransform allows for rotation and skew, the
   // result is not necessarily an axis-aligned rectangle.
-  // If you want an axis-aligned rect, you must get the envelope of the
+  // If you want an axis-aligned box, you must get the envelope of the
   // returned Parallelogram.
-  Parallelogram Apply(const Rect& r) const;
+  Parallelogram Apply(const Box& r) const;
 
   // These convenience methods return an isotropic transformation that, if
   // applied to `from`, results in `to`. Returns std::nullopt if a transform
@@ -196,9 +196,9 @@ class AffineTransform {
   // it has an area of zero.
   static std::optional<AffineTransform> Find(const Triangle& from,
                                              const Triangle& to);
-  // A Transform cannot be found when the "from" rect is degenerate, meaning it
+  // A Transform cannot be found when the "from" box is degenerate, meaning it
   // has an area of zero.
-  static std::optional<AffineTransform> Find(const Rect& from, const Rect& to);
+  static std::optional<AffineTransform> Find(const Box& from, const Box& to);
   // A Transform cannot be found when the "from" Parallelogram is degenerate,
   // meaning it has an area of zero.
   static std::optional<AffineTransform> Find(const Parallelogram& from,

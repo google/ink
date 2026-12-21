@@ -17,12 +17,12 @@
 #include <optional>
 
 #include "ink/geometry/affine_transform.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/internal/algorithms.h"
 #include "ink/geometry/mesh_index_types.h"
 #include "ink/geometry/parallelogram.h"
 #include "ink/geometry/partitioned_mesh.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
 
@@ -45,10 +45,10 @@ bool IntersectsPartitionedMesh(const PartitionedMesh& a,
     // The transform is invertible, so we can simply transform `b` to `a`'s
     // coordinate space.
 
-    // This is an `auto` instead of `ObjectType` because the `Rect` overload of
-    // `AffineTransform::Apply` returns a `Parallelogram`, not a `Rect`.
+    // This is an `auto` instead of `ObjectType` because the `Box` overload of
+    // `AffineTransform::Apply` returns a `Parallelogram`, not a `Box`.
     auto transformed_b = inverse_a_transform->Apply(b);
-    if (!Intersects(*a.Bounds().AsRect(), transformed_b)) return false;
+    if (!Intersects(*a.Bounds().AsBox(), transformed_b)) return false;
     bool found_intersection = false;
     a.VisitIntersectedTriangles(transformed_b,
                                 [&found_intersection](const TriangleIndexPair) {
@@ -60,7 +60,7 @@ bool IntersectsPartitionedMesh(const PartitionedMesh& a,
     // A non-invertible transform collapses the `PartitionedMesh` to a
     // `Segment`, so we can defer to the `Segment` overload of `Intersects`.
     Segment collapsed_shape = geometry_internal::CalculateCollapsedSegment(
-        a.Meshes(), *a.Bounds().AsRect(), a_to_b_transform);
+        a.Meshes(), *a.Bounds().AsBox(), a_to_b_transform);
     return Intersects(collapsed_shape, b);
   }
 }
@@ -80,7 +80,7 @@ bool Intersects(const PartitionedMesh& a,
   return IntersectsPartitionedMesh(a, a_to_b_transform, b);
 }
 bool Intersects(const PartitionedMesh& a,
-                const AffineTransform& a_to_b_transform, const Rect& b) {
+                const AffineTransform& a_to_b_transform, const Box& b) {
   return IntersectsPartitionedMesh(a, a_to_b_transform, b);
 }
 bool Intersects(const PartitionedMesh& a,
@@ -104,8 +104,8 @@ std::optional<bool> TryOneWayPartitionedMeshToPartitionedMeshIntersects(
 
   AffineTransform lhs_to_rhs_transform = *inverse_rhs_transform * lhs_transform;
   if (lhs_to_rhs_transform.Inverse().has_value() &&
-      !Intersects(*rhs.Bounds().AsRect(),
-                  lhs_to_rhs_transform.Apply(*lhs.Bounds().AsRect()))) {
+      !Intersects(*rhs.Bounds().AsBox(),
+                  lhs_to_rhs_transform.Apply(*lhs.Bounds().AsBox()))) {
     return false;
   }
 
@@ -146,9 +146,9 @@ bool Intersects(const PartitionedMesh& a,
   // in the space we're testing in; collapse the shapes and defer to the
   // `Segment` against `Segment` overload.
   Segment collapsed_a = geometry_internal::CalculateCollapsedSegment(
-      a.Meshes(), *a.Bounds().AsRect(), a_to_common_transform);
+      a.Meshes(), *a.Bounds().AsBox(), a_to_common_transform);
   Segment collapsed_b = geometry_internal::CalculateCollapsedSegment(
-      b.Meshes(), *b.Bounds().AsRect(), b_to_common_transform);
+      b.Meshes(), *b.Bounds().AsBox(), b_to_common_transform);
   return Intersects(collapsed_a, collapsed_b);
 }
 

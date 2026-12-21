@@ -25,12 +25,12 @@
 #include "absl/types/span.h"
 #include "ink/geometry/affine_transform.h"
 #include "ink/geometry/angle.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/envelope.h"
 #include "ink/geometry/mesh.h"
 #include "ink/geometry/mesh_test_helpers.h"
 #include "ink/geometry/mutable_mesh.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
 #include "ink/geometry/type_matchers.h"
@@ -118,9 +118,8 @@ TEST(CalculateEnvelopeTest, NonEmptyMesh) {
   mesh.AppendVertex({3, -4});
   mesh.AppendVertex({-5, 0});
   mesh.AppendVertex({7, -1});
-  EXPECT_THAT(
-      CalculateEnvelope(mesh).AsRect(),
-      Optional(RectNear(Rect::FromTwoPoints({-5, -4}, {7, 2}), 0.0001)));
+  EXPECT_THAT(CalculateEnvelope(mesh).AsBox(),
+              Optional(BoxNear(Box::FromTwoPoints({-5, -4}, {7, 2}), 0.0001)));
 }
 
 TEST(VectorFromPointToSegmentProjectionTest, PointAwayFromDegenerateSegment) {
@@ -438,13 +437,13 @@ TEST(CalculateCollapsedSegmentTest, CollapseToPointSingleMesh) {
 
   // This transform collapses everything to the point (-1, 2).
   EXPECT_THAT(
-      CalculateCollapsedSegment({star_mesh}, *star_mesh.Bounds().AsRect(),
+      CalculateCollapsedSegment({star_mesh}, *star_mesh.Bounds().AsBox(),
 
                                 AffineTransform{0, 0, -1, 0, 0, 2}),
       SegmentEq({{-1, 2}, {-1, 2}}));
   // This transform collapses everything to the point (2, -0.5);
   EXPECT_THAT(
-      CalculateCollapsedSegment({line_mesh}, *line_mesh.Bounds().AsRect(),
+      CalculateCollapsedSegment({line_mesh}, *line_mesh.Bounds().AsBox(),
                                 AffineTransform{0, 0, 2, 0, 0, -0.5}),
       SegmentEq({{2, -0.5}, {2, -0.5}}));
 }
@@ -463,11 +462,11 @@ TEST(CalculateCollapsedSegmentTest, CollapseToPointMultipleMeshes) {
   bounds.Add(meshes[1].Bounds());
 
   // This transform collapses everything to the point (3, 4).
-  EXPECT_THAT(CalculateCollapsedSegment(meshes, *bounds.AsRect(),
+  EXPECT_THAT(CalculateCollapsedSegment(meshes, *bounds.AsBox(),
                                         AffineTransform{0, 0, 3, 0, 0, 4}),
               SegmentEq({{3, 4}, {3, 4}}));
   // This transform collapses everything to the point (-10, 5);
-  EXPECT_THAT(CalculateCollapsedSegment(meshes, *bounds.AsRect(),
+  EXPECT_THAT(CalculateCollapsedSegment(meshes, *bounds.AsBox(),
                                         AffineTransform{0, 0, -10, 0, 0, 5}),
               SegmentEq({{-10, 5}, {-10, 5}}));
 }
@@ -486,20 +485,20 @@ TEST(CalculateCollapsedSegmentTest, CollapseToSegmentSingleMesh) {
 
   // This transform collapses everything to the line y = 2x.
   EXPECT_THAT(
-      CalculateCollapsedSegment({star_mesh}, *star_mesh.Bounds().AsRect(),
+      CalculateCollapsedSegment({star_mesh}, *star_mesh.Bounds().AsBox(),
                                 AffineTransform{1, 1, 0, 2, 2, 0}),
       SegmentNear({{-1.366, -2.732}, {1.366, 2.732}}, 1e-3));
   EXPECT_THAT(
-      CalculateCollapsedSegment({line_mesh}, *line_mesh.Bounds().AsRect(),
+      CalculateCollapsedSegment({line_mesh}, *line_mesh.Bounds().AsBox(),
                                 AffineTransform{1, 1, 0, 2, 2, 0}),
       SegmentEq({{0, 0}, {4, 8}}));
   // This transform collapses the everything to the line y = (x - 10) / 3.
   EXPECT_THAT(
-      CalculateCollapsedSegment({star_mesh}, *star_mesh.Bounds().AsRect(),
+      CalculateCollapsedSegment({star_mesh}, *star_mesh.Bounds().AsBox(),
                                 AffineTransform{1.5, 1.5, 1, .5, .5, -3}),
       SegmentNear({{-1.049, -3.683}, {3.049, -2.317}}, 1e-3));
   EXPECT_THAT(
-      CalculateCollapsedSegment({line_mesh}, *line_mesh.Bounds().AsRect(),
+      CalculateCollapsedSegment({line_mesh}, *line_mesh.Bounds().AsBox(),
                                 AffineTransform{1.5, 1.5, 1, .5, .5, -3}),
       SegmentEq({{1, -3}, {7, -1}}));
 }
@@ -519,11 +518,11 @@ TEST(CalculateCollapsedSegmentTest, CollapseToSegmentMultipleMeshes) {
 
   // This transform collapses everything to the line y = 1.5x + 1.
   EXPECT_THAT(
-      CalculateCollapsedSegment(meshes, *bounds.AsRect(),
+      CalculateCollapsedSegment(meshes, *bounds.AsBox(),
                                 AffineTransform{.8, .8, 0, 1.2, 1.2, 1}),
       SegmentNear({{-1.093, -0.639}, {3.2, 5.8}}, 1e-3));
   // This transform collapses everything to the line x = 5.
-  EXPECT_THAT(CalculateCollapsedSegment(meshes, *bounds.AsRect(),
+  EXPECT_THAT(CalculateCollapsedSegment(meshes, *bounds.AsBox(),
                                         AffineTransform{0, 0, 5, 1, 1, 0}),
               SegmentNear({{5, -1.366}, {5, 4}}, 1e-3));
 }

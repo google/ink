@@ -18,8 +18,8 @@
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/envelope.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/type_matchers.h"
 #include "ink/strokes/input/stroke_input.h"
 #include "ink/strokes/input/stroke_input_batch.h"
@@ -39,7 +39,7 @@ Envelope CalculateEnvelope(const StrokeInputBatch& batch) {
 }
 
 TEST(InputGeneratorsTest, CompleteLissajousCurveRespectsDuration) {
-  Rect bounds = Rect::FromTwoPoints({0, 0}, {1, 1});
+  Box bounds = Box::FromTwoPoints({0, 0}, {1, 1});
 
   EXPECT_FLOAT_EQ(MakeCompleteLissajousCurveInputs(
                       bounds, {.full_stroke_duration = Duration32::Zero()})
@@ -55,41 +55,40 @@ TEST(InputGeneratorsTest, CompleteLissajousCurveRespectsDuration) {
 }
 
 TEST(InputGeneratorsTest, CompleteLissajousCurveRespectsBounds) {
-  Rect bounds = Rect::FromTwoPoints({0, 1}, {2, 3});
+  Box bounds = Box::FromTwoPoints({0, 1}, {2, 3});
   EXPECT_THAT(
-      CalculateEnvelope(MakeCompleteLissajousCurveInputs(bounds)).AsRect(),
-      Optional(RectNear(bounds, 0.001f)));
+      CalculateEnvelope(MakeCompleteLissajousCurveInputs(bounds)).AsBox(),
+      Optional(BoxNear(bounds, 0.001f)));
 
-  bounds = Rect::FromTwoPoints({2, 1}, {2, 3});
+  bounds = Box::FromTwoPoints({2, 1}, {2, 3});
   EXPECT_THAT(
-      CalculateEnvelope(MakeCompleteLissajousCurveInputs(bounds)).AsRect(),
-      Optional(RectNear(bounds, 0.001f)));
+      CalculateEnvelope(MakeCompleteLissajousCurveInputs(bounds)).AsBox(),
+      Optional(BoxNear(bounds, 0.001f)));
 
-  bounds = Rect::FromTwoPoints({0, 3}, {2, 3});
+  bounds = Box::FromTwoPoints({0, 3}, {2, 3});
   EXPECT_THAT(
-      CalculateEnvelope(MakeCompleteLissajousCurveInputs(bounds)).AsRect(),
-      Optional(RectNear(bounds, 0.001f)));
+      CalculateEnvelope(MakeCompleteLissajousCurveInputs(bounds)).AsBox(),
+      Optional(BoxNear(bounds, 0.001f)));
 
-  bounds = Rect::FromTwoPoints({3, 3}, {3, 3});
+  bounds = Box::FromTwoPoints({3, 3}, {3, 3});
   EXPECT_THAT(
-      CalculateEnvelope(MakeCompleteLissajousCurveInputs(bounds)).AsRect(),
-      Optional(RectNear(bounds, 0.001f)));
+      CalculateEnvelope(MakeCompleteLissajousCurveInputs(bounds)).AsBox(),
+      Optional(BoxNear(bounds, 0.001f)));
 }
 
 TEST(InputGeneratorsDeathTest, CompleteLissajousCurveInfiniteDuration) {
   EXPECT_DEATH_IF_SUPPORTED(
       MakeCompleteLissajousCurveInputs(
-          Rect::FromTwoPoints({0, 0}, {1, 1}),
+          Box::FromTwoPoints({0, 0}, {1, 1}),
           {.full_stroke_duration = Duration32::Infinite()}),
       "");
 }
 
 TEST(InputGeneratorsDeathTest, CompleteLissajousCurveInfiniteBounds) {
   constexpr float kInf = std::numeric_limits<float>::infinity();
-  EXPECT_DEATH_IF_SUPPORTED(
-      MakeCompleteLissajousCurveInputs(
-          Rect::FromTwoPoints({-kInf, -kInf}, {kInf, kInf})),
-      "");
+  EXPECT_DEATH_IF_SUPPORTED(MakeCompleteLissajousCurveInputs(Box::FromTwoPoints(
+                                {-kInf, -kInf}, {kInf, kInf})),
+                            "");
 }
 
 }  // namespace

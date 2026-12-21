@@ -17,9 +17,9 @@
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include "ink/geometry/box.h"
 #include "ink/geometry/mutable_mesh.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/rect.h"
 #include "ink/geometry/type_matchers.h"
 #include "ink/strokes/internal/brush_tip_extruder/geometry.h"
 #include "ink/strokes/internal/brush_tip_extruder/mutable_mesh_view.h"
@@ -107,7 +107,7 @@ TEST_F(GeometryVertexLabelTest, WithoutSelfIntersections) {
   geometry_.ResetMutationTracking();
   geometry_.AddExtrusionBreak();
   EXPECT_THAT(geometry_.CalculateVisuallyUpdatedRegion(),
-              EnvelopeEq(Rect::FromTwoPoints({0, 1}, {1, 3})));
+              EnvelopeEq(Box::FromTwoPoints({0, 1}, {1, 3})));
 
   EXPECT_THAT(GetSideLabelCategories(geometry_.LeftSide()),
               Each(Eq(StrokeVertex::SideCategory::kExteriorLeft)));
@@ -166,7 +166,7 @@ TEST_F(GeometryVertexLabelTest, WithoutSelfIntersections) {
   geometry_.ResetMutationTracking();
   geometry_.AddExtrusionBreak();
   EXPECT_THAT(geometry_.CalculateVisuallyUpdatedRegion(),
-              EnvelopeEq(Rect::FromTwoPoints({5, 5}, {6, 7})));
+              EnvelopeEq(Box::FromTwoPoints({5, 5}, {6, 7})));
 
   EXPECT_THAT(GetSideLabelCategories(geometry_.LeftSide()),
               Each(Eq(StrokeVertex::SideCategory::kExteriorLeft)));
