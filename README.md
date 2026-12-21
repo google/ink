@@ -63,8 +63,9 @@ structure is:
 
 *   `color`: Color spaces, encoding, and format conversion.
 *   `types`: Utility types; time, units, constants, small arrays.
-*   `geometry`: Geometric types (point, segment, triangle, rect, quad), meshes,
-    transforms, utility functions, and algorithms (intersection, envelope).
+*   `geometry`: Geometric types (point, segment, triangle, rect, parallelogram),
+    meshes, transforms, utility functions, and algorithms (intersection,
+    envelope).
 *   `brush`: Defines stroke styles and behaviors.
 *   `strokes`: The primary `Stroke` data type and `InProgressStroke` builder.
 *   `rendering`: Rendering utilities and backends for strokes, supporting

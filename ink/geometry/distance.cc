@@ -17,8 +17,8 @@
 #include <algorithm>
 
 #include "ink/geometry/intersects.h"
+#include "ink/geometry/parallelogram.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/quad.h"
 #include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
@@ -61,21 +61,25 @@ float Distance(Point point, const Rect& rect) {
        Distance(point, rect.GetEdge(2)), Distance(point, rect.GetEdge(3))});
 }
 
-float Distance(Point point, const Quad& quad) {
-  // NOMUTANTS -- Reroute to a simpler function when the quad is point-like.
-  if (quad.Width() == 0 && quad.Height() == 0)
-    return Distance(quad.Center(), point);
+float Distance(Point point, const Parallelogram& parallelogram) {
+  // NOMUTANTS -- Reroute to a simpler function when the parallelogram is
+  // point-like.
+  if (parallelogram.Width() == 0 && parallelogram.Height() == 0)
+    return Distance(parallelogram.Center(), point);
 
-  // If the point and the quad intersect then the distance between them is 0.
-  if (Intersects(point, quad)) {
+  // If the point and the parallelogram intersect then the distance between them
+  // is 0.
+  if (Intersects(point, parallelogram)) {
     return 0.0f;
   }
 
-  // If the point and quad do not intersect then the minimum distance will be
-  // the shortest distance from the point to one of the quad's edges.
-  return std::min(
-      {Distance(point, quad.GetEdge(0)), Distance(point, quad.GetEdge(1)),
-       Distance(point, quad.GetEdge(2)), Distance(point, quad.GetEdge(3))});
+  // If the point and parallelogram do not intersect then the minimum distance
+  // will be the shortest distance from the point to one of the parallelogram's
+  // edges.
+  return std::min({Distance(point, parallelogram.GetEdge(0)),
+                   Distance(point, parallelogram.GetEdge(1)),
+                   Distance(point, parallelogram.GetEdge(2)),
+                   Distance(point, parallelogram.GetEdge(3))});
 }
 
 float Distance(const Segment& segment, const Triangle& triangle) {
@@ -124,27 +128,30 @@ float Distance(const Segment& segment, const Rect& rect) {
        Distance(segment, rect.GetEdge(2)), Distance(segment, rect.GetEdge(3))});
 }
 
-float Distance(const Segment& segment, const Quad& quad) {
-  // If the Segment is point-like, defer to Point-to-Quad distance.
+float Distance(const Segment& segment, const Parallelogram& parallelogram) {
+  // If the Segment is point-like, defer to Point-to-Parallelogram distance.
   // NOMUTANTS -- This produces the same result, but is slightly faster.
-  if (segment.start == segment.end) return Distance(segment.start, quad);
+  if (segment.start == segment.end)
+    return Distance(segment.start, parallelogram);
 
-  // If the Quad is point-like, defer to Point-to-Segment distance.
+  // If the Parallelogram is point-like, defer to Point-to-Segment distance.
   // NOMUTANTS -- This produces the same result, but is slightly faster.
-  if (quad.Width() == 0 && quad.Height() == 0) {
-    return Distance(quad.Center(), segment);
+  if (parallelogram.Width() == 0 && parallelogram.Height() == 0) {
+    return Distance(parallelogram.Center(), segment);
   }
 
-  // If the Segment and Quad intersect then the distance between them is 0.
-  if (Intersects(segment, quad)) {
+  // If the Segment and Parallelogram intersect then the distance between them
+  // is 0.
+  if (Intersects(segment, parallelogram)) {
     return 0.0f;
   }
 
-  // If the Segment and Quad do not intersect then the distance will be the
-  // minimum distance from the Segment to any of the Quad's edges.
-  return std::min(
-      {Distance(segment, quad.GetEdge(0)), Distance(segment, quad.GetEdge(1)),
-       Distance(segment, quad.GetEdge(2)), Distance(segment, quad.GetEdge(3))});
+  // If the Segment and Parallelogram do not intersect then the distance will be
+  // the minimum distance from the Segment to any of the Parallelogram's edges.
+  return std::min({Distance(segment, parallelogram.GetEdge(0)),
+                   Distance(segment, parallelogram.GetEdge(1)),
+                   Distance(segment, parallelogram.GetEdge(2)),
+                   Distance(segment, parallelogram.GetEdge(3))});
 }
 
 float Distance(const Triangle& a, const Triangle& b) {
@@ -194,29 +201,31 @@ float Distance(const Triangle& triangle, const Rect& rect) {
                    Distance(triangle.GetEdge(2), rect)});
 }
 
-float Distance(const Triangle& triangle, const Quad& quad) {
-  // If the Triangle is point-like, defer to Point-to-Quad distance.
+float Distance(const Triangle& triangle, const Parallelogram& parallelogram) {
+  // If the Triangle is point-like, defer to Point-to-Parallelogram distance.
   // NOMUTANTS -- This produces the same result, but is slightly faster.
   if (triangle.p0 == triangle.p1 && triangle.p1 == triangle.p2) {
-    return Distance(triangle.p0, quad);
+    return Distance(triangle.p0, parallelogram);
   }
 
-  // If the Quad is point-like, defer to Point-to-Triangle distance.
+  // If the Parallelogram is point-like, defer to Point-to-Triangle distance.
   // NOMUTANTS -- This produces the same result, but is slightly faster.
-  if (quad.Width() == 0 && quad.Height() == 0) {
-    return Distance(quad.Center(), triangle);
+  if (parallelogram.Width() == 0 && parallelogram.Height() == 0) {
+    return Distance(parallelogram.Center(), triangle);
   }
 
-  // If the Triangle and Quad intersect then the distance between them is 0.
-  if (Intersects(triangle, quad)) {
+  // If the Triangle and Parallelogram intersect then the distance between them
+  // is 0.
+  if (Intersects(triangle, parallelogram)) {
     return 0.0f;
   }
 
-  // If the Triangle and Quad do not intersect then the distance will be the
-  // minimum distance from one of the edges of the Triangle to the Quad.
-  return std::min({Distance(triangle.GetEdge(0), quad),
-                   Distance(triangle.GetEdge(1), quad),
-                   Distance(triangle.GetEdge(2), quad)});
+  // If the Triangle and Parallelogram do not intersect then the distance will
+  // be the minimum distance from one of the edges of the Triangle to the
+  // Parallelogram.
+  return std::min({Distance(triangle.GetEdge(0), parallelogram),
+                   Distance(triangle.GetEdge(1), parallelogram),
+                   Distance(triangle.GetEdge(2), parallelogram)});
 }
 
 float Distance(const Rect& a, const Rect& b) {
@@ -241,34 +250,38 @@ float Distance(const Rect& a, const Rect& b) {
                    Distance(a.GetEdge(2), b), Distance(a.GetEdge(3), b)});
 }
 
-float Distance(const Rect& rect, const Quad& quad) {
-  // If the Rect is point-like, defer to Point-to-Quad distance.
+float Distance(const Rect& rect, const Parallelogram& parallelogram) {
+  // If the Rect is point-like, defer to Point-to-Parallelogram distance.
   // NOMUTANTS -- This produces the same result, but is slightly faster.
   if (rect.Width() == 0 && rect.Height() == 0) {
-    return Distance(rect.Center(), quad);
+    return Distance(rect.Center(), parallelogram);
   }
 
-  // If the Quad is point-like, defer to Point-to-Rect distance.
+  // If the Parallelogram is point-like, defer to Point-to-Rect distance.
   // NOMUTANTS -- This produces the same result, but is slightly faster.
-  if (quad.Width() == 0 && quad.Height() == 0) {
-    return Distance(quad.Center(), rect);
+  if (parallelogram.Width() == 0 && parallelogram.Height() == 0) {
+    return Distance(parallelogram.Center(), rect);
   }
 
-  // If the Rect and Quad intersect then the distance between them is 0.
-  if (Intersects(rect, quad)) {
+  // If the Rect and Parallelogram intersect then the distance between them is
+  // 0.
+  if (Intersects(rect, parallelogram)) {
     return 0.0f;
   }
 
-  // If the Rect and Quad do not intersect then the distance will be the
-  // minimum distance from one of the edges of the Rect to the Quad.
-  return std::min(
-      {Distance(rect.GetEdge(0), quad), Distance(rect.GetEdge(1), quad),
-       Distance(rect.GetEdge(2), quad), Distance(rect.GetEdge(3), quad)});
+  // If the Rect and Parallelogram do not intersect then the distance will be
+  // the minimum distance from one of the edges of the Rect to the
+  // Parallelogram.
+  return std::min({Distance(rect.GetEdge(0), parallelogram),
+                   Distance(rect.GetEdge(1), parallelogram),
+                   Distance(rect.GetEdge(2), parallelogram),
+                   Distance(rect.GetEdge(3), parallelogram)});
 }
 
-float Distance(const Quad& a, const Quad& b) {
-  // If either Quad is point-like, defer to Point-to-Quad distance.
-  // NOMUTANTS -- This produces the same result, but is slightly faster.
+float Distance(const Parallelogram& a, const Parallelogram& b) {
+  // If either Parallelogram is point-like, defer to Point-to-Parallelogram
+  // distance. NOMUTANTS -- This produces the same result, but is slightly
+  // faster.
   if (a.Width() == 0 && a.Height() == 0) {
     return Distance(a.Center(), b);
   }
@@ -277,13 +290,14 @@ float Distance(const Quad& a, const Quad& b) {
     return Distance(b.Center(), a);
   }
 
-  // If the Quads intersect then the distance between them is 0.
+  // If the Parallelograms intersect then the distance between them is 0.
   if (Intersects(a, b)) {
     return 0.0f;
   }
 
-  // If the Quads do not intersect then the distance will be the minimum
-  // distance from one of the edges of one Quad to the other Quad.
+  // If the Parallelograms do not intersect then the distance will be the
+  // minimum distance from one of the edges of one Parallelogram to the other
+  // Parallelogram.
   return std::min({Distance(a.GetEdge(0), b), Distance(a.GetEdge(1), b),
                    Distance(a.GetEdge(2), b), Distance(a.GetEdge(3), b)});
 }

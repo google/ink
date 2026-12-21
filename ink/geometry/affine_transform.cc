@@ -21,8 +21,8 @@
 
 #include "absl/strings/str_cat.h"
 #include "ink/geometry/angle.h"
+#include "ink/geometry/parallelogram.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/quad.h"
 #include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
@@ -72,12 +72,12 @@ Vec ApplyAffineTransformToVec(const AffineTransform& t, Vec v) {
 
 }  // namespace
 
-Quad AffineTransform::Apply(const Quad& q) const {
-  Point new_center = Apply(q.Center());
-  std::pair<Vec, Vec> semi_axes = q.SemiAxes();
-  Vec u = q.Width() == 0 ? Vec::FromDirectionAndMagnitude(q.Rotation(), 1)
+Parallelogram AffineTransform::Apply(const Parallelogram& p) const {
+  Point new_center = Apply(p.Center());
+  std::pair<Vec, Vec> semi_axes = p.SemiAxes();
+  Vec u = p.Width() == 0 ? Vec::FromDirectionAndMagnitude(p.Rotation(), 1)
                          : semi_axes.first;
-  Vec v = q.Height() == 0 ? q.Skew() * u + u.Orthogonal() : semi_axes.second;
+  Vec v = p.Height() == 0 ? p.Skew() * u + u.Orthogonal() : semi_axes.second;
   u = ApplyAffineTransformToVec(*this, u);
   v = ApplyAffineTransformToVec(*this, v);
 
@@ -85,22 +85,22 @@ Quad AffineTransform::Apply(const Quad& q) const {
   // Handle singular transforms (or underflow) where the axes are collinear.
   if (u_cross_v == 0) {
     // Discard the synthetic unit/orthogonal axes used above for zero-width or
-    // zero-height quads.
-    Vec u_axis = q.Width() == 0 ? Vec{0, 0} : u;
-    Vec v_axis = q.Height() == 0 ? Vec{0, 0} : v;
+    // zero-height parallelograms.
+    Vec u_axis = p.Width() == 0 ? Vec{0, 0} : u;
+    Vec v_axis = p.Height() == 0 ? Vec{0, 0} : v;
     if (u_axis == Vec{0, 0}) {
       if (v_axis == Vec{0, 0}) {
-        return Quad::FromCenterAndDimensions(new_center, 0, 0);
+        return Parallelogram::FromCenterAndDimensions(new_center, 0, 0);
       }
       // Rotate by -kQuarterTurn so the height axis aligns with `v_axis` and
       // preserves the exact 4-corner order.
-      return Quad::FromCenterDimensionsAndRotation(
+      return Parallelogram::FromCenterDimensionsAndRotation(
           new_center, 0, 2 * v_axis.Magnitude(),
           v_axis.Direction() - kQuarterTurn);
     }
-    // `u_axis` and `v_axis` are collinear, so the transformed quad spans the
-    // segment `new_center ± (|u_axis| + |v_axis|) * unit(u_axis)`.
-    return Quad::FromCenterDimensionsAndRotation(
+    // `u_axis` and `v_axis` are collinear, so the transformed parallelogram
+    // spans the segment `new_center ± (|u_axis| + |v_axis|) * unit(u_axis)`.
+    return Parallelogram::FromCenterDimensionsAndRotation(
         new_center, 2 * (u_axis.Magnitude() + v_axis.Magnitude()), 0,
         u_axis.Direction());
   }
@@ -108,18 +108,18 @@ Quad AffineTransform::Apply(const Quad& q) const {
   float u_magnitude = u.Magnitude();
   float u_dot_v = Vec::DotProduct(u, v);
 
-  float new_width = q.Width() == 0 ? 0 : 2 * u_magnitude;
-  float new_height = q.Height() == 0 ? 0 : 2 * u_cross_v / u_magnitude;
+  float new_width = p.Width() == 0 ? 0 : 2 * u_magnitude;
+  float new_height = p.Height() == 0 ? 0 : 2 * u_cross_v / u_magnitude;
 
   Angle new_rotation = u.Direction();
   float new_shear = u_dot_v / u_cross_v;
 
-  return Quad::FromCenterDimensionsRotationAndSkew(
+  return Parallelogram::FromCenterDimensionsRotationAndSkew(
       new_center, new_width, new_height, new_rotation, new_shear);
 }
 
-Quad AffineTransform::Apply(const Rect& r) const {
-  return Apply(Quad::FromRect(r));
+Parallelogram AffineTransform::Apply(const Rect& r) const {
+  return Apply(Parallelogram::FromRect(r));
 }
 
 std::optional<AffineTransform> AffineTransform::Find(const Segment& from,
@@ -190,8 +190,8 @@ std::optional<AffineTransform> AffineTransform::Find(const Rect& from,
   return AffineTransform::Find(Triangle{a0, a1, a2}, Triangle{b0, b1, b2});
 }
 
-std::optional<AffineTransform> AffineTransform::Find(const Quad& from,
-                                                     const Quad& to) {
+std::optional<AffineTransform> AffineTransform::Find(const Parallelogram& from,
+                                                     const Parallelogram& to) {
   auto [a0, a1, a2, a3] = from.Corners();
   auto [b0, b1, b2, b3] = to.Corners();
   return AffineTransform::Find(Triangle{a0, a1, a2}, Triangle{b0, b1, b2});

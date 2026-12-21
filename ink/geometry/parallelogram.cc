@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include "ink/geometry/quad.h"
+#include "ink/geometry/parallelogram.h"
 
 #include <algorithm>
 #include <array>
@@ -29,7 +29,7 @@
 
 namespace ink {
 
-std::pair<Vec, Vec> Quad::SemiAxes() const {
+std::pair<Vec, Vec> Parallelogram::SemiAxes() const {
   if (!semi_axes_.has_value()) {
     const float cos_rotation = Cos(rotation_);
     const float sin_rotation = Sin(rotation_);
@@ -41,15 +41,15 @@ std::pair<Vec, Vec> Quad::SemiAxes() const {
   return semi_axes_.value();
 }
 
-std::array<Point, 4> Quad::Corners() const {
-  const std::pair<Vec, Vec> semi_axes = Quad::SemiAxes();
+std::array<Point, 4> Parallelogram::Corners() const {
+  const std::pair<Vec, Vec> semi_axes = Parallelogram::SemiAxes();
   return {Center() - semi_axes.first - semi_axes.second,
           Center() + semi_axes.first - semi_axes.second,
           Center() + semi_axes.first + semi_axes.second,
           Center() - semi_axes.first + semi_axes.second};
 }
 
-Segment Quad::GetEdge(int index) const {
+Segment Parallelogram::GetEdge(int index) const {
   const std::array<Point, 4> corners = Corners();
   switch (index) {
     case 0:
@@ -66,17 +66,17 @@ Segment Quad::GetEdge(int index) const {
 }
 
 namespace {
-std::pair<Vec, Vec> UnitAxes(Quad q) {
-  const float cos_rotation = Cos(q.Rotation());
-  const float sin_rotation = Sin(q.Rotation());
+std::pair<Vec, Vec> UnitAxes(Parallelogram p) {
+  const float cos_rotation = Cos(p.Rotation());
+  const float sin_rotation = Sin(p.Rotation());
   Vec axis_1 = Vec{cos_rotation, sin_rotation};
-  Vec axis_2 = Vec{q.Skew() * cos_rotation - sin_rotation,
-                   q.Skew() * sin_rotation + cos_rotation};
+  Vec axis_2 = Vec{p.Skew() * cos_rotation - sin_rotation,
+                   p.Skew() * sin_rotation + cos_rotation};
   return std::make_pair(axis_1, axis_2);
 }
 }  // namespace
 
-void Quad::Join(Point point) {
+void Parallelogram::Join(Point point) {
   std::pair<Vec, Vec> unit_axes = UnitAxes(*this);
   Vec q = point - center_;
   float u_dot_q = Vec::DotProduct(unit_axes.first, q);
@@ -96,7 +96,7 @@ void Quad::Join(Point point) {
   semi_axes_.reset();
 }
 
-bool Quad::Contains(Point point) const {
+bool Parallelogram::Contains(Point point) const {
   auto [u, v] = UnitAxes(*this);
   Vec q = point - center_;
   float u_cross_q = Vec::Determinant(u, q);

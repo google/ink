@@ -19,8 +19,8 @@
 
 #include "gtest/gtest.h"
 #include "ink/geometry/angle.h"
+#include "ink/geometry/parallelogram.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/quad.h"
 #include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
@@ -561,78 +561,95 @@ TEST(DistanceTest, PointToRectDegenerateRect) {
       0.0f);
 }
 
-TEST(DistanceTest, PointToQuadEndpointClosest) {
-  // Test Quad Corners: (-53,-33), (-43,-33), (-27,-17), (-37,-17)
-  Quad test_quad = Quad::FromCenterDimensionsRotationAndSkew(
-      {-40.0f, -25.0f}, 10.0f, 16.0f, kFullTurn, 1.0f);
+TEST(DistanceTest, PointToParallelogramEndpointClosest) {
+  // Test Parallelogram Corners: (-53,-33), (-43,-33), (-27,-17), (-37,-17)
+  Parallelogram test_parallelogram =
+      Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {-40.0f, -25.0f}, 10.0f, 16.0f, kFullTurn, 1.0f);
 
-  // The Point is closest to an endpoint of the Quad.
-  EXPECT_FLOAT_EQ(Distance(Point{-20.0f, -17.0f}, test_quad), 7.0f);
-  EXPECT_FLOAT_EQ(Distance(Point{-37.0f, 0.0f}, test_quad), 17.0f);
-  EXPECT_FLOAT_EQ(Distance(test_quad, Point{-65.0f, -33.0f}), 12.0f);
-  EXPECT_FLOAT_EQ(Distance(test_quad, Point{-43.0f, -60.0f}), 27.0f);
+  // The Point is closest to an endpoint of the Parallelogram.
+  EXPECT_FLOAT_EQ(Distance(Point{-20.0f, -17.0f}, test_parallelogram), 7.0f);
+  EXPECT_FLOAT_EQ(Distance(Point{-37.0f, 0.0f}, test_parallelogram), 17.0f);
+  EXPECT_FLOAT_EQ(Distance(test_parallelogram, Point{-65.0f, -33.0f}), 12.0f);
+  EXPECT_FLOAT_EQ(Distance(test_parallelogram, Point{-43.0f, -60.0f}), 27.0f);
 
-  // Zero distance - the Point overlaps an endpoint of the Quad.
-  EXPECT_FLOAT_EQ(Distance(Point{-53.0f, -33.0f}, test_quad), 0.0f);
-  EXPECT_FLOAT_EQ(Distance(Point{-43.0f, -33.0f}, test_quad), 0.0f);
-  EXPECT_FLOAT_EQ(Distance(test_quad, Point{-27.0f, -17.0f}), 0.0f);
-  EXPECT_FLOAT_EQ(Distance(test_quad, Point{-37.0f, -17.0f}), 0.0f);
+  // Zero distance - the Point overlaps an endpoint of the Parallelogram.
+  EXPECT_FLOAT_EQ(Distance(Point{-53.0f, -33.0f}, test_parallelogram), 0.0f);
+  EXPECT_FLOAT_EQ(Distance(Point{-43.0f, -33.0f}, test_parallelogram), 0.0f);
+  EXPECT_FLOAT_EQ(Distance(test_parallelogram, Point{-27.0f, -17.0f}), 0.0f);
+  EXPECT_FLOAT_EQ(Distance(test_parallelogram, Point{-37.0f, -17.0f}), 0.0f);
 }
 
-TEST(DistanceTest, PointToQuadSideClosest) {
-  // Test Quad Corners: (-53,-33), (-43,-33), (-27,-17), (-37,-17)
-  Quad test_quad = Quad::FromCenterDimensionsRotationAndSkew(
-      {-40.0f, -25.0f}, 10.0f, 16.0f, kFullTurn, 1.0f);
+TEST(DistanceTest, PointToParallelogramSideClosest) {
+  // Test Parallelogram Corners: (-53,-33), (-43,-33), (-27,-17), (-37,-17)
+  Parallelogram test_parallelogram =
+      Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {-40.0f, -25.0f}, 10.0f, 16.0f, kFullTurn, 1.0f);
 
-  // The Point is closest to a Point along the side of the Quad.
-  EXPECT_FLOAT_EQ(Distance(Point{-30.0f, -25.0f}, test_quad),
+  // The Point is closest to a Point along the side of the Parallelogram.
+  EXPECT_FLOAT_EQ(Distance(Point{-30.0f, -25.0f}, test_parallelogram),
                   std::hypot(2.5f, 2.5f));
-  EXPECT_FLOAT_EQ(Distance(Point{-55.0f, -15.0f}, test_quad),
+  EXPECT_FLOAT_EQ(Distance(Point{-55.0f, -15.0f}, test_parallelogram),
                   std::hypot(10.0f, 10.0f));
-  EXPECT_FLOAT_EQ(Distance(test_quad, Point{-35.0f, -15.0f}), 2.0f);
-  EXPECT_FLOAT_EQ(Distance(test_quad, Point{-50.0f, -40.0f}), 7.0f);
+  EXPECT_FLOAT_EQ(Distance(test_parallelogram, Point{-35.0f, -15.0f}), 2.0f);
+  EXPECT_FLOAT_EQ(Distance(test_parallelogram, Point{-50.0f, -40.0f}), 7.0f);
 
-  // Zero distance - the Point lies along a side of the Quad.
-  EXPECT_FLOAT_EQ(Distance(Point{-40.0f, -30.0f}, test_quad), 0.0f);
-  EXPECT_FLOAT_EQ(Distance(Point{-50.0f, -33.0f}, test_quad), 0.0f);
-  EXPECT_FLOAT_EQ(Distance(test_quad, Point{-45.0f, -25.0f}), 0.0f);
-  EXPECT_FLOAT_EQ(Distance(test_quad, Point{-35.0f, -17.0f}), 0.0f);
+  // Zero distance - the Point lies along a side of the Parallelogram.
+  EXPECT_FLOAT_EQ(Distance(Point{-40.0f, -30.0f}, test_parallelogram), 0.0f);
+  EXPECT_FLOAT_EQ(Distance(Point{-50.0f, -33.0f}, test_parallelogram), 0.0f);
+  EXPECT_FLOAT_EQ(Distance(test_parallelogram, Point{-45.0f, -25.0f}), 0.0f);
+  EXPECT_FLOAT_EQ(Distance(test_parallelogram, Point{-35.0f, -17.0f}), 0.0f);
 }
 
-TEST(DistanceTest, PointToQuadContained) {
-  // Test Quad Corners: (-53,-33), (-43,-33), (-27,-17), (-37,-17)
-  Quad test_quad = Quad::FromCenterDimensionsRotationAndSkew(
-      {-40.0f, -25.0f}, 10.0f, 16.0f, kFullTurn, 1.0f);
+TEST(DistanceTest, PointToParallelogramContained) {
+  // Test Parallelogram Corners: (-53,-33), (-43,-33), (-27,-17), (-37,-17)
+  Parallelogram test_parallelogram =
+      Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {-40.0f, -25.0f}, 10.0f, 16.0f, kFullTurn, 1.0f);
 
-  // The Point is contained within the Quad.
-  EXPECT_FLOAT_EQ(Distance(Point{-40.0f, -25.0f}, test_quad), 0.0f);
-  EXPECT_FLOAT_EQ(Distance(Point{-52.99f, -32.99f}, test_quad), 0.0f);
-  EXPECT_FLOAT_EQ(Distance(test_quad, Point{-35.0f, -20.0f}), 0.0f);
-  EXPECT_FLOAT_EQ(Distance(Point{-47.0f, -28.0f}, test_quad), 0.0f);
+  // The Point is contained within the Parallelogram.
+  EXPECT_FLOAT_EQ(Distance(Point{-40.0f, -25.0f}, test_parallelogram), 0.0f);
+  EXPECT_FLOAT_EQ(Distance(Point{-52.99f, -32.99f}, test_parallelogram), 0.0f);
+  EXPECT_FLOAT_EQ(Distance(test_parallelogram, Point{-35.0f, -20.0f}), 0.0f);
+  EXPECT_FLOAT_EQ(Distance(Point{-47.0f, -28.0f}, test_parallelogram), 0.0f);
 }
 
-TEST(DistanceTest, PointToQuadDegenerateQuad) {
-  Quad point_like_quad = Quad::FromCenterDimensionsRotationAndSkew(
-      {-40.0f, -25.0f}, 0.0f, 0.0f, kFullTurn, 1.0f);
+TEST(DistanceTest, PointToParallelogramDegenerateParallelogram) {
+  Parallelogram point_like_parallelogram =
+      Parallelogram::FromCenterDimensionsRotationAndSkew({-40.0f, -25.0f}, 0.0f,
+                                                         0.0f, kFullTurn, 1.0f);
 
-  // The Quad is Point-like.
-  EXPECT_FLOAT_EQ(Distance(Point{-40.0f, -25.0f}, point_like_quad), 0.0f);
-  EXPECT_FLOAT_EQ(Distance(point_like_quad, Point{-50.0f, -25.0f}), 10.0f);
-  EXPECT_FLOAT_EQ(Distance(Point{-20.0f, -25.0f}, point_like_quad), 20.0f);
-  EXPECT_FLOAT_EQ(Distance(point_like_quad, Point{-40.0f, 5.0f}), 30.0f);
-  EXPECT_FLOAT_EQ(Distance(Point{-40.0f, -65.0f}, point_like_quad), 40.0f);
+  // The Parallelogram is Point-like.
+  EXPECT_FLOAT_EQ(Distance(Point{-40.0f, -25.0f}, point_like_parallelogram),
+                  0.0f);
+  EXPECT_FLOAT_EQ(Distance(point_like_parallelogram, Point{-50.0f, -25.0f}),
+                  10.0f);
+  EXPECT_FLOAT_EQ(Distance(Point{-20.0f, -25.0f}, point_like_parallelogram),
+                  20.0f);
+  EXPECT_FLOAT_EQ(Distance(point_like_parallelogram, Point{-40.0f, 5.0f}),
+                  30.0f);
+  EXPECT_FLOAT_EQ(Distance(Point{-40.0f, -65.0f}, point_like_parallelogram),
+                  40.0f);
 
-  // Test Quad Corners: (-35,-25), (-35,-25), (-45,-25), (-45,-25)
-  Quad segment_like_quad = Quad::FromCenterDimensionsRotationAndSkew(
-      {-40.0f, -25.0f}, 10.0f, 0.0f, kFullTurn, 1.0f);
-  // The Quad is Segment-like.
-  EXPECT_FLOAT_EQ(Distance(Point{-37.0f, -35.0f}, segment_like_quad), 10.0f);
-  EXPECT_FLOAT_EQ(Distance(segment_like_quad, Point{-42.0f, -5.0f}), 20.0f);
-  EXPECT_FLOAT_EQ(Distance(Point{-50.0f, -25.0f}, segment_like_quad), 5.0f);
-  EXPECT_FLOAT_EQ(Distance(Point{-20.0f, -25.0f}, segment_like_quad), 15.0f);
-  EXPECT_FLOAT_EQ(Distance(segment_like_quad, Point{-40.0f, -25.0f}), 0.0f);
-  EXPECT_FLOAT_EQ(Distance(Point{-44.0f, -25.0f}, segment_like_quad), 0.0f);
-  EXPECT_FLOAT_EQ(Distance(Point{-35.0f, -25.0f}, segment_like_quad), 0.0f);
+  // Test Parallelogram Corners: (-35,-25), (-35,-25), (-45,-25), (-45,-25)
+  Parallelogram segment_like_parallelogram =
+      Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {-40.0f, -25.0f}, 10.0f, 0.0f, kFullTurn, 1.0f);
+  // The Parallelogram is Segment-like.
+  EXPECT_FLOAT_EQ(Distance(Point{-37.0f, -35.0f}, segment_like_parallelogram),
+                  10.0f);
+  EXPECT_FLOAT_EQ(Distance(segment_like_parallelogram, Point{-42.0f, -5.0f}),
+                  20.0f);
+  EXPECT_FLOAT_EQ(Distance(Point{-50.0f, -25.0f}, segment_like_parallelogram),
+                  5.0f);
+  EXPECT_FLOAT_EQ(Distance(Point{-20.0f, -25.0f}, segment_like_parallelogram),
+                  15.0f);
+  EXPECT_FLOAT_EQ(Distance(segment_like_parallelogram, Point{-40.0f, -25.0f}),
+                  0.0f);
+  EXPECT_FLOAT_EQ(Distance(Point{-44.0f, -25.0f}, segment_like_parallelogram),
+                  0.0f);
+  EXPECT_FLOAT_EQ(Distance(Point{-35.0f, -25.0f}, segment_like_parallelogram),
+                  0.0f);
 }
 
 TEST(DistanceTest, SegmentToTriangleEndpointClosestToEndpoint) {
@@ -816,72 +833,84 @@ TEST(DistanceTest,
       0.0f);
 }
 
-TEST(DistanceTest,
-     SegmentToQuadReturnsCorrectValueWhenSegmentEndpointIsClosestToQuadEdge) {
-  Quad test_quad = Quad::FromCenterDimensionsRotationAndSkew(
-      {0.0f, 0.0f}, 20.0f, 4.0f, kQuarterTurn, 2.0f);
+TEST(
+    DistanceTest,
+    SegmentToParallelogramReturnsCorrectValueWhenSegmentEndpointIsClosestToParallelogramEdge) {
+  Parallelogram test_parallelogram =
+      Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {0.0f, 0.0f}, 20.0f, 4.0f, kQuarterTurn, 2.0f);
 
   // Edge 0
-  EXPECT_FLOAT_EQ(Distance(Segment{{10.0f, 2.0f}, {15.0f, 5.0f}}, test_quad),
-                  8.0f);
+  EXPECT_FLOAT_EQ(
+      Distance(Segment{{10.0f, 2.0f}, {15.0f, 5.0f}}, test_parallelogram),
+      8.0f);
   // Edge 1
-  EXPECT_FLOAT_EQ(Distance(test_quad, Segment{{8.0f, 14.0f}, {20.0f, 35.0f}}),
-                  sqrt(80));
+  EXPECT_FLOAT_EQ(
+      Distance(test_parallelogram, Segment{{8.0f, 14.0f}, {20.0f, 35.0f}}),
+      sqrt(80));
   // Edge 2
-  EXPECT_FLOAT_EQ(Distance(test_quad, Segment{{-20.0f, 2.0f}, {-25.0f, 5.0f}}),
-                  18.0f);
+  EXPECT_FLOAT_EQ(
+      Distance(test_parallelogram, Segment{{-20.0f, 2.0f}, {-25.0f, 5.0f}}),
+      18.0f);
   // Edge 3
   EXPECT_FLOAT_EQ(
-      Distance(Segment{{-4.0f, -12.0f}, {-8.0f, -14.0f}}, test_quad), sqrt(20));
-}
-
-TEST(DistanceTest, SegmentToQuadReturnsZeroWhenSegmentIsIntersectingQuad) {
-  Quad test_quad = Quad::FromCenterDimensionsRotationAndSkew(
-      {0.0f, 0.0f}, 20.0f, 4.0f, kQuarterTurn, 2.0f);
-
-  // Edge 0
-  EXPECT_FLOAT_EQ(Distance(Segment{{-1.0f, 2.0f}, {15.0f, 5.0f}}, test_quad),
-                  0.0f);
-  // Edge 3
-  EXPECT_FLOAT_EQ(Distance(test_quad, Segment{{1.0f, -9.0f}, {-8.0f, -14.0f}}),
-                  0.0f);
-  // Contained
-  EXPECT_FLOAT_EQ(Distance(Segment{{-1.0f, 10.0f}, {0.5f, -9.5f}}, test_quad),
-                  0.0f);
+      Distance(Segment{{-4.0f, -12.0f}, {-8.0f, -14.0f}}, test_parallelogram),
+      sqrt(20));
 }
 
 TEST(DistanceTest,
-     SegmentToQuadReturnsCorrectValueWhenOneOrBothObjectsAreDegenerate) {
+     SegmentToParallelogramReturnsZeroWhenSegmentIsIntersectingParallelogram) {
+  Parallelogram test_parallelogram =
+      Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {0.0f, 0.0f}, 20.0f, 4.0f, kQuarterTurn, 2.0f);
+
+  // Edge 0
+  EXPECT_FLOAT_EQ(
+      Distance(Segment{{-1.0f, 2.0f}, {15.0f, 5.0f}}, test_parallelogram),
+      0.0f);
+  // Edge 3
+  EXPECT_FLOAT_EQ(
+      Distance(test_parallelogram, Segment{{1.0f, -9.0f}, {-8.0f, -14.0f}}),
+      0.0f);
+  // Contained
+  EXPECT_FLOAT_EQ(
+      Distance(Segment{{-1.0f, 10.0f}, {0.5f, -9.5f}}, test_parallelogram),
+      0.0f);
+}
+
+TEST(
+    DistanceTest,
+    SegmentToParallelogramReturnsCorrectValueWhenOneOrBothObjectsAreDegenerate) {
   // Segment is point-like.
   EXPECT_FLOAT_EQ(Distance(Segment{{55.0f, -5.0f}, {55.0f, -5.0f}},
-                           Quad::FromCenterDimensionsRotationAndSkew(
+                           Parallelogram::FromCenterDimensionsRotationAndSkew(
                                {0.0f, 0.0f}, 20.0f, 4.0f, kQuarterTurn, 2.0f)),
                   53.0f);
   EXPECT_FLOAT_EQ(Distance(Segment{{1.0f, -5.0f}, {1.0f, -5.0f}},
-                           Quad::FromCenterDimensionsRotationAndSkew(
+                           Parallelogram::FromCenterDimensionsRotationAndSkew(
                                {0.0f, 0.0f}, 20.0f, 4.0f, kQuarterTurn, 2.0f)),
                   0.0f);
 
-  // Quad is point-like.
+  // Parallelogram is point-like.
   EXPECT_FLOAT_EQ(
       Distance(Segment{{55.0f, -15.0f}, {-25.0f, 40.0f}},
-               Quad::FromCenterDimensionsRotationAndSkew(
+               Parallelogram::FromCenterDimensionsRotationAndSkew(
                    {65.0f, -15.0f}, 0.0f, 0.0f, kQuarterTurn, 2.0f)),
       10.0f);
   EXPECT_FLOAT_EQ(Distance(Segment{{55.0f, -15.0f}, {-25.0f, 65.0f}},
-                           Quad::FromCenterDimensionsRotationAndSkew(
+                           Parallelogram::FromCenterDimensionsRotationAndSkew(
                                {15.0f, 25.0f}, 0.0f, 0.0f, kQuarterTurn, 2.0f)),
                   0.0f);
 
   // Both are point-like.
   EXPECT_FLOAT_EQ(
       Distance(Segment{{55.0f, -15.0f}, {55.0f, -15.0f}},
-               Quad::FromCenterDimensionsRotationAndSkew(
+               Parallelogram::FromCenterDimensionsRotationAndSkew(
                    {45.0f, -15.0f}, 0.0f, 0.0f, kQuarterTurn, 2.0f)),
       10.0f);
   EXPECT_FLOAT_EQ(
       Distance(Segment{{55.0f, -15.0f}, {55.0f, -15.0f}},
-               Quad::FromCenterDimensionsRotationAndSkew(
+               Parallelogram::FromCenterDimensionsRotationAndSkew(
                    {55.0f, -15.0f}, 0.0f, 0.0f, kQuarterTurn, 2.0f)),
       0.0f);
 }
@@ -1039,102 +1068,107 @@ TEST(DistanceTest,
       0.0f);
 }
 
-TEST(DistanceTest,
-     TriangleToQuadReturnsCorrectValueWhenQuadEndpointIsClosestToTriangleEdge) {
-  // Test Quad Corners: (2, -14), (2, 6), (-2, 14), (-2, -6),
-  Quad test_quad = Quad::FromCenterDimensionsRotationAndSkew(
-      /*center=*/{0.0f, 0.0f}, /*width=*/20.0f, /*height=*/4.0f,
-      /*rotation=*/kQuarterTurn, /*shear=*/2.0f);
+TEST(
+    DistanceTest,
+    TriangleToParallelogramReturnsCorrectValueWhenParallelogramEndpointIsClosestToTriangleEdge) {
+  // Test Parallelogram Corners: (2, -14), (2, 6), (-2, 14), (-2, -6),
+  Parallelogram test_parallelogram =
+      Parallelogram::FromCenterDimensionsRotationAndSkew(
+          /*center=*/{0.0f, 0.0f}, /*width=*/20.0f, /*height=*/4.0f,
+          /*rotation=*/kQuarterTurn, /*shear=*/2.0f);
 
   // We only test the three edges of the Triangle because that is how distance
   // is being calculated. Arguments are flipped to verify order independence.
   // Edge 0
   EXPECT_FLOAT_EQ(
       Distance(Triangle{{-5.0f, 20.0f}, {5.0f, 20.0f}, {0.0f, 40.0f}},
-               test_quad),
+               test_parallelogram),
       6.0f);
   EXPECT_FLOAT_EQ(
-      Distance(test_quad,
+      Distance(test_parallelogram,
                Triangle{{-5.0f, 20.0f}, {5.0f, 20.0f}, {0.0f, 40.0f}}),
       6.0f);
   // Edge 1
   EXPECT_FLOAT_EQ(
       Distance(Triangle{{10.0f, -20.0f}, {0.0f, -20.0f}, {10.0f, -10.0f}},
-               test_quad),
+               test_parallelogram),
       sqrt(8.0f));
   EXPECT_FLOAT_EQ(
-      Distance(test_quad,
+      Distance(test_parallelogram,
                Triangle{{10.0f, -20.0f}, {0.0f, -20.0f}, {10.0f, -10.0f}}),
       sqrt(8.0f));
   // Edge 2
   EXPECT_FLOAT_EQ(
       Distance(Triangle{{-8.0f, -16.0f}, {-12.0f, -16.0f}, {-12.0f, 0.0f}},
-               test_quad),
+               test_parallelogram),
       sqrt(68.0f));
   EXPECT_FLOAT_EQ(
-      Distance(test_quad,
+      Distance(test_parallelogram,
                Triangle{{-8.0f, -16.0f}, {-12.0f, -16.0f}, {-12.0f, 0.0f}}),
       sqrt(68.0f));
 }
 
-TEST(DistanceTest,
-     TriangleToQuadReturnsZeroWhenTriangleAndQuadAreIntersecting) {
-  // Test Quad Corners: (2, -14), (2, 6), (-2, 14), (-2, -6),
-  Quad test_quad = Quad::FromCenterDimensionsRotationAndSkew(
-      /*center=*/{0.0f, 0.0f}, /*width=*/20.0f, /*height=*/4.0f,
-      /*rotation=*/kQuarterTurn, /*shear=*/2.0f);
+TEST(
+    DistanceTest,
+    TriangleToParallelogramReturnsZeroWhenTriangleAndParallelogramAreIntersecting) {
+  // Test Parallelogram Corners: (2, -14), (2, 6), (-2, 14), (-2, -6),
+  Parallelogram test_parallelogram =
+      Parallelogram::FromCenterDimensionsRotationAndSkew(
+          /*center=*/{0.0f, 0.0f}, /*width=*/20.0f, /*height=*/4.0f,
+          /*rotation=*/kQuarterTurn, /*shear=*/2.0f);
 
   // Edge 0
   EXPECT_FLOAT_EQ(
       Distance(Triangle{{-10.0f, -10.0f}, {10.0f, -10.0f}, {0.0f, -30.0f}},
-               test_quad),
+               test_parallelogram),
       0.0f);
   // Edge 2
   EXPECT_FLOAT_EQ(
       Distance(Triangle{{-10.0f, 10.0f}, {0.0f, 30.0f}, {10.0f, 10.0f}},
-               test_quad),
+               test_parallelogram),
       0.0f);
   // Contained
   EXPECT_FLOAT_EQ(
       Distance(Triangle{{-1.0f, -1.0f}, {1.0f, -1.0f}, {1.0f, 3.0f}},
-               test_quad),
+               test_parallelogram),
       0.0f);
 }
 
-TEST(DistanceTest,
-     TriangleToQuadReturnsCorrectValueWhenOneOrBothObjectsAreDegenerate) {
+TEST(
+    DistanceTest,
+    TriangleToParallelogramReturnsCorrectValueWhenOneOrBothObjectsAreDegenerate) {
   // Triangle is point-like.
   EXPECT_FLOAT_EQ(
       Distance(Triangle{{10.0f, 1.0f}, {10.0f, 1.0f}, {10.0f, 1.0f}},
-               Quad::FromCenterDimensionsRotationAndSkew(
+               Parallelogram::FromCenterDimensionsRotationAndSkew(
                    {0.0f, 0.0f}, 20.0f, 4.0f, kQuarterTurn, 2.0f)),
       8.0f);
   EXPECT_FLOAT_EQ(Distance(Triangle{{1.0f, 1.0f}, {1.0f, 1.0f}, {1.0f, 1.0f}},
-                           Quad::FromCenterDimensionsRotationAndSkew(
+                           Parallelogram::FromCenterDimensionsRotationAndSkew(
                                {0.0f, 0.0f}, 20.0f, 4.0f, kQuarterTurn, 2.0f)),
                   0.0f);
 
-  // Quad is point-like.
+  // Parallelogram is point-like.
   EXPECT_FLOAT_EQ(
       Distance(Triangle{{-10.0f, 40.0f}, {40.0f, -10.0f}, {-10.0f, -10.0f}},
-               Quad::FromCenterDimensionsRotationAndSkew(
+               Parallelogram::FromCenterDimensionsRotationAndSkew(
                    {50.0f, -10.0f}, 0.0f, 0.0f, kQuarterTurn, 0.0f)),
       10.0f);
   EXPECT_FLOAT_EQ(
       Distance(Triangle{{-10.0f, 40.0f}, {40.0f, -10.0f}, {-10.0f, -10.0f}},
-               Quad::FromCenterDimensionsRotationAndSkew(
+               Parallelogram::FromCenterDimensionsRotationAndSkew(
                    {20.0f, 0.0f}, 0.0f, 0.0f, kQuarterTurn, 0.0f)),
       0.0f);
 
   // Both are point-like.
   EXPECT_FLOAT_EQ(
       Distance(Triangle{{10.0f, 10.0f}, {10.0f, 10.0f}, {10.0f, 10.0f}},
-               Quad::FromCenterDimensionsRotationAndSkew(
+               Parallelogram::FromCenterDimensionsRotationAndSkew(
                    {50.0f, 10.0f}, 0.0f, 0.0f, kQuarterTurn, 0.0f)),
       40.0f);
   EXPECT_FLOAT_EQ(
       Distance(Triangle{{10.0f, 10.0f}, {10.0f, 10.0f}, {10.0f, 10.0f}},
-               Quad::FromCenterDimensionsRotationAndSkew(
+               Parallelogram::FromCenterDimensionsRotationAndSkew(
                    {10.0f, 10.0f}, 0.0f, 0.0f, kQuarterTurn, 0.0f)),
       0.0f);
 }
@@ -1228,202 +1262,218 @@ TEST(DistanceTest,
       0.0f);
 }
 
-TEST(DistanceTest,
-     RectToQuadReturnsCorrectValueWhenQuadEndpointIsClosestToRectEdge) {
-  // Test Quad Corners: (2, -14), (2, 6), (-2, 14), (-2, -6),
-  Quad test_quad = Quad::FromCenterDimensionsRotationAndSkew(
-      /*center=*/{0.0f, 0.0f}, /*width=*/20.0f, /*height=*/4.0f,
-      /*rotation=*/kQuarterTurn, /*shear=*/2.0f);
+TEST(
+    DistanceTest,
+    RectToParallelogramReturnsCorrectValueWhenParallelogramEndpointIsClosestToRectEdge) {
+  // Test Parallelogram Corners: (2, -14), (2, 6), (-2, 14), (-2, -6),
+  Parallelogram test_parallelogram =
+      Parallelogram::FromCenterDimensionsRotationAndSkew(
+          /*center=*/{0.0f, 0.0f}, /*width=*/20.0f, /*height=*/4.0f,
+          /*rotation=*/kQuarterTurn, /*shear=*/2.0f);
 
   // We only test the four edges of the Rect because that is how distance
   // is being calculated. Arguments are flipped to verify order independence.
   // Edge 0
-  EXPECT_FLOAT_EQ(
-      Distance(Rect::FromTwoPoints({-5.0f, 20.0f}, {5.0f, 50.0f}), test_quad),
-      6.0f);
-  EXPECT_FLOAT_EQ(
-      Distance(test_quad, Rect::FromTwoPoints({-5.0f, 20.0f}, {5.0f, 50.0f})),
-      6.0f);
+  EXPECT_FLOAT_EQ(Distance(Rect::FromTwoPoints({-5.0f, 20.0f}, {5.0f, 50.0f}),
+                           test_parallelogram),
+                  6.0f);
+  EXPECT_FLOAT_EQ(Distance(test_parallelogram,
+                           Rect::FromTwoPoints({-5.0f, 20.0f}, {5.0f, 50.0f})),
+                  6.0f);
   // Edge 1
+  EXPECT_FLOAT_EQ(Distance(Rect::FromTwoPoints({-20.0f, -2.0f}, {-10.0f, 2.0f}),
+                           test_parallelogram),
+                  8.0f);
   EXPECT_FLOAT_EQ(
-      Distance(Rect::FromTwoPoints({-20.0f, -2.0f}, {-10.0f, 2.0f}), test_quad),
-      8.0f);
-  EXPECT_FLOAT_EQ(
-      Distance(test_quad, Rect::FromTwoPoints({-20.0f, -2.0f}, {-10.0f, 2.0f})),
+      Distance(test_parallelogram,
+               Rect::FromTwoPoints({-20.0f, -2.0f}, {-10.0f, 2.0f})),
       8.0f);
   // Edge 2
+  EXPECT_FLOAT_EQ(Distance(Rect::FromTwoPoints({-5.0f, -30.0f}, {5.0f, -50.0f}),
+                           test_parallelogram),
+                  16.0f);
   EXPECT_FLOAT_EQ(
-      Distance(Rect::FromTwoPoints({-5.0f, -30.0f}, {5.0f, -50.0f}), test_quad),
-      16.0f);
-  EXPECT_FLOAT_EQ(
-      Distance(test_quad, Rect::FromTwoPoints({-5.0f, -30.0f}, {5.0f, -50.0f})),
+      Distance(test_parallelogram,
+               Rect::FromTwoPoints({-5.0f, -30.0f}, {5.0f, -50.0f})),
       16.0f);
   // Edge 3
-  EXPECT_FLOAT_EQ(
-      Distance(Rect::FromTwoPoints({20.0f, -2.0f}, {30.0f, 2.0f}), test_quad),
-      18.0f);
-  EXPECT_FLOAT_EQ(
-      Distance(test_quad, Rect::FromTwoPoints({20.0f, -2.0f}, {30.0f, 2.0f})),
-      18.0f);
-}
-
-TEST(DistanceTest, RectToQuadReturnsZeroWhenRectAndQuadAreIntersecting) {
-  // Test Quad Corners: (2, -14), (2, 6), (-2, 14), (-2, -6),
-  Quad test_quad = Quad::FromCenterDimensionsRotationAndSkew(
-      /*center=*/{0.0f, 0.0f}, /*width=*/20.0f, /*height=*/4.0f,
-      /*rotation=*/kQuarterTurn, /*shear=*/2.0f);
-
-  // Edge 0
-  EXPECT_FLOAT_EQ(
-      Distance(Rect::FromTwoPoints({-5.0f, 2.0f}, {5.0f, 50.0f}), test_quad),
-      0.0f);
-  // Edge 3
-  EXPECT_FLOAT_EQ(
-      Distance(Rect::FromTwoPoints({1.0f, -20.0f}, {30.0f, 20.0f}), test_quad),
-      0.0f);
-  // Contained
-  EXPECT_FLOAT_EQ(
-      Distance(Rect::FromTwoPoints({-0.8f, -3.0f}, {1.4f, 2.2f}), test_quad),
-      0.0f);
+  EXPECT_FLOAT_EQ(Distance(Rect::FromTwoPoints({20.0f, -2.0f}, {30.0f, 2.0f}),
+                           test_parallelogram),
+                  18.0f);
+  EXPECT_FLOAT_EQ(Distance(test_parallelogram,
+                           Rect::FromTwoPoints({20.0f, -2.0f}, {30.0f, 2.0f})),
+                  18.0f);
 }
 
 TEST(DistanceTest,
-     RectToQuadReturnsCorrectValueWhenOneOrBothObjectsAreDegenerate) {
+     RectToParallelogramReturnsZeroWhenRectAndParallelogramAreIntersecting) {
+  // Test Parallelogram Corners: (2, -14), (2, 6), (-2, 14), (-2, -6),
+  Parallelogram test_parallelogram =
+      Parallelogram::FromCenterDimensionsRotationAndSkew(
+          /*center=*/{0.0f, 0.0f}, /*width=*/20.0f, /*height=*/4.0f,
+          /*rotation=*/kQuarterTurn, /*shear=*/2.0f);
+
+  // Edge 0
+  EXPECT_FLOAT_EQ(Distance(Rect::FromTwoPoints({-5.0f, 2.0f}, {5.0f, 50.0f}),
+                           test_parallelogram),
+                  0.0f);
+  // Edge 3
+  EXPECT_FLOAT_EQ(Distance(Rect::FromTwoPoints({1.0f, -20.0f}, {30.0f, 20.0f}),
+                           test_parallelogram),
+                  0.0f);
+  // Contained
+  EXPECT_FLOAT_EQ(Distance(Rect::FromTwoPoints({-0.8f, -3.0f}, {1.4f, 2.2f}),
+                           test_parallelogram),
+                  0.0f);
+}
+
+TEST(DistanceTest,
+     RectToParallelogramReturnsCorrectValueWhenOneOrBothObjectsAreDegenerate) {
   // Rect is point-like.
   EXPECT_FLOAT_EQ(Distance(Rect::FromTwoPoints({-10.0f, 2.0f}, {-10.0f, 2.0f}),
-                           Quad::FromCenterDimensionsRotationAndSkew(
+                           Parallelogram::FromCenterDimensionsRotationAndSkew(
                                {0.0f, 0.0f}, 20.0f, 4.0f, kQuarterTurn, 2.0f)),
                   8.0f);
   EXPECT_FLOAT_EQ(Distance(Rect::FromTwoPoints({1.0f, 2.0f}, {1.0f, 2.0f}),
-                           Quad::FromCenterDimensionsRotationAndSkew(
+                           Parallelogram::FromCenterDimensionsRotationAndSkew(
                                {0.0f, 0.0f}, 20.0f, 4.0f, kQuarterTurn, 2.0f)),
                   0.0f);
 
-  // Quad is point-like.
+  // Parallelogram is point-like.
   EXPECT_FLOAT_EQ(Distance(Rect::FromTwoPoints({-20.0f, -2.0f}, {-10.0f, 2.0f}),
-                           Quad::FromCenterDimensionsRotationAndSkew(
+                           Parallelogram::FromCenterDimensionsRotationAndSkew(
                                {-30.0f, 1.0f}, 0.0f, 0.0f, kQuarterTurn, 0.0f)),
                   10.0f);
   EXPECT_FLOAT_EQ(
       Distance(Rect::FromTwoPoints({-20.0f, -2.0f}, {-10.0f, 2.0f}),
-               Quad::FromCenterDimensionsRotationAndSkew(
+               Parallelogram::FromCenterDimensionsRotationAndSkew(
                    {-15.0f, -1.0f}, 0.0f, 0.0f, kQuarterTurn, 0.0f)),
       0.0f);
 
   // Both are point-like.
   EXPECT_FLOAT_EQ(Distance(Rect::FromTwoPoints({-10.0f, 2.0f}, {-10.0f, 2.0f}),
-                           Quad::FromCenterDimensionsRotationAndSkew(
+                           Parallelogram::FromCenterDimensionsRotationAndSkew(
                                {50.0f, 2.0f}, 0.0f, 0.0f, kQuarterTurn, 0.0f)),
                   60.0f);
   EXPECT_FLOAT_EQ(Distance(Rect::FromTwoPoints({-10.0f, 2.0f}, {-10.0f, 2.0f}),
-                           Quad::FromCenterDimensionsRotationAndSkew(
+                           Parallelogram::FromCenterDimensionsRotationAndSkew(
                                {-10.0f, 2.0f}, 0.0f, 0.0f, kQuarterTurn, 0.0f)),
                   0.0f);
 }
 
-TEST(DistanceTest,
-     QuadToQuadReturnsCorrectValueWhenQuadEdgeIsClosestToQuadEdge) {
-  // Test Quad Corners: (2, -14), (2, 6), (-2, 14), (-2, -6),
-  Quad test_quad = Quad::FromCenterDimensionsRotationAndSkew(
-      /*center=*/{0.0f, 0.0f}, /*width=*/20.0f, /*height=*/4.0f,
-      /*rotation=*/kQuarterTurn, /*shear=*/2.0f);
+TEST(
+    DistanceTest,
+    ParallelogramToParallelogramReturnsCorrectValueWhenParallelogramEdgeIsClosestToParallelogramEdge) {
+  // Test Parallelogram Corners: (2, -14), (2, 6), (-2, 14), (-2, -6),
+  Parallelogram test_parallelogram =
+      Parallelogram::FromCenterDimensionsRotationAndSkew(
+          /*center=*/{0.0f, 0.0f}, /*width=*/20.0f, /*height=*/4.0f,
+          /*rotation=*/kQuarterTurn, /*shear=*/2.0f);
 
-  // We only test the four edges of the first Quad because that is how distance
-  // is being calculated. Arguments are flipped to verify order independence.
-  // Edge 0
-  EXPECT_FLOAT_EQ(
-      Distance(test_quad, Quad::FromCenterDimensionsRotationAndSkew(
-                              {23.0f, 12.0f}, 10.0f, 16.0f, kFullTurn, 1.0f)),
-      8.0f);
-  EXPECT_FLOAT_EQ(Distance(Quad::FromCenterDimensionsRotationAndSkew(
+  // We only test the four edges of the first Parallelogram because that is how
+  // distance is being calculated. Arguments are flipped to verify order
+  // independence. Edge 0
+  EXPECT_FLOAT_EQ(Distance(test_parallelogram,
+                           Parallelogram::FromCenterDimensionsRotationAndSkew(
+                               {23.0f, 12.0f}, 10.0f, 16.0f, kFullTurn, 1.0f)),
+                  8.0f);
+  EXPECT_FLOAT_EQ(Distance(Parallelogram::FromCenterDimensionsRotationAndSkew(
                                {23.0f, 12.0f}, 10.0f, 16.0f, kFullTurn, 1.0f),
-                           test_quad),
+                           test_parallelogram),
                   8.0f);
   // Edge 1
-  EXPECT_FLOAT_EQ(
-      Distance(test_quad, Quad::FromCenterDimensionsRotationAndSkew(
-                              {11.0f, 28.0f}, 10.0f, 16.0f, kFullTurn, 1.0f)),
-      6.0f);
-  EXPECT_FLOAT_EQ(Distance(Quad::FromCenterDimensionsRotationAndSkew(
+  EXPECT_FLOAT_EQ(Distance(test_parallelogram,
+                           Parallelogram::FromCenterDimensionsRotationAndSkew(
+                               {11.0f, 28.0f}, 10.0f, 16.0f, kFullTurn, 1.0f)),
+                  6.0f);
+  EXPECT_FLOAT_EQ(Distance(Parallelogram::FromCenterDimensionsRotationAndSkew(
                                {11.0f, 28.0f}, 10.0f, 16.0f, kFullTurn, 1.0f),
-                           test_quad),
+                           test_parallelogram),
                   6.0f);
   // Edge 2
-  EXPECT_FLOAT_EQ(
-      Distance(test_quad, Quad::FromCenterDimensionsRotationAndSkew(
-                              {-33.0f, -8.0f}, 10.0f, 16.0f, kFullTurn, 1.0f)),
-      18.0f);
-  EXPECT_FLOAT_EQ(Distance(Quad::FromCenterDimensionsRotationAndSkew(
+  EXPECT_FLOAT_EQ(Distance(test_parallelogram,
+                           Parallelogram::FromCenterDimensionsRotationAndSkew(
+                               {-33.0f, -8.0f}, 10.0f, 16.0f, kFullTurn, 1.0f)),
+                  18.0f);
+  EXPECT_FLOAT_EQ(Distance(Parallelogram::FromCenterDimensionsRotationAndSkew(
                                {-33.0f, -8.0f}, 10.0f, 16.0f, kFullTurn, 1.0f),
-                           test_quad),
+                           test_parallelogram),
                   18.0f);
   // Edge 3
   EXPECT_FLOAT_EQ(
-      Distance(test_quad, Quad::FromCenterDimensionsRotationAndSkew(
-                              {-11.0f, -38.0f}, 10.0f, 16.0f, kFullTurn, 1.0f)),
+      Distance(test_parallelogram,
+               Parallelogram::FromCenterDimensionsRotationAndSkew(
+                   {-11.0f, -38.0f}, 10.0f, 16.0f, kFullTurn, 1.0f)),
       16.0f);
-  EXPECT_FLOAT_EQ(Distance(Quad::FromCenterDimensionsRotationAndSkew(
+  EXPECT_FLOAT_EQ(Distance(Parallelogram::FromCenterDimensionsRotationAndSkew(
                                {-11.0f, -38.0f}, 10.0f, 16.0f, kFullTurn, 1.0f),
-                           test_quad),
+                           test_parallelogram),
                   16.0f);
 }
 
-TEST(DistanceTest, QuadToQuadReturnsZeroWhenTheQuadsAreIntersecting) {
-  // Test Quad Corners: (2, -14), (2, 6), (-2, 14), (-2, -6),
-  Quad test_quad = Quad::FromCenterDimensionsRotationAndSkew(
-      /*center=*/{0.0f, 0.0f}, /*width=*/20.0f, /*height=*/4.0f,
-      /*rotation=*/kQuarterTurn, /*shear=*/2.0f);
+TEST(
+    DistanceTest,
+    ParallelogramToParallelogramReturnsZeroWhenTheParallelogramsAreIntersecting) {
+  // Test Parallelogram Corners: (2, -14), (2, 6), (-2, 14), (-2, -6),
+  Parallelogram test_parallelogram =
+      Parallelogram::FromCenterDimensionsRotationAndSkew(
+          /*center=*/{0.0f, 0.0f}, /*width=*/20.0f, /*height=*/4.0f,
+          /*rotation=*/kQuarterTurn, /*shear=*/2.0f);
 
   // Edge 0
-  EXPECT_FLOAT_EQ(
-      Distance(test_quad, Quad::FromCenterDimensionsRotationAndSkew(
-                              {13.0f, 12.0f}, 10.0f, 16.0f, kFullTurn, 1.0f)),
-      0.0f);
+  EXPECT_FLOAT_EQ(Distance(test_parallelogram,
+                           Parallelogram::FromCenterDimensionsRotationAndSkew(
+                               {13.0f, 12.0f}, 10.0f, 16.0f, kFullTurn, 1.0f)),
+                  0.0f);
   // Edge 3
   EXPECT_FLOAT_EQ(
-      Distance(test_quad, Quad::FromCenterDimensionsRotationAndSkew(
-                              {-13.0f, -15.0f}, 10.0f, 16.0f, kFullTurn, 1.0f)),
+      Distance(test_parallelogram,
+               Parallelogram::FromCenterDimensionsRotationAndSkew(
+                   {-13.0f, -15.0f}, 10.0f, 16.0f, kFullTurn, 1.0f)),
       0.0f);
   // Contained
-  EXPECT_FLOAT_EQ(
-      Distance(test_quad, Quad::FromCenterDimensionsRotationAndSkew(
-                              {0.1f, -1.0f}, 0.5f, 1.0f, kFullTurn, 0.2f)),
-      0.0f);
+  EXPECT_FLOAT_EQ(Distance(test_parallelogram,
+                           Parallelogram::FromCenterDimensionsRotationAndSkew(
+                               {0.1f, -1.0f}, 0.5f, 1.0f, kFullTurn, 0.2f)),
+                  0.0f);
 }
 
-TEST(DistanceTest,
-     QuadToQuadReturnsCorrectValueWhenOneOrBothQuadsAreDegenerate) {
-  // One Quad is point-like.
+TEST(
+    DistanceTest,
+    ParallelogramToParallelogramReturnsCorrectValueWhenOneOrBothParallelogramsAreDegenerate) {
+  // One Parallelogram is point-like.
   EXPECT_FLOAT_EQ(
-      Distance(Quad::FromCenterAndDimensions({9.0f, 3.0f}, 0.0f, 0.0f),
-               Quad::FromCenterDimensionsRotationAndSkew(
+      Distance(Parallelogram::FromCenterAndDimensions({9.0f, 3.0f}, 0.0f, 0.0f),
+               Parallelogram::FromCenterDimensionsRotationAndSkew(
                    {0.0f, 0.0f}, 20.0f, 4.0f, kQuarterTurn, 2.0f)),
       7.0f);
   EXPECT_FLOAT_EQ(
-      Distance(Quad::FromCenterAndDimensions({1.0f, 3.0f}, 0.0f, 0.0f),
-               Quad::FromCenterDimensionsRotationAndSkew(
+      Distance(Parallelogram::FromCenterAndDimensions({1.0f, 3.0f}, 0.0f, 0.0f),
+               Parallelogram::FromCenterDimensionsRotationAndSkew(
                    {0.0f, 0.0f}, 20.0f, 4.0f, kQuarterTurn, 2.0f)),
       0.0f);
   // Arguments are flipped to verify order independence.
-  EXPECT_FLOAT_EQ(
-      Distance(Quad::FromCenterDimensionsRotationAndSkew(
-                   {0.0f, 0.0f}, 20.0f, 4.0f, kQuarterTurn, 2.0f),
-               Quad::FromCenterAndDimensions({9.0f, 3.0f}, 0.0f, 0.0f)),
-      7.0f);
-  EXPECT_FLOAT_EQ(
-      Distance(Quad::FromCenterDimensionsRotationAndSkew(
-                   {0.0f, 0.0f}, 20.0f, 4.0f, kQuarterTurn, 2.0f),
-               Quad::FromCenterAndDimensions({1.0f, 3.0f}, 0.0f, 0.0f)),
-      0.0f);
+  EXPECT_FLOAT_EQ(Distance(Parallelogram::FromCenterDimensionsRotationAndSkew(
+                               {0.0f, 0.0f}, 20.0f, 4.0f, kQuarterTurn, 2.0f),
+                           Parallelogram::FromCenterAndDimensions({9.0f, 3.0f},
+                                                                  0.0f, 0.0f)),
+                  7.0f);
+  EXPECT_FLOAT_EQ(Distance(Parallelogram::FromCenterDimensionsRotationAndSkew(
+                               {0.0f, 0.0f}, 20.0f, 4.0f, kQuarterTurn, 2.0f),
+                           Parallelogram::FromCenterAndDimensions({1.0f, 3.0f},
+                                                                  0.0f, 0.0f)),
+                  0.0f);
 
-  // Both Quads are point-like.
+  // Both Parallelograms are point-like.
   EXPECT_FLOAT_EQ(
-      Distance(Quad::FromCenterAndDimensions({11.0f, 3.0f}, 0.0f, 0.0f),
-               Quad::FromCenterAndDimensions({9.0f, 3.0f}, 0.0f, 0.0f)),
+      Distance(
+          Parallelogram::FromCenterAndDimensions({11.0f, 3.0f}, 0.0f, 0.0f),
+          Parallelogram::FromCenterAndDimensions({9.0f, 3.0f}, 0.0f, 0.0f)),
       2.0f);
   EXPECT_FLOAT_EQ(
-      Distance(Quad::FromCenterAndDimensions({11.0f, 3.0f}, 0.0f, 0.0f),
-               Quad::FromCenterAndDimensions({11.0f, 3.0f}, 0.0f, 0.0f)),
+      Distance(
+          Parallelogram::FromCenterAndDimensions({11.0f, 3.0f}, 0.0f, 0.0f),
+          Parallelogram::FromCenterAndDimensions({11.0f, 3.0f}, 0.0f, 0.0f)),
       0.0f);
 }
 

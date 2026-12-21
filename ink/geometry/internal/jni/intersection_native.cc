@@ -19,9 +19,9 @@
 #include "ink/geometry/affine_transform.h"
 #include "ink/geometry/angle.h"
 #include "ink/geometry/intersects.h"
+#include "ink/geometry/parallelogram.h"
 #include "ink/geometry/partitioned_mesh.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/quad.h"
 #include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
@@ -30,9 +30,9 @@
 using ::ink::AffineTransform;
 using ::ink::Angle;
 using ::ink::Intersects;
+using ::ink::Parallelogram;
 using ::ink::PartitionedMesh;
 using ::ink::Point;
-using ::ink::Quad;
 using ::ink::Rect;
 using ::ink::Segment;
 using ::ink::Triangle;
@@ -75,7 +75,7 @@ bool IntersectionNative_vecParallelogramIntersects(
     float parallelogram_shear_factor) {
   return Intersects(
       Point{vec_x, vec_y},
-      Quad::FromCenterDimensionsRotationAndSkew(
+      Parallelogram::FromCenterDimensionsRotationAndSkew(
           {parallelogram_center_x, parallelogram_center_y}, parallelogram_width,
           parallelogram_height, Angle::Radians(parallelogram_angle_radian),
           parallelogram_shear_factor));
@@ -124,7 +124,7 @@ bool IntersectionNative_segmentParallelogramIntersects(
   return Intersects(
       Segment{{segment_start_x, segment_start_y},
               {segment_end_x, segment_end_y}},
-      Quad::FromCenterDimensionsRotationAndSkew(
+      Parallelogram::FromCenterDimensionsRotationAndSkew(
           {parallelogram_center_x, parallelogram_center_y}, parallelogram_width,
           parallelogram_height, Angle::Radians(parallelogram_angle_radian),
           parallelogram_shear_factor));
@@ -164,7 +164,7 @@ bool IntersectionNative_triangleParallelogramIntersects(
       Triangle{{triangle_p0_x, triangle_p0_y},
                {triangle_p1_x, triangle_p1_y},
                {triangle_p2_x, triangle_p2_y}},
-      Quad::FromCenterDimensionsRotationAndSkew(
+      Parallelogram::FromCenterDimensionsRotationAndSkew(
           {parallelogram_center_x, parallelogram_center_y}, parallelogram_width,
           parallelogram_height, Angle::Radians(parallelogram_angle_radian),
           parallelogram_shear_factor));
@@ -187,7 +187,7 @@ bool IntersectionNative_boxParallelogramIntersects(
     float parallelogram_angle_radian, float parallelogram_shear_factor) {
   return Intersects(
       Rect::FromTwoPoints({box_x_min, box_y_min}, {box_x_max, box_y_max}),
-      Quad::FromCenterDimensionsRotationAndSkew(
+      Parallelogram::FromCenterDimensionsRotationAndSkew(
           {parallelogram_center_x, parallelogram_center_y}, parallelogram_width,
           parallelogram_height, Angle::Radians(parallelogram_angle_radian),
           parallelogram_shear_factor));
@@ -200,12 +200,12 @@ bool IntersectionNative_parallelogramParallelogramIntersects(
     float parallelogram_2_center_x, float parallelogram_2_center_y,
     float parallelogram_2_width, float parallelogram_2_height,
     float parallelogram_2_angle_in_radian, float parallelogram_2_shear_factor) {
-  return Intersects(Quad::FromCenterDimensionsRotationAndSkew(
+  return Intersects(Parallelogram::FromCenterDimensionsRotationAndSkew(
                         {parallelogram_1_center_x, parallelogram_1_center_y},
                         parallelogram_1_width, parallelogram_1_height,
                         Angle::Radians(parallelogram_1_angle_in_radian),
                         parallelogram_1_shear_factor),
-                    Quad::FromCenterDimensionsRotationAndSkew(
+                    Parallelogram::FromCenterDimensionsRotationAndSkew(
                         {parallelogram_2_center_x, parallelogram_2_center_y},
                         parallelogram_2_width, parallelogram_2_height,
                         Angle::Radians(parallelogram_2_angle_in_radian),
@@ -258,7 +258,7 @@ bool IntersectionNative_partitionedMeshParallelogramIntersects(
     float parallelogram_shear_factor, float a, float b, float c, float d,
     float e, float f) {
   return Intersects(
-      Quad::FromCenterDimensionsRotationAndSkew(
+      Parallelogram::FromCenterDimensionsRotationAndSkew(
           {parallelogram_center_x, parallelogram_center_y}, parallelogram_width,
           parallelogram_height, Angle::Radians(parallelogram_angle_radian),
           parallelogram_shear_factor),

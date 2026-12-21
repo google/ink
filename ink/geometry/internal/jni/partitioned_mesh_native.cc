@@ -27,9 +27,9 @@
 #include "ink/geometry/mesh.h"
 #include "ink/geometry/mesh_format.h"
 #include "ink/geometry/mesh_index_types.h"
+#include "ink/geometry/parallelogram.h"
 #include "ink/geometry/partitioned_mesh.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/quad.h"
 #include "ink/geometry/rect.h"
 #include "ink/geometry/triangle.h"
 #include "ink/jni/internal/native_object_helper.h"
@@ -38,9 +38,9 @@ using ::ink::AffineTransform;
 using ::ink::Angle;
 using ::ink::Mesh;
 using ::ink::MeshFormat;
+using ::ink::Parallelogram;
 using ::ink::PartitionedMesh;
 using ::ink::Point;
-using ::ink::Quad;
 using ::ink::Rect;
 using ::ink::Triangle;
 using ::ink::VertexIndexPair;
@@ -149,7 +149,7 @@ float PartitionedMeshNative_parallelogramCoverage(
     float height, float angle_radian, float shear_factor, float a, float b,
     float c, float d, float e, float f) {
   return CastToObject<PartitionedMesh>(native_ptr)
-      .Coverage(Quad::FromCenterDimensionsRotationAndSkew(
+      .Coverage(Parallelogram::FromCenterDimensionsRotationAndSkew(
                     {center_x, center_y}, width, height,
                     Angle::Radians(angle_radian), shear_factor),
                 AffineTransform(a, b, c, d, e, f));
@@ -190,7 +190,7 @@ bool PartitionedMeshNative_parallelogramCoverageIsGreaterThan(
     float height, float angle_radian, float shear_factor, float threshold,
     float a, float b, float c, float d, float e, float f) {
   return CastToObject<PartitionedMesh>(native_ptr)
-      .CoverageIsGreaterThan(Quad::FromCenterDimensionsRotationAndSkew(
+      .CoverageIsGreaterThan(Parallelogram::FromCenterDimensionsRotationAndSkew(
                                  {center_x, center_y}, width, height,
                                  Angle::Radians(angle_radian), shear_factor),
                              threshold, AffineTransform(a, b, c, d, e, f));

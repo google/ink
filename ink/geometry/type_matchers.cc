@@ -30,9 +30,9 @@
 #include "ink/geometry/mesh_format.h"
 #include "ink/geometry/mesh_index_types.h"
 #include "ink/geometry/mesh_packing_types.h"
+#include "ink/geometry/parallelogram.h"
 #include "ink/geometry/partitioned_mesh.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/quad.h"
 #include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
@@ -180,34 +180,38 @@ MATCHER(IsFinitePointMatcher,
   return std::isfinite(arg.x) && std::isfinite(arg.y);
 }
 
-MATCHER_P(QuadEqMatcher, expected,
+MATCHER_P(ParallelogramEqMatcher, expected,
           absl::StrCat(negation ? "doesn't equal" : "equals",
-                       " Quad (expected: ", PrintToString(expected), ")")) {
+                       " Parallelogram (expected: ", PrintToString(expected),
+                       ")")) {
   return ExplainMatchResult(
-      AllOf(Property("center", &Quad::Center, PointEq(expected.Center())),
-            Property("width", &Quad::Width, FloatEq(expected.Width())),
-            Property("height", &Quad::Height, FloatEq(expected.Height())),
-            Property("rotation", &Quad::Rotation, AngleEq(expected.Rotation())),
-            Property("skew", &Quad::Skew, FloatEq(expected.Skew()))),
+      AllOf(Property("center", &Parallelogram::Center,
+                     PointEq(expected.Center())),
+            Property("width", &Parallelogram::Width, FloatEq(expected.Width())),
+            Property("height", &Parallelogram::Height,
+                     FloatEq(expected.Height())),
+            Property("rotation", &Parallelogram::Rotation,
+                     AngleEq(expected.Rotation())),
+            Property("skew", &Parallelogram::Skew, FloatEq(expected.Skew()))),
       arg, result_listener);
 }
 
-MATCHER_P2(QuadNearMatcher, expected, tolerance,
+MATCHER_P2(ParallelogramNearMatcher, expected, tolerance,
            absl::StrCat(negation ? "doesn't approximately equal"
                                  : "approximately equals",
-                        " Quad (expected: ", PrintToString(expected),
+                        " Parallelogram (expected: ", PrintToString(expected),
                         ", tolerance: ", PrintToString(tolerance), ")")) {
   return ExplainMatchResult(
-      AllOf(
-          Property("center", &Quad::Center,
-                   PointNear(expected.Center(), tolerance)),
-          Property("width", &Quad::Width,
-                   FloatNear(expected.Width(), tolerance)),
-          Property("height", &Quad::Height,
-                   FloatNear(expected.Height(), tolerance)),
-          Property("rotation", &Quad::Rotation,
-                   AngleNear(expected.Rotation(), tolerance)),
-          Property("skew", &Quad::Skew, FloatNear(expected.Skew(), tolerance))),
+      AllOf(Property("center", &Parallelogram::Center,
+                     PointNear(expected.Center(), tolerance)),
+            Property("width", &Parallelogram::Width,
+                     FloatNear(expected.Width(), tolerance)),
+            Property("height", &Parallelogram::Height,
+                     FloatNear(expected.Height(), tolerance)),
+            Property("rotation", &Parallelogram::Rotation,
+                     AngleNear(expected.Rotation(), tolerance)),
+            Property("skew", &Parallelogram::Skew,
+                     FloatNear(expected.Skew(), tolerance))),
       arg, result_listener);
 }
 
@@ -523,10 +527,13 @@ Matcher<Point> NanSensitivePointEq(const Point& expected) {
 
 Matcher<Point> IsFinitePoint() { return IsFinitePointMatcher(); }
 
-Matcher<Quad> QuadEq(const Quad& expected) { return QuadEqMatcher(expected); }
+Matcher<Parallelogram> ParallelogramEq(const Parallelogram& expected) {
+  return ParallelogramEqMatcher(expected);
+}
 
-Matcher<Quad> QuadNear(const Quad& expected, float tolerance) {
-  return QuadNearMatcher(expected, tolerance);
+Matcher<Parallelogram> ParallelogramNear(const Parallelogram& expected,
+                                         float tolerance) {
+  return ParallelogramNearMatcher(expected, tolerance);
 }
 
 Matcher<Rect> RectEq(float x_min, float y_min, float x_max, float y_max) {

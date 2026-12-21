@@ -19,9 +19,9 @@
 #include "ink/geometry/affine_transform.h"
 #include "ink/geometry/internal/algorithms.h"
 #include "ink/geometry/mesh_index_types.h"
+#include "ink/geometry/parallelogram.h"
 #include "ink/geometry/partitioned_mesh.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/quad.h"
 #include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
@@ -46,7 +46,7 @@ bool IntersectsPartitionedMesh(const PartitionedMesh& a,
     // coordinate space.
 
     // This is an `auto` instead of `ObjectType` because the `Rect` overload of
-    // `AffineTransform::Apply` returns a `Quad`, not a `Rect`.
+    // `AffineTransform::Apply` returns a `Parallelogram`, not a `Rect`.
     auto transformed_b = inverse_a_transform->Apply(b);
     if (!Intersects(*a.Bounds().AsRect(), transformed_b)) return false;
     bool found_intersection = false;
@@ -84,7 +84,8 @@ bool Intersects(const PartitionedMesh& a,
   return IntersectsPartitionedMesh(a, a_to_b_transform, b);
 }
 bool Intersects(const PartitionedMesh& a,
-                const AffineTransform& a_to_b_transform, const Quad& b) {
+                const AffineTransform& a_to_b_transform,
+                const Parallelogram& b) {
   return IntersectsPartitionedMesh(a, a_to_b_transform, b);
 }
 

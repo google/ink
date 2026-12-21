@@ -19,8 +19,8 @@
 #include <string>
 
 #include "ink/geometry/angle.h"
+#include "ink/geometry/parallelogram.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/quad.h"
 #include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
@@ -175,14 +175,14 @@ class AffineTransform {
   Point Apply(Point p) const;
   Segment Apply(const Segment& s) const;
   Triangle Apply(const Triangle& t) const;
-  Quad Apply(const Quad& q) const;
+  Parallelogram Apply(const Parallelogram& p) const;
 
   // Returns a copy of the Rect with the transformation applied. Note
   // that, since AffineTransform allows for rotation and skew, the
   // result is not necessarily an axis-aligned rectangle.
   // If you want an axis-aligned rect, you must get the envelope of the
-  // returned Quad.
-  Quad Apply(const Rect& r) const;
+  // returned Parallelogram.
+  Parallelogram Apply(const Rect& r) const;
 
   // These convenience methods return an isotropic transformation that, if
   // applied to `from`, results in `to`. Returns std::nullopt if a transform
@@ -199,9 +199,10 @@ class AffineTransform {
   // A Transform cannot be found when the "from" rect is degenerate, meaning it
   // has an area of zero.
   static std::optional<AffineTransform> Find(const Rect& from, const Rect& to);
-  // A Transform cannot be found when the "from" Quad is degenerate, meaning it
-  // has an area of zero.
-  static std::optional<AffineTransform> Find(const Quad& from, const Quad& to);
+  // A Transform cannot be found when the "from" Parallelogram is degenerate,
+  // meaning it has an area of zero.
+  static std::optional<AffineTransform> Find(const Parallelogram& from,
+                                             const Parallelogram& to);
 
   // Accessors for the transformation coefficients in the form:
   //   ⎡m00  m10  m20⎥

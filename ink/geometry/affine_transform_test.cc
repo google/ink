@@ -24,8 +24,8 @@
 #include "absl/strings/str_cat.h"
 #include "ink/geometry/angle.h"
 #include "ink/geometry/fuzz_domains.h"
+#include "ink/geometry/parallelogram.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/quad.h"
 #include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
@@ -359,37 +359,44 @@ TEST(AffineTransformTest, ApplyTriangle) {
 TEST(AffineTransformTest, ApplyRect) {
   Rect test_rect = Rect::FromCenterAndDimensions({4.0f, 1.0f}, 6.0f, 8.0f);
   EXPECT_THAT(AffineTransform::Identity().Apply(test_rect),
-              QuadEq(Quad::FromCenterAndDimensions({4.0f, 1.0f}, 6.0f, 8.0f)));
+              ParallelogramEq(Parallelogram::FromCenterAndDimensions(
+                  {4.0f, 1.0f}, 6.0f, 8.0f)));
   EXPECT_THAT(AffineTransform(0, 0, 0, 0, 0, 0).Apply(test_rect),
-              QuadEq(Quad::FromCenterAndDimensions({0.0f, 0.0f}, 0.0f, 0.0f)));
+              ParallelogramEq(Parallelogram::FromCenterAndDimensions(
+                  {0.0f, 0.0f}, 0.0f, 0.0f)));
   EXPECT_THAT(AffineTransform::Translate(Vec{1.0f, 3.0f}).Apply(test_rect),
-              QuadEq(Quad::FromCenterAndDimensions({5.0f, 4.0f}, 6.0f, 8.0f)));
-  EXPECT_THAT(
-      AffineTransform::ScaleX(2.5f).Apply(test_rect),
-      QuadEq(Quad::FromCenterAndDimensions({10.0f, 1.0f}, 15.0f, 8.0f)));
+              ParallelogramEq(Parallelogram::FromCenterAndDimensions(
+                  {5.0f, 4.0f}, 6.0f, 8.0f)));
+  EXPECT_THAT(AffineTransform::ScaleX(2.5f).Apply(test_rect),
+              ParallelogramEq(Parallelogram::FromCenterAndDimensions(
+                  {10.0f, 1.0f}, 15.0f, 8.0f)));
   EXPECT_THAT(AffineTransform::ScaleY(2.5f).Apply(test_rect),
-              QuadEq(Quad::FromCenterAndDimensions({4.0f, 2.5f}, 6.0f, 20.0f)));
+              ParallelogramEq(Parallelogram::FromCenterAndDimensions(
+                  {4.0f, 2.5f}, 6.0f, 20.0f)));
+  EXPECT_THAT(AffineTransform::Scale(2.5f).Apply(test_rect),
+              ParallelogramEq(Parallelogram::FromCenterAndDimensions(
+                  {10.0f, 2.5f}, 15.0f, 20.0f)));
+  EXPECT_THAT(AffineTransform::Scale(2.5f, -.5f).Apply(test_rect),
+              ParallelogramEq(Parallelogram::FromCenterAndDimensions(
+                  {10.0f, -0.5f}, 15.0f, -4.0f)));
   EXPECT_THAT(
-      AffineTransform::Scale(2.5f).Apply(test_rect),
-      QuadEq(Quad::FromCenterAndDimensions({10.0f, 2.5f}, 15.0f, 20.0f)));
-  EXPECT_THAT(
-      AffineTransform::Scale(2.5f, -.5f).Apply(test_rect),
-      QuadEq(Quad::FromCenterAndDimensions({10.0f, -0.5f}, 15.0f, -4.0f)));
-  EXPECT_THAT(AffineTransform::SkewX(2.5f).Apply(test_rect),
-              QuadEq(Quad::FromCenterDimensionsRotationAndSkew(
-                  {6.5f, 1.0f}, 6.0f, 8.0f, Angle(), 2.5f)));
+      AffineTransform::SkewX(2.5f).Apply(test_rect),
+      ParallelogramEq(Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {6.5f, 1.0f}, 6.0f, 8.0f, Angle(), 2.5f)));
   EXPECT_THAT(AffineTransform::Rotate(kHalfTurn).Apply(test_rect),
-              QuadEq(Quad::FromCenterDimensionsAndRotation({-4.0f, -1.0f}, 6.0f,
-                                                           8.0f, kHalfTurn)));
+              ParallelogramEq(Parallelogram::FromCenterDimensionsAndRotation(
+                  {-4.0f, -1.0f}, 6.0f, 8.0f, kHalfTurn)));
   EXPECT_THAT(
       AffineTransform::ScaleAboutPoint(2.0f, {4.0f, 1.0f}).Apply(test_rect),
-      QuadEq(Quad::FromCenterAndDimensions({4.0f, 1.0f}, 12.0f, 16.0f)));
+      ParallelogramEq(
+          Parallelogram::FromCenterAndDimensions({4.0f, 1.0f}, 12.0f, 16.0f)));
   EXPECT_THAT(
       AffineTransform::ScaleAboutPoint(0.0f, {4.0f, 1.0f}).Apply(test_rect),
-      QuadEq(Quad::FromCenterAndDimensions({4.0f, 1.0f}, 0.0f, 0.0f)));
+      ParallelogramEq(
+          Parallelogram::FromCenterAndDimensions({4.0f, 1.0f}, 0.0f, 0.0f)));
   EXPECT_THAT(AffineTransform::RotateAboutPoint(kQuarterTurn, {4.0f, 1.0f})
                   .Apply(test_rect),
-              QuadEq(Quad::FromCenterDimensionsAndRotation(
+              ParallelogramEq(Parallelogram::FromCenterDimensionsAndRotation(
                   {4.0f, 1.0f}, 6.0f, 8.0f, kQuarterTurn)));
   std::array<Point, 4> test_corners =
       AffineTransform::SkewY(2.5f).Apply(test_rect).Corners();
@@ -403,35 +410,44 @@ TEST(AffineTransformTest, ApplyZeroWidthRect) {
   Rect test_rect = Rect::FromCenterAndDimensions({1.0f, 2.0f}, 0.0f, 8.0f);
 
   EXPECT_THAT(AffineTransform::Identity().Apply(test_rect),
-              QuadEq(Quad::FromCenterAndDimensions({1.0f, 2.0f}, 0.0f, 8.0f)));
+              ParallelogramEq(Parallelogram::FromCenterAndDimensions(
+                  {1.0f, 2.0f}, 0.0f, 8.0f)));
   EXPECT_THAT(AffineTransform(0, 0, 0, 0, 0, 0).Apply(test_rect),
-              QuadEq(Quad::FromCenterAndDimensions({0.0f, 0.0f}, 0.0f, 0.0f)));
+              ParallelogramEq(Parallelogram::FromCenterAndDimensions(
+                  {0.0f, 0.0f}, 0.0f, 0.0f)));
   EXPECT_THAT(AffineTransform::Translate(Vec{1.0f, 3.0f}).Apply(test_rect),
-              QuadEq(Quad::FromCenterAndDimensions({2.0f, 5.0f}, 0.0f, 8.0f)));
+              ParallelogramEq(Parallelogram::FromCenterAndDimensions(
+                  {2.0f, 5.0f}, 0.0f, 8.0f)));
   EXPECT_THAT(AffineTransform::ScaleX(2.5f).Apply(test_rect),
-              QuadEq(Quad::FromCenterAndDimensions({2.5f, 2.0f}, 0.0f, 8.0f)));
+              ParallelogramEq(Parallelogram::FromCenterAndDimensions(
+                  {2.5f, 2.0f}, 0.0f, 8.0f)));
   EXPECT_THAT(AffineTransform::ScaleY(2.5f).Apply(test_rect),
-              QuadEq(Quad::FromCenterAndDimensions({1.0f, 5.0f}, 0.0f, 20.0f)));
+              ParallelogramEq(Parallelogram::FromCenterAndDimensions(
+                  {1.0f, 5.0f}, 0.0f, 20.0f)));
   EXPECT_THAT(AffineTransform::Scale(2.5f).Apply(test_rect),
-              QuadEq(Quad::FromCenterAndDimensions({2.5f, 5.0f}, 0.0f, 20.0f)));
+              ParallelogramEq(Parallelogram::FromCenterAndDimensions(
+                  {2.5f, 5.0f}, 0.0f, 20.0f)));
+  EXPECT_THAT(AffineTransform::Scale(2.5f, -.5f).Apply(test_rect),
+              ParallelogramEq(Parallelogram::FromCenterAndDimensions(
+                  {2.5f, -1.0f}, 0.0f, -4.0f)));
   EXPECT_THAT(
-      AffineTransform::Scale(2.5f, -.5f).Apply(test_rect),
-      QuadEq(Quad::FromCenterAndDimensions({2.5f, -1.0f}, 0.0f, -4.0f)));
-  EXPECT_THAT(AffineTransform::SkewX(2.5f).Apply(test_rect),
-              QuadEq(Quad::FromCenterDimensionsRotationAndSkew(
-                  {6.0f, 2.0f}, 0.0f, 8.0f, Angle(), 2.5f)));
+      AffineTransform::SkewX(2.5f).Apply(test_rect),
+      ParallelogramEq(Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {6.0f, 2.0f}, 0.0f, 8.0f, Angle(), 2.5f)));
   EXPECT_THAT(AffineTransform::Rotate(kHalfTurn).Apply(test_rect),
-              QuadEq(Quad::FromCenterDimensionsAndRotation({-1.0f, -2.0f}, 0.0f,
-                                                           8.0f, kHalfTurn)));
+              ParallelogramEq(Parallelogram::FromCenterDimensionsAndRotation(
+                  {-1.0f, -2.0f}, 0.0f, 8.0f, kHalfTurn)));
   EXPECT_THAT(
       AffineTransform::ScaleAboutPoint(2.0f, {1.0f, 2.0f}).Apply(test_rect),
-      QuadEq(Quad::FromCenterAndDimensions({1.0f, 2.0f}, 0.0f, 16.0f)));
+      ParallelogramEq(
+          Parallelogram::FromCenterAndDimensions({1.0f, 2.0f}, 0.0f, 16.0f)));
   EXPECT_THAT(
       AffineTransform::ScaleAboutPoint(0.0f, {1.0f, 2.0f}).Apply(test_rect),
-      QuadEq(Quad::FromCenterAndDimensions({1.0f, 2.0f}, 0.0f, 0.0f)));
+      ParallelogramEq(
+          Parallelogram::FromCenterAndDimensions({1.0f, 2.0f}, 0.0f, 0.0f)));
   EXPECT_THAT(AffineTransform::RotateAboutPoint(kQuarterTurn, {1.0f, 2.0f})
                   .Apply(test_rect),
-              QuadEq(Quad::FromCenterDimensionsAndRotation(
+              ParallelogramEq(Parallelogram::FromCenterDimensionsAndRotation(
                   {1.0f, 2.0f}, 0.0f, 8.0f, kQuarterTurn)));
   std::array<Point, 4> test_corners =
       AffineTransform::SkewY(2.5f).Apply(test_rect).Corners();
@@ -444,35 +460,44 @@ TEST(AffineTransformTest, ApplyZeroWidthRect) {
 TEST(AffineTransformTest, ApplyZeroHeightRect) {
   Rect test_rect = Rect::FromCenterAndDimensions({1.0f, 2.0f}, 8.0f, 0.0f);
   EXPECT_THAT(AffineTransform::Identity().Apply(test_rect),
-              QuadEq(Quad::FromCenterAndDimensions({1.0f, 2.0f}, 8.0f, 0.0f)));
+              ParallelogramEq(Parallelogram::FromCenterAndDimensions(
+                  {1.0f, 2.0f}, 8.0f, 0.0f)));
   EXPECT_THAT(AffineTransform(0, 0, 0, 0, 0, 0).Apply(test_rect),
-              QuadEq(Quad::FromCenterAndDimensions({0.0f, 0.0f}, 0.0f, 0.0f)));
+              ParallelogramEq(Parallelogram::FromCenterAndDimensions(
+                  {0.0f, 0.0f}, 0.0f, 0.0f)));
   EXPECT_THAT(AffineTransform::Translate(Vec{1.0f, 3.0f}).Apply(test_rect),
-              QuadEq(Quad::FromCenterAndDimensions({2.0f, 5.0f}, 8.0f, 0.0f)));
+              ParallelogramEq(Parallelogram::FromCenterAndDimensions(
+                  {2.0f, 5.0f}, 8.0f, 0.0f)));
   EXPECT_THAT(AffineTransform::ScaleX(2.5f).Apply(test_rect),
-              QuadEq(Quad::FromCenterAndDimensions({2.5f, 2.0f}, 20.0f, 0.0f)));
+              ParallelogramEq(Parallelogram::FromCenterAndDimensions(
+                  {2.5f, 2.0f}, 20.0f, 0.0f)));
   EXPECT_THAT(AffineTransform::ScaleY(2.5f).Apply(test_rect),
-              QuadEq(Quad::FromCenterAndDimensions({1.0f, 5.0f}, 8.0f, 0.0f)));
+              ParallelogramEq(Parallelogram::FromCenterAndDimensions(
+                  {1.0f, 5.0f}, 8.0f, 0.0f)));
   EXPECT_THAT(AffineTransform::Scale(2.5f).Apply(test_rect),
-              QuadEq(Quad::FromCenterAndDimensions({2.5f, 5.0f}, 20.0f, 0.0f)));
+              ParallelogramEq(Parallelogram::FromCenterAndDimensions(
+                  {2.5f, 5.0f}, 20.0f, 0.0f)));
+  EXPECT_THAT(AffineTransform::Scale(2.5f, -.5f).Apply(test_rect),
+              ParallelogramEq(Parallelogram::FromCenterAndDimensions(
+                  {2.5f, -1.0f}, 20.0f, 0.0f)));
   EXPECT_THAT(
-      AffineTransform::Scale(2.5f, -.5f).Apply(test_rect),
-      QuadEq(Quad::FromCenterAndDimensions({2.5f, -1.0f}, 20.0f, 0.0f)));
-  EXPECT_THAT(AffineTransform::SkewX(2.5f).Apply(test_rect),
-              QuadEq(Quad::FromCenterDimensionsRotationAndSkew(
-                  {6.0f, 2.0f}, 8.0f, 0.0f, Angle(), 2.5f)));
+      AffineTransform::SkewX(2.5f).Apply(test_rect),
+      ParallelogramEq(Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {6.0f, 2.0f}, 8.0f, 0.0f, Angle(), 2.5f)));
   EXPECT_THAT(AffineTransform::Rotate(kHalfTurn).Apply(test_rect),
-              QuadEq(Quad::FromCenterDimensionsAndRotation({-1.0f, -2.0f}, 8.0f,
-                                                           0.0f, kHalfTurn)));
+              ParallelogramEq(Parallelogram::FromCenterDimensionsAndRotation(
+                  {-1.0f, -2.0f}, 8.0f, 0.0f, kHalfTurn)));
   EXPECT_THAT(
       AffineTransform::ScaleAboutPoint(2.0f, {1.0f, 2.0f}).Apply(test_rect),
-      QuadEq(Quad::FromCenterAndDimensions({1.0f, 2.0f}, 16.0f, 0.0f)));
+      ParallelogramEq(
+          Parallelogram::FromCenterAndDimensions({1.0f, 2.0f}, 16.0f, 0.0f)));
   EXPECT_THAT(
       AffineTransform::ScaleAboutPoint(0.0f, {1.0f, 2.0f}).Apply(test_rect),
-      QuadEq(Quad::FromCenterAndDimensions({1.0f, 2.0f}, 0.0f, 0.0f)));
+      ParallelogramEq(
+          Parallelogram::FromCenterAndDimensions({1.0f, 2.0f}, 0.0f, 0.0f)));
   EXPECT_THAT(AffineTransform::RotateAboutPoint(kQuarterTurn, {1.0f, 2.0f})
                   .Apply(test_rect),
-              QuadEq(Quad::FromCenterDimensionsAndRotation(
+              ParallelogramEq(Parallelogram::FromCenterDimensionsAndRotation(
                   {1.0f, 2.0f}, 8.0f, 0.0f, kQuarterTurn)));
   std::array<Point, 4> test_corners =
       AffineTransform::SkewY(2.5f).Apply(test_rect).Corners();
@@ -485,34 +510,44 @@ TEST(AffineTransformTest, ApplyZeroHeightRect) {
 TEST(AffineTransformTest, ApplyPointLikeRect) {
   Rect test_rect = Rect::FromCenterAndDimensions({1.0f, 2.0f}, 0.0f, 0.0f);
   EXPECT_THAT(AffineTransform::Identity().Apply(test_rect),
-              QuadEq(Quad::FromCenterAndDimensions({1.0f, 2.0f}, 0.0f, 0.0f)));
+              ParallelogramEq(Parallelogram::FromCenterAndDimensions(
+                  {1.0f, 2.0f}, 0.0f, 0.0f)));
   EXPECT_THAT(AffineTransform(0, 0, 0, 0, 0, 0).Apply(test_rect),
-              QuadEq(Quad::FromCenterAndDimensions({0.0f, 0.0f}, 0.0f, 0.0f)));
+              ParallelogramEq(Parallelogram::FromCenterAndDimensions(
+                  {0.0f, 0.0f}, 0.0f, 0.0f)));
   EXPECT_THAT(AffineTransform::Translate(Vec{1.0f, 3.0f}).Apply(test_rect),
-              QuadEq(Quad::FromCenterAndDimensions({2.0f, 5.0f}, 0.0f, 0.0f)));
+              ParallelogramEq(Parallelogram::FromCenterAndDimensions(
+                  {2.0f, 5.0f}, 0.0f, 0.0f)));
   EXPECT_THAT(AffineTransform::ScaleX(2.5f).Apply(test_rect),
-              QuadEq(Quad::FromCenterAndDimensions({2.5f, 2.0f}, 0.0f, 0.0f)));
+              ParallelogramEq(Parallelogram::FromCenterAndDimensions(
+                  {2.5f, 2.0f}, 0.0f, 0.0f)));
   EXPECT_THAT(AffineTransform::ScaleY(2.5f).Apply(test_rect),
-              QuadEq(Quad::FromCenterAndDimensions({1.0f, 5.0f}, 0.0f, 0.0f)));
+              ParallelogramEq(Parallelogram::FromCenterAndDimensions(
+                  {1.0f, 5.0f}, 0.0f, 0.0f)));
   EXPECT_THAT(AffineTransform::Scale(2.5f).Apply(test_rect),
-              QuadEq(Quad::FromCenterAndDimensions({2.5f, 5.0f}, 0.0f, 0.0f)));
+              ParallelogramEq(Parallelogram::FromCenterAndDimensions(
+                  {2.5f, 5.0f}, 0.0f, 0.0f)));
   EXPECT_THAT(AffineTransform::Scale(2.5f, -.5f).Apply(test_rect),
-              QuadEq(Quad::FromCenterAndDimensions({2.5f, -1.0f}, 0.0f, 0.0f)));
-  EXPECT_THAT(AffineTransform::SkewX(2.5f).Apply(test_rect),
-              QuadEq(Quad::FromCenterDimensionsRotationAndSkew(
-                  {6.0f, 2.0f}, 0.0f, 0.0f, Angle(), 2.5f)));
+              ParallelogramEq(Parallelogram::FromCenterAndDimensions(
+                  {2.5f, -1.0f}, 0.0f, 0.0f)));
+  EXPECT_THAT(
+      AffineTransform::SkewX(2.5f).Apply(test_rect),
+      ParallelogramEq(Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {6.0f, 2.0f}, 0.0f, 0.0f, Angle(), 2.5f)));
   EXPECT_THAT(AffineTransform::Rotate(kHalfTurn).Apply(test_rect),
-              QuadEq(Quad::FromCenterDimensionsAndRotation({-1.0f, -2.0f}, 0.0f,
-                                                           0.0f, kHalfTurn)));
+              ParallelogramEq(Parallelogram::FromCenterDimensionsAndRotation(
+                  {-1.0f, -2.0f}, 0.0f, 0.0f, kHalfTurn)));
   EXPECT_THAT(
       AffineTransform::ScaleAboutPoint(2.0f, {1.0f, 2.0f}).Apply(test_rect),
-      QuadEq(Quad::FromCenterAndDimensions({1.0f, 2.0f}, 0.0f, 0.0f)));
+      ParallelogramEq(
+          Parallelogram::FromCenterAndDimensions({1.0f, 2.0f}, 0.0f, 0.0f)));
   EXPECT_THAT(
       AffineTransform::ScaleAboutPoint(0.0f, {1.0f, 2.0f}).Apply(test_rect),
-      QuadEq(Quad::FromCenterAndDimensions({1.0f, 2.0f}, 0.0f, 0.0f)));
+      ParallelogramEq(
+          Parallelogram::FromCenterAndDimensions({1.0f, 2.0f}, 0.0f, 0.0f)));
   EXPECT_THAT(AffineTransform::RotateAboutPoint(kQuarterTurn, {1.0f, 2.0f})
                   .Apply(test_rect),
-              QuadEq(Quad::FromCenterDimensionsAndRotation(
+              ParallelogramEq(Parallelogram::FromCenterDimensionsAndRotation(
                   {1.0f, 2.0f}, 0.0f, 0.0f, kQuarterTurn)));
   std::array<Point, 4> test_corners =
       AffineTransform::SkewY(2.5f).Apply(test_rect).Corners();
@@ -522,256 +557,304 @@ TEST(AffineTransformTest, ApplyPointLikeRect) {
   EXPECT_THAT(test_corners[3], PointEq({1.0f, 4.5f}));
 }
 
-TEST(AffineTransformTest, ApplyQuad) {
-  Quad test_quad = Quad::FromCenterDimensionsRotationAndSkew(
-      {4.0f, 1.0f}, 6.0f, 8.0f, kQuarterTurn, 0.5f);
+TEST(AffineTransformTest, ApplyParallelogram) {
+  Parallelogram test_parallelogram =
+      Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {4.0f, 1.0f}, 6.0f, 8.0f, kQuarterTurn, 0.5f);
   std::array<Point, 4> starting_corners =
-      AffineTransform::Identity().Apply(test_quad).Corners();
+      AffineTransform::Identity().Apply(test_parallelogram).Corners();
   EXPECT_THAT(starting_corners[0], PointNear({8.0f, -4.0f}, 0.0001f));
   EXPECT_THAT(starting_corners[1], PointNear({8.0f, 2.0f}, 0.0001f));
   EXPECT_THAT(starting_corners[2], PointNear({0.0f, 6.0f}, 0.0001f));
   EXPECT_THAT(starting_corners[3], PointNear({0.0f, 0.0f}, 0.0001f));
-  EXPECT_THAT(AffineTransform::Identity().Apply(test_quad),
-              QuadEq(Quad::FromCenterDimensionsRotationAndSkew(
-                  {4.0f, 1.0f}, 6.0f, 8.0f, kQuarterTurn, 0.5f)));
-  EXPECT_THAT(AffineTransform(0, 0, 0, 0, 0, 0).Apply(test_quad),
-              QuadEq(Quad::FromCenterDimensionsRotationAndSkew(
-                  {0.0f, 0.0f}, 0.0f, 0.0f, Angle(), 0.0f)));
-  EXPECT_THAT(AffineTransform::Translate(Vec{1.0f, 3.0f}).Apply(test_quad),
-              QuadEq(Quad::FromCenterDimensionsRotationAndSkew(
-                  {5.0f, 4.0f}, 6.0f, 8.0f, kQuarterTurn, 0.5f)));
-  EXPECT_THAT(AffineTransform::ScaleX(2.5f).Apply(test_quad),
-              QuadNear(Quad::FromCenterDimensionsRotationAndSkew(
-                           {10.0f, 1.0f}, 6.0f, 20.0f, kQuarterTurn, 0.2f),
-                       0.0001f));
-  EXPECT_THAT(AffineTransform::ScaleY(2.5f).Apply(test_quad),
-              QuadNear(Quad::FromCenterDimensionsRotationAndSkew(
-                           {4.0f, 2.5f}, 15.0f, 8.0f, kQuarterTurn, 1.25f),
-                       0.0001f));
-  EXPECT_THAT(AffineTransform::Scale(2.5f).Apply(test_quad),
-              QuadNear(Quad::FromCenterDimensionsRotationAndSkew(
-                           {10.0f, 2.5f}, 15.0f, 20.0f, kQuarterTurn, 0.5f),
-                       0.0001f));
-  EXPECT_THAT(AffineTransform::Scale(2.5f, -.5f).Apply(test_quad),
-              QuadNear(Quad::FromCenterDimensionsRotationAndSkew(
-                           {10.0f, -0.5f}, 3.0f, -20.0f,
-                           kQuarterTurn + kHalfTurn, -0.1f),
-                       0.0001f));
-  EXPECT_THAT(AffineTransform::Rotate(kHalfTurn).Apply(test_quad),
-              QuadEq(Quad::FromCenterDimensionsRotationAndSkew(
-                  {-4.0f, -1.0f}, 6.0f, 8.0f, kQuarterTurn + kHalfTurn, 0.5f)));
   EXPECT_THAT(
-      AffineTransform::ScaleAboutPoint(2.0f, {4.0f, 1.0f}).Apply(test_quad),
-      QuadEq(Quad::FromCenterDimensionsRotationAndSkew(
+      AffineTransform::Identity().Apply(test_parallelogram),
+      ParallelogramEq(Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {4.0f, 1.0f}, 6.0f, 8.0f, kQuarterTurn, 0.5f)));
+  EXPECT_THAT(
+      AffineTransform(0, 0, 0, 0, 0, 0).Apply(test_parallelogram),
+      ParallelogramEq(Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {0.0f, 0.0f}, 0.0f, 0.0f, Angle(), 0.0f)));
+  EXPECT_THAT(
+      AffineTransform::Translate(Vec{1.0f, 3.0f}).Apply(test_parallelogram),
+      ParallelogramEq(Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {5.0f, 4.0f}, 6.0f, 8.0f, kQuarterTurn, 0.5f)));
+  EXPECT_THAT(
+      AffineTransform::ScaleX(2.5f).Apply(test_parallelogram),
+      ParallelogramNear(Parallelogram::FromCenterDimensionsRotationAndSkew(
+                            {10.0f, 1.0f}, 6.0f, 20.0f, kQuarterTurn, 0.2f),
+                        0.0001f));
+  EXPECT_THAT(
+      AffineTransform::ScaleY(2.5f).Apply(test_parallelogram),
+      ParallelogramNear(Parallelogram::FromCenterDimensionsRotationAndSkew(
+                            {4.0f, 2.5f}, 15.0f, 8.0f, kQuarterTurn, 1.25f),
+                        0.0001f));
+  EXPECT_THAT(
+      AffineTransform::Scale(2.5f).Apply(test_parallelogram),
+      ParallelogramNear(Parallelogram::FromCenterDimensionsRotationAndSkew(
+                            {10.0f, 2.5f}, 15.0f, 20.0f, kQuarterTurn, 0.5f),
+                        0.0001f));
+  EXPECT_THAT(
+      AffineTransform::Scale(2.5f, -.5f).Apply(test_parallelogram),
+      ParallelogramNear(
+          Parallelogram::FromCenterDimensionsRotationAndSkew(
+              {10.0f, -0.5f}, 3.0f, -20.0f, kQuarterTurn + kHalfTurn, -0.1f),
+          0.0001f));
+  EXPECT_THAT(
+      AffineTransform::Rotate(kHalfTurn).Apply(test_parallelogram),
+      ParallelogramEq(Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {-4.0f, -1.0f}, 6.0f, 8.0f, kQuarterTurn + kHalfTurn, 0.5f)));
+  EXPECT_THAT(
+      AffineTransform::ScaleAboutPoint(2.0f, {4.0f, 1.0f})
+          .Apply(test_parallelogram),
+      ParallelogramEq(Parallelogram::FromCenterDimensionsRotationAndSkew(
           {4.0f, 1.0f}, 12.0f, 16.0f, kQuarterTurn, 0.5f)));
   EXPECT_THAT(
-      AffineTransform::ScaleAboutPoint(0.0f, {4.0f, 1.0f}).Apply(test_quad),
-      QuadEq(Quad::FromCenterDimensionsRotationAndSkew({4.0f, 1.0f}, 0.0f, 0.0f,
-                                                       Angle(), 0.0f)));
-  EXPECT_THAT(AffineTransform::RotateAboutPoint(kQuarterTurn, {4.0f, 1.0f})
-                  .Apply(test_quad),
-              QuadEq(Quad::FromCenterDimensionsRotationAndSkew(
-                  {4.0f, 1.0f}, 6.0f, 8.0f, kHalfTurn, 0.5f)));
+      AffineTransform::ScaleAboutPoint(0.0f, {4.0f, 1.0f})
+          .Apply(test_parallelogram),
+      ParallelogramEq(Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {4.0f, 1.0f}, 0.0f, 0.0f, Angle(), 0.0f)));
+  EXPECT_THAT(
+      AffineTransform::RotateAboutPoint(kQuarterTurn, {4.0f, 1.0f})
+          .Apply(test_parallelogram),
+      ParallelogramEq(Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {4.0f, 1.0f}, 6.0f, 8.0f, kHalfTurn, 0.5f)));
   std::array<Point, 4> skewx_corners =
-      AffineTransform::SkewX(2.5f).Apply(test_quad).Corners();
+      AffineTransform::SkewX(2.5f).Apply(test_parallelogram).Corners();
   EXPECT_THAT(skewx_corners[0], PointNear({-2.0f, -4.0f}, 0.0001f));
   EXPECT_THAT(skewx_corners[1], PointNear({13.0f, 2.0f}, 0.0001f));
   EXPECT_THAT(skewx_corners[2], PointNear({15.0f, 6.0f}, 0.0001f));
   EXPECT_THAT(skewx_corners[3], PointNear({0.0f, 0.0f}, 0.0001f));
   std::array<Point, 4> skewy_corners =
-      AffineTransform::SkewY(2.5f).Apply(test_quad).Corners();
+      AffineTransform::SkewY(2.5f).Apply(test_parallelogram).Corners();
   EXPECT_THAT(skewy_corners[0], PointNear({8.0f, 16.0f}, 0.0001f));
   EXPECT_THAT(skewy_corners[1], PointNear({8.0f, 22.0f}, 0.0001f));
   EXPECT_THAT(skewy_corners[2], PointNear({0.0f, 6.0f}, 0.0001f));
   EXPECT_THAT(skewy_corners[3], PointNear({0.0f, 0.0f}, 0.0001f));
 }
 
-TEST(AffineTransformTest, ApplyZeroWidthQuad) {
-  Quad test_quad = Quad::FromCenterDimensionsRotationAndSkew(
-      {4.0f, 1.0f}, 0.0f, 8.0f, kQuarterTurn, 0.5f);
+TEST(AffineTransformTest, ApplyZeroWidthParallelogram) {
+  Parallelogram test_parallelogram =
+      Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {4.0f, 1.0f}, 0.0f, 8.0f, kQuarterTurn, 0.5f);
   std::array<Point, 4> starting_corners =
-      AffineTransform::Identity().Apply(test_quad).Corners();
+      AffineTransform::Identity().Apply(test_parallelogram).Corners();
   EXPECT_THAT(starting_corners[0], PointNear({8.0f, -1.0f}, 0.0001f));
   EXPECT_THAT(starting_corners[1], PointNear({8.0f, -1.0f}, 0.0001f));
   EXPECT_THAT(starting_corners[2], PointNear({0.0f, 3.0f}, 0.0001f));
   EXPECT_THAT(starting_corners[3], PointNear({0.0f, 3.0f}, 0.0001f));
-  EXPECT_THAT(AffineTransform::Identity().Apply(test_quad),
-              QuadEq(Quad::FromCenterDimensionsRotationAndSkew(
-                  {4.0f, 1.0f}, 0.0f, 8.0f, kQuarterTurn, 0.5f)));
-  EXPECT_THAT(AffineTransform(0, 0, 0, 0, 0, 0).Apply(test_quad),
-              QuadEq(Quad::FromCenterDimensionsRotationAndSkew(
-                  {0.0f, 0.0f}, 0.0f, 0.0f, Angle(), 0.0f)));
-  EXPECT_THAT(AffineTransform::Translate(Vec{1.0f, 3.0f}).Apply(test_quad),
-              QuadEq(Quad::FromCenterDimensionsRotationAndSkew(
-                  {5.0f, 4.0f}, 0.0f, 8.0f, kQuarterTurn, 0.5f)));
-  EXPECT_THAT(AffineTransform::ScaleX(2.5f).Apply(test_quad),
-              QuadNear(Quad::FromCenterDimensionsRotationAndSkew(
-                           {10.0f, 1.0f}, 0.0f, 20.0f, kQuarterTurn, 0.2f),
-                       0.0001f));
-  EXPECT_THAT(AffineTransform::ScaleY(2.5f).Apply(test_quad),
-              QuadNear(Quad::FromCenterDimensionsRotationAndSkew(
-                           {4.0f, 2.5f}, 0.0f, 8.0f, kQuarterTurn, 1.25f),
-                       0.0001f));
-  EXPECT_THAT(AffineTransform::Scale(2.5f).Apply(test_quad),
-              QuadNear(Quad::FromCenterDimensionsRotationAndSkew(
-                           {10.0f, 2.5f}, 0.0f, 20.0f, kQuarterTurn, 0.5f),
-                       0.0001f));
-  EXPECT_THAT(AffineTransform::Scale(2.5f, -.5f).Apply(test_quad),
-              QuadNear(Quad::FromCenterDimensionsRotationAndSkew(
-                           {10.0f, -0.5f}, 0.0f, -20.0f,
-                           kQuarterTurn + kHalfTurn, -0.1f),
-                       0.0001f));
-  EXPECT_THAT(AffineTransform::Rotate(kHalfTurn).Apply(test_quad),
-              QuadEq(Quad::FromCenterDimensionsRotationAndSkew(
-                  {-4.0f, -1.0f}, 0.0f, 8.0f, kQuarterTurn + kHalfTurn, 0.5f)));
   EXPECT_THAT(
-      AffineTransform::ScaleAboutPoint(2.0f, {4.0f, 1.0f}).Apply(test_quad),
-      QuadEq(Quad::FromCenterDimensionsRotationAndSkew(
+      AffineTransform::Identity().Apply(test_parallelogram),
+      ParallelogramEq(Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {4.0f, 1.0f}, 0.0f, 8.0f, kQuarterTurn, 0.5f)));
+  EXPECT_THAT(
+      AffineTransform(0, 0, 0, 0, 0, 0).Apply(test_parallelogram),
+      ParallelogramEq(Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {0.0f, 0.0f}, 0.0f, 0.0f, Angle(), 0.0f)));
+  EXPECT_THAT(
+      AffineTransform::Translate(Vec{1.0f, 3.0f}).Apply(test_parallelogram),
+      ParallelogramEq(Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {5.0f, 4.0f}, 0.0f, 8.0f, kQuarterTurn, 0.5f)));
+  EXPECT_THAT(
+      AffineTransform::ScaleX(2.5f).Apply(test_parallelogram),
+      ParallelogramNear(Parallelogram::FromCenterDimensionsRotationAndSkew(
+                            {10.0f, 1.0f}, 0.0f, 20.0f, kQuarterTurn, 0.2f),
+                        0.0001f));
+  EXPECT_THAT(
+      AffineTransform::ScaleY(2.5f).Apply(test_parallelogram),
+      ParallelogramNear(Parallelogram::FromCenterDimensionsRotationAndSkew(
+                            {4.0f, 2.5f}, 0.0f, 8.0f, kQuarterTurn, 1.25f),
+                        0.0001f));
+  EXPECT_THAT(
+      AffineTransform::Scale(2.5f).Apply(test_parallelogram),
+      ParallelogramNear(Parallelogram::FromCenterDimensionsRotationAndSkew(
+                            {10.0f, 2.5f}, 0.0f, 20.0f, kQuarterTurn, 0.5f),
+                        0.0001f));
+  EXPECT_THAT(
+      AffineTransform::Scale(2.5f, -.5f).Apply(test_parallelogram),
+      ParallelogramNear(
+          Parallelogram::FromCenterDimensionsRotationAndSkew(
+              {10.0f, -0.5f}, 0.0f, -20.0f, kQuarterTurn + kHalfTurn, -0.1f),
+          0.0001f));
+  EXPECT_THAT(
+      AffineTransform::Rotate(kHalfTurn).Apply(test_parallelogram),
+      ParallelogramEq(Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {-4.0f, -1.0f}, 0.0f, 8.0f, kQuarterTurn + kHalfTurn, 0.5f)));
+  EXPECT_THAT(
+      AffineTransform::ScaleAboutPoint(2.0f, {4.0f, 1.0f})
+          .Apply(test_parallelogram),
+      ParallelogramEq(Parallelogram::FromCenterDimensionsRotationAndSkew(
           {4.0f, 1.0f}, 0.0f, 16.0f, kQuarterTurn, 0.5f)));
   EXPECT_THAT(
-      AffineTransform::ScaleAboutPoint(0.0f, {4.0f, 1.0f}).Apply(test_quad),
-      QuadEq(Quad::FromCenterDimensionsRotationAndSkew({4.0f, 1.0f}, 0.0f, 0.0f,
-                                                       Angle(), 0.0f)));
-  EXPECT_THAT(AffineTransform::RotateAboutPoint(kQuarterTurn, {4.0f, 1.0f})
-                  .Apply(test_quad),
-              QuadEq(Quad::FromCenterDimensionsRotationAndSkew(
-                  {4.0f, 1.0f}, 0.0f, 8.0f, kHalfTurn, 0.5f)));
+      AffineTransform::ScaleAboutPoint(0.0f, {4.0f, 1.0f})
+          .Apply(test_parallelogram),
+      ParallelogramEq(Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {4.0f, 1.0f}, 0.0f, 0.0f, Angle(), 0.0f)));
+  EXPECT_THAT(
+      AffineTransform::RotateAboutPoint(kQuarterTurn, {4.0f, 1.0f})
+          .Apply(test_parallelogram),
+      ParallelogramEq(Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {4.0f, 1.0f}, 0.0f, 8.0f, kHalfTurn, 0.5f)));
   std::array<Point, 4> skewx_corners =
-      AffineTransform::SkewX(2.5f).Apply(test_quad).Corners();
+      AffineTransform::SkewX(2.5f).Apply(test_parallelogram).Corners();
   EXPECT_THAT(skewx_corners[0], PointNear({5.5f, -1.0f}, 0.0001f));
   EXPECT_THAT(skewx_corners[1], PointNear({5.5f, -1.0f}, 0.0001f));
   EXPECT_THAT(skewx_corners[2], PointNear({7.5f, 3.0f}, 0.0001f));
   EXPECT_THAT(skewx_corners[3], PointNear({7.5f, 3.0f}, 0.0001f));
   std::array<Point, 4> skewy_corners =
-      AffineTransform::SkewY(2.5f).Apply(test_quad).Corners();
+      AffineTransform::SkewY(2.5f).Apply(test_parallelogram).Corners();
   EXPECT_THAT(skewy_corners[0], PointNear({8.0f, 19.0f}, 0.0001f));
   EXPECT_THAT(skewy_corners[1], PointNear({8.0f, 19.0f}, 0.0001f));
   EXPECT_THAT(skewy_corners[2], PointNear({0.0f, 3.0f}, 0.0001f));
   EXPECT_THAT(skewy_corners[3], PointNear({0.0f, 3.0f}, 0.0001f));
 }
 
-TEST(AffineTransformTest, ApplyZeroHeightQuad) {
-  Quad test_quad = Quad::FromCenterDimensionsRotationAndSkew(
-      {4.0f, 1.0f}, 6.0f, 0.0f, kQuarterTurn, 0.5f);
+TEST(AffineTransformTest, ApplyZeroHeightParallelogram) {
+  Parallelogram test_parallelogram =
+      Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {4.0f, 1.0f}, 6.0f, 0.0f, kQuarterTurn, 0.5f);
   std::array<Point, 4> starting_corners =
-      AffineTransform::Identity().Apply(test_quad).Corners();
+      AffineTransform::Identity().Apply(test_parallelogram).Corners();
   EXPECT_THAT(starting_corners[0], PointNear({4.0f, -2.0f}, 0.0001f));
   EXPECT_THAT(starting_corners[1], PointNear({4.0f, 4.0f}, 0.0001f));
   EXPECT_THAT(starting_corners[2], PointNear({4.0f, 4.0f}, 0.0001f));
   EXPECT_THAT(starting_corners[3], PointNear({4.0f, -2.0f}, 0.0001f));
-  EXPECT_THAT(AffineTransform::Identity().Apply(test_quad),
-              QuadEq(Quad::FromCenterDimensionsRotationAndSkew(
-                  {4.0f, 1.0f}, 6.0f, 0.0f, kQuarterTurn, 0.5f)));
-  EXPECT_THAT(AffineTransform(0, 0, 0, 0, 0, 0).Apply(test_quad),
-              QuadEq(Quad::FromCenterDimensionsRotationAndSkew(
-                  {0.0f, 0.0f}, 0.0f, 0.0f, Angle(), 0.0f)));
-  EXPECT_THAT(AffineTransform::Translate(Vec{1.0f, 3.0f}).Apply(test_quad),
-              QuadEq(Quad::FromCenterDimensionsRotationAndSkew(
-                  {5.0f, 4.0f}, 6.0f, 0.0f, kQuarterTurn, 0.5f)));
-  EXPECT_THAT(AffineTransform::ScaleX(2.5f).Apply(test_quad),
-              QuadNear(Quad::FromCenterDimensionsRotationAndSkew(
-                           {10.0f, 1.0f}, 6.0f, 0.0f, kQuarterTurn, 0.2f),
-                       0.0001f));
-  EXPECT_THAT(AffineTransform::ScaleY(2.5f).Apply(test_quad),
-              QuadNear(Quad::FromCenterDimensionsRotationAndSkew(
-                           {4.0f, 2.5f}, 15.0f, 0.0f, kQuarterTurn, 1.25f),
-                       0.0001f));
-  EXPECT_THAT(AffineTransform::Scale(2.5f).Apply(test_quad),
-              QuadNear(Quad::FromCenterDimensionsRotationAndSkew(
-                           {10.0f, 2.5f}, 15.0f, 0.0f, kQuarterTurn, 0.5f),
-                       0.0001f));
   EXPECT_THAT(
-      AffineTransform::Scale(2.5f, -.5f).Apply(test_quad),
-      QuadNear(Quad::FromCenterDimensionsRotationAndSkew(
-                   {10.0f, -0.5f}, 3.0f, 0.0f, kQuarterTurn + kHalfTurn, -0.1f),
-               0.0001f));
-  EXPECT_THAT(AffineTransform::Rotate(kHalfTurn).Apply(test_quad),
-              QuadEq(Quad::FromCenterDimensionsRotationAndSkew(
-                  {-4.0f, -1.0f}, 6.0f, 0.0f, kQuarterTurn + kHalfTurn, 0.5f)));
+      AffineTransform::Identity().Apply(test_parallelogram),
+      ParallelogramEq(Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {4.0f, 1.0f}, 6.0f, 0.0f, kQuarterTurn, 0.5f)));
   EXPECT_THAT(
-      AffineTransform::ScaleAboutPoint(2.0f, {4.0f, 1.0f}).Apply(test_quad),
-      QuadEq(Quad::FromCenterDimensionsRotationAndSkew(
+      AffineTransform(0, 0, 0, 0, 0, 0).Apply(test_parallelogram),
+      ParallelogramEq(Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {0.0f, 0.0f}, 0.0f, 0.0f, Angle(), 0.0f)));
+  EXPECT_THAT(
+      AffineTransform::Translate(Vec{1.0f, 3.0f}).Apply(test_parallelogram),
+      ParallelogramEq(Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {5.0f, 4.0f}, 6.0f, 0.0f, kQuarterTurn, 0.5f)));
+  EXPECT_THAT(
+      AffineTransform::ScaleX(2.5f).Apply(test_parallelogram),
+      ParallelogramNear(Parallelogram::FromCenterDimensionsRotationAndSkew(
+                            {10.0f, 1.0f}, 6.0f, 0.0f, kQuarterTurn, 0.2f),
+                        0.0001f));
+  EXPECT_THAT(
+      AffineTransform::ScaleY(2.5f).Apply(test_parallelogram),
+      ParallelogramNear(Parallelogram::FromCenterDimensionsRotationAndSkew(
+                            {4.0f, 2.5f}, 15.0f, 0.0f, kQuarterTurn, 1.25f),
+                        0.0001f));
+  EXPECT_THAT(
+      AffineTransform::Scale(2.5f).Apply(test_parallelogram),
+      ParallelogramNear(Parallelogram::FromCenterDimensionsRotationAndSkew(
+                            {10.0f, 2.5f}, 15.0f, 0.0f, kQuarterTurn, 0.5f),
+                        0.0001f));
+  EXPECT_THAT(
+      AffineTransform::Scale(2.5f, -.5f).Apply(test_parallelogram),
+      ParallelogramNear(
+          Parallelogram::FromCenterDimensionsRotationAndSkew(
+              {10.0f, -0.5f}, 3.0f, 0.0f, kQuarterTurn + kHalfTurn, -0.1f),
+          0.0001f));
+  EXPECT_THAT(
+      AffineTransform::Rotate(kHalfTurn).Apply(test_parallelogram),
+      ParallelogramEq(Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {-4.0f, -1.0f}, 6.0f, 0.0f, kQuarterTurn + kHalfTurn, 0.5f)));
+  EXPECT_THAT(
+      AffineTransform::ScaleAboutPoint(2.0f, {4.0f, 1.0f})
+          .Apply(test_parallelogram),
+      ParallelogramEq(Parallelogram::FromCenterDimensionsRotationAndSkew(
           {4.0f, 1.0f}, 12.0f, 0.0f, kQuarterTurn, 0.5f)));
   EXPECT_THAT(
-      AffineTransform::ScaleAboutPoint(0.0f, {4.0f, 1.0f}).Apply(test_quad),
-      QuadEq(Quad::FromCenterDimensionsRotationAndSkew({4.0f, 1.0f}, 0.0f, 0.0f,
-                                                       Angle(), 0.0f)));
-  EXPECT_THAT(AffineTransform::RotateAboutPoint(kQuarterTurn, {4.0f, 1.0f})
-                  .Apply(test_quad),
-              QuadEq(Quad::FromCenterDimensionsRotationAndSkew(
-                  {4.0f, 1.0f}, 6.0f, 0.0f, kHalfTurn, 0.5f)));
+      AffineTransform::ScaleAboutPoint(0.0f, {4.0f, 1.0f})
+          .Apply(test_parallelogram),
+      ParallelogramEq(Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {4.0f, 1.0f}, 0.0f, 0.0f, Angle(), 0.0f)));
+  EXPECT_THAT(
+      AffineTransform::RotateAboutPoint(kQuarterTurn, {4.0f, 1.0f})
+          .Apply(test_parallelogram),
+      ParallelogramEq(Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {4.0f, 1.0f}, 6.0f, 0.0f, kHalfTurn, 0.5f)));
   std::array<Point, 4> skewx_corners =
-      AffineTransform::SkewX(2.5f).Apply(test_quad).Corners();
+      AffineTransform::SkewX(2.5f).Apply(test_parallelogram).Corners();
   EXPECT_THAT(skewx_corners[0], PointNear({-1.0f, -2.0f}, 0.0001f));
   EXPECT_THAT(skewx_corners[1], PointNear({14.0f, 4.0f}, 0.0001f));
   EXPECT_THAT(skewx_corners[2], PointNear({14.0f, 4.0f}, 0.0001f));
   EXPECT_THAT(skewx_corners[3], PointNear({-1.0f, -2.0f}, 0.0001f));
   std::array<Point, 4> skewy_corners =
-      AffineTransform::SkewY(2.5f).Apply(test_quad).Corners();
+      AffineTransform::SkewY(2.5f).Apply(test_parallelogram).Corners();
   EXPECT_THAT(skewy_corners[0], PointNear({4.0f, 8.0f}, 0.0001f));
   EXPECT_THAT(skewy_corners[1], PointNear({4.0f, 14.0f}, 0.0001f));
   EXPECT_THAT(skewy_corners[2], PointNear({4.0f, 14.0f}, 0.0001f));
   EXPECT_THAT(skewy_corners[3], PointNear({4.0f, 8.0f}, 0.0001f));
 }
 
-TEST(AffineTransformTest, ApplyPointLikeQuad) {
-  Quad test_quad = Quad::FromCenterDimensionsRotationAndSkew(
-      {4.0f, 1.0f}, 0.0f, 0.0f, kQuarterTurn, 0.5f);
+TEST(AffineTransformTest, ApplyPointLikeParallelogram) {
+  Parallelogram test_parallelogram =
+      Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {4.0f, 1.0f}, 0.0f, 0.0f, kQuarterTurn, 0.5f);
   std::array<Point, 4> starting_corners =
-      AffineTransform::Identity().Apply(test_quad).Corners();
+      AffineTransform::Identity().Apply(test_parallelogram).Corners();
   EXPECT_THAT(starting_corners[0], PointNear({4.0f, 1.0f}, 0.0001f));
   EXPECT_THAT(starting_corners[1], PointNear({4.0f, 1.0f}, 0.0001f));
   EXPECT_THAT(starting_corners[2], PointNear({4.0f, 1.0f}, 0.0001f));
   EXPECT_THAT(starting_corners[3], PointNear({4.0f, 1.0f}, 0.0001f));
-  EXPECT_THAT(AffineTransform::Identity().Apply(test_quad),
-              QuadEq(Quad::FromCenterDimensionsRotationAndSkew(
-                  {4.0f, 1.0f}, 0.0f, 0.0f, kQuarterTurn, 0.5f)));
-  EXPECT_THAT(AffineTransform(0, 0, 0, 0, 0, 0).Apply(test_quad),
-              QuadEq(Quad::FromCenterDimensionsRotationAndSkew(
-                  {0.0f, 0.0f}, 0.0f, 0.0f, Angle(), 0.0f)));
-  EXPECT_THAT(AffineTransform::Translate(Vec{1.0f, 3.0f}).Apply(test_quad),
-              QuadEq(Quad::FromCenterDimensionsRotationAndSkew(
-                  {5.0f, 4.0f}, 0.0f, 0.0f, kQuarterTurn, 0.5f)));
-  EXPECT_THAT(AffineTransform::ScaleX(2.5f).Apply(test_quad),
-              QuadNear(Quad::FromCenterDimensionsRotationAndSkew(
-                           {10.0f, 1.0f}, 0.0f, 0.0f, kQuarterTurn, 0.2f),
-                       0.0001f));
-  EXPECT_THAT(AffineTransform::ScaleY(2.5f).Apply(test_quad),
-              QuadNear(Quad::FromCenterDimensionsRotationAndSkew(
-                           {4.0f, 2.5f}, 0.0f, 0.0f, kQuarterTurn, 1.25f),
-                       0.0001f));
-  EXPECT_THAT(AffineTransform::Scale(2.5f).Apply(test_quad),
-              QuadNear(Quad::FromCenterDimensionsRotationAndSkew(
-                           {10.0f, 2.5f}, 0.0f, 0.0f, kQuarterTurn, 0.5f),
-                       0.0001f));
   EXPECT_THAT(
-      AffineTransform::Scale(2.5f, -.5f).Apply(test_quad),
-      QuadNear(Quad::FromCenterDimensionsRotationAndSkew(
-                   {10.0f, -0.5f}, 0.0f, 0.0f, kQuarterTurn + kHalfTurn, -0.1f),
-               0.0001f));
-  EXPECT_THAT(AffineTransform::Rotate(kHalfTurn).Apply(test_quad),
-              QuadEq(Quad::FromCenterDimensionsRotationAndSkew(
-                  {-4.0f, -1.0f}, 0.0f, 0.0f, kQuarterTurn + kHalfTurn, 0.5f)));
+      AffineTransform::Identity().Apply(test_parallelogram),
+      ParallelogramEq(Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {4.0f, 1.0f}, 0.0f, 0.0f, kQuarterTurn, 0.5f)));
   EXPECT_THAT(
-      AffineTransform::ScaleAboutPoint(2.0f, {4.0f, 1.0f}).Apply(test_quad),
-      QuadEq(Quad::FromCenterDimensionsRotationAndSkew({4.0f, 1.0f}, 0.0f, 0.0f,
-                                                       kQuarterTurn, 0.5f)));
+      AffineTransform(0, 0, 0, 0, 0, 0).Apply(test_parallelogram),
+      ParallelogramEq(Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {0.0f, 0.0f}, 0.0f, 0.0f, Angle(), 0.0f)));
   EXPECT_THAT(
-      AffineTransform::ScaleAboutPoint(0.0f, {4.0f, 1.0f}).Apply(test_quad),
-      QuadEq(Quad::FromCenterDimensionsRotationAndSkew({4.0f, 1.0f}, 0.0f, 0.0f,
-                                                       Angle(), 0.0f)));
-  EXPECT_THAT(AffineTransform::RotateAboutPoint(kQuarterTurn, {4.0f, 1.0f})
-                  .Apply(test_quad),
-              QuadEq(Quad::FromCenterDimensionsRotationAndSkew(
-                  {4.0f, 1.0f}, 0.0f, 0.0f, kHalfTurn, 0.5f)));
+      AffineTransform::Translate(Vec{1.0f, 3.0f}).Apply(test_parallelogram),
+      ParallelogramEq(Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {5.0f, 4.0f}, 0.0f, 0.0f, kQuarterTurn, 0.5f)));
+  EXPECT_THAT(
+      AffineTransform::ScaleX(2.5f).Apply(test_parallelogram),
+      ParallelogramNear(Parallelogram::FromCenterDimensionsRotationAndSkew(
+                            {10.0f, 1.0f}, 0.0f, 0.0f, kQuarterTurn, 0.2f),
+                        0.0001f));
+  EXPECT_THAT(
+      AffineTransform::ScaleY(2.5f).Apply(test_parallelogram),
+      ParallelogramNear(Parallelogram::FromCenterDimensionsRotationAndSkew(
+                            {4.0f, 2.5f}, 0.0f, 0.0f, kQuarterTurn, 1.25f),
+                        0.0001f));
+  EXPECT_THAT(
+      AffineTransform::Scale(2.5f).Apply(test_parallelogram),
+      ParallelogramNear(Parallelogram::FromCenterDimensionsRotationAndSkew(
+                            {10.0f, 2.5f}, 0.0f, 0.0f, kQuarterTurn, 0.5f),
+                        0.0001f));
+  EXPECT_THAT(
+      AffineTransform::Scale(2.5f, -.5f).Apply(test_parallelogram),
+      ParallelogramNear(
+          Parallelogram::FromCenterDimensionsRotationAndSkew(
+              {10.0f, -0.5f}, 0.0f, 0.0f, kQuarterTurn + kHalfTurn, -0.1f),
+          0.0001f));
+  EXPECT_THAT(
+      AffineTransform::Rotate(kHalfTurn).Apply(test_parallelogram),
+      ParallelogramEq(Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {-4.0f, -1.0f}, 0.0f, 0.0f, kQuarterTurn + kHalfTurn, 0.5f)));
+  EXPECT_THAT(
+      AffineTransform::ScaleAboutPoint(2.0f, {4.0f, 1.0f})
+          .Apply(test_parallelogram),
+      ParallelogramEq(Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {4.0f, 1.0f}, 0.0f, 0.0f, kQuarterTurn, 0.5f)));
+  EXPECT_THAT(
+      AffineTransform::ScaleAboutPoint(0.0f, {4.0f, 1.0f})
+          .Apply(test_parallelogram),
+      ParallelogramEq(Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {4.0f, 1.0f}, 0.0f, 0.0f, Angle(), 0.0f)));
+  EXPECT_THAT(
+      AffineTransform::RotateAboutPoint(kQuarterTurn, {4.0f, 1.0f})
+          .Apply(test_parallelogram),
+      ParallelogramEq(Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {4.0f, 1.0f}, 0.0f, 0.0f, kHalfTurn, 0.5f)));
   std::array<Point, 4> skewx_corners =
-      AffineTransform::SkewX(2.5f).Apply(test_quad).Corners();
+      AffineTransform::SkewX(2.5f).Apply(test_parallelogram).Corners();
   EXPECT_THAT(skewx_corners[0], PointNear({6.5f, 1.0f}, 0.0001f));
   EXPECT_THAT(skewx_corners[1], PointNear({6.5f, 1.0f}, 0.0001f));
   EXPECT_THAT(skewx_corners[2], PointNear({6.5f, 1.0f}, 0.0001f));
   EXPECT_THAT(skewx_corners[3], PointNear({6.5f, 1.0f}, 0.0001f));
   std::array<Point, 4> skewy_corners =
-      AffineTransform::SkewY(2.5f).Apply(test_quad).Corners();
+      AffineTransform::SkewY(2.5f).Apply(test_parallelogram).Corners();
   EXPECT_THAT(skewy_corners[0], PointNear({4.0f, 11.0f}, 0.0001f));
   EXPECT_THAT(skewy_corners[1], PointNear({4.0f, 11.0f}, 0.0001f));
   EXPECT_THAT(skewy_corners[2], PointNear({4.0f, 11.0f}, 0.0001f));
@@ -781,7 +864,8 @@ TEST(AffineTransformTest, ApplyPointLikeQuad) {
 TEST(AffineTransformTest, ApplyScaleXZeroToUprightRect) {
   Rect upright = Rect::FromCenterAndDimensions({2.0f, 3.0f}, 6.0f, 8.0f);
   EXPECT_THAT(AffineTransform::ScaleX(0.0f).Apply(upright),
-              QuadEq(Quad::FromCenterAndDimensions({0.0f, 3.0f}, 0.0f, 8.0f)));
+              ParallelogramEq(Parallelogram::FromCenterAndDimensions(
+                  {0.0f, 3.0f}, 0.0f, 8.0f)));
 }
 
 TEST(AffineTransformTest, ApplyScaleXZeroAndFlipYToUprightRect) {
@@ -789,8 +873,9 @@ TEST(AffineTransformTest, ApplyScaleXZeroAndFlipYToUprightRect) {
   // order even when the height axis is flipped.
   Rect upright = Rect::FromCenterAndDimensions({2.0f, 3.0f}, 6.0f, 8.0f);
   AffineTransform flip_y = AffineTransform::Scale(0.0f, -1.0f);
-  Quad flipped = flip_y.Apply(upright);
-  EXPECT_THAT(flipped, QuadNear(Quad::FromCenterDimensionsAndRotation(
+  Parallelogram flipped = flip_y.Apply(upright);
+  EXPECT_THAT(flipped,
+              ParallelogramNear(Parallelogram::FromCenterDimensionsAndRotation(
                                     {0.0f, -3.0f}, 0.0f, 8.0f, kHalfTurn),
                                 1e-5f));
   std::array<Point, 4> upright_corners = upright.Corners();
@@ -801,10 +886,12 @@ TEST(AffineTransformTest, ApplyScaleXZeroAndFlipYToUprightRect) {
   }
 }
 
-TEST(AffineTransformTest, ApplyScaleXZeroToNegativeHeightQuad) {
-  // Negative-height quad preserves exact corner order when width collapses.
-  Quad neg_height = Quad::FromCenterAndDimensions({1.0f, 2.0f}, 4.0f, -6.0f);
-  Quad neg_collapsed = AffineTransform::ScaleX(0.0f).Apply(neg_height);
+TEST(AffineTransformTest, ApplyScaleXZeroToNegativeHeightParallelogram) {
+  // Negative-height parallelogram preserves exact corner order when width
+  // collapses.
+  Parallelogram neg_height =
+      Parallelogram::FromCenterAndDimensions({1.0f, 2.0f}, 4.0f, -6.0f);
+  Parallelogram neg_collapsed = AffineTransform::ScaleX(0.0f).Apply(neg_height);
   for (int i = 0; i < 4; ++i) {
     EXPECT_THAT(
         neg_collapsed.Corners()[i],
@@ -813,48 +900,54 @@ TEST(AffineTransformTest, ApplyScaleXZeroToNegativeHeightQuad) {
   }
 }
 
-TEST(AffineTransformTest, ApplyScaleXZeroToZeroWidthRotatedQuad) {
-  // Zero-width quad under a rank-1 transform keeps only its height axis (and
-  // does not include the synthetic unit width axis).
-  Quad zero_width_rotated = Quad::FromCenterDimensionsAndRotation(
-      {4.0f, 1.0f}, 0.0f, 4.0f * std::sqrt(2.0f), kQuarterTurn / 2);
-  EXPECT_THAT(
-      AffineTransform::ScaleX(0.0f).Apply(zero_width_rotated),
-      QuadNear(Quad::FromCenterAndDimensions({0.0f, 1.0f}, 0.0f, 4.0f), 1e-5f));
+TEST(AffineTransformTest, ApplyScaleXZeroToZeroWidthRotatedParallelogram) {
+  // Zero-width parallelogram under a rank-1 transform keeps only its height
+  // axis (and does not include the synthetic unit width axis).
+  Parallelogram zero_width_rotated =
+      Parallelogram::FromCenterDimensionsAndRotation(
+          {4.0f, 1.0f}, 0.0f, 4.0f * std::sqrt(2.0f), kQuarterTurn / 2);
+  EXPECT_THAT(AffineTransform::ScaleX(0.0f).Apply(zero_width_rotated),
+              ParallelogramNear(Parallelogram::FromCenterAndDimensions(
+                                    {0.0f, 1.0f}, 0.0f, 4.0f),
+                                1e-5f));
 }
 
-TEST(AffineTransformTest, ApplyRankOneTransformToZeroHeightQuad) {
-  // Zero-height quads keep only their width axis.
-  Quad zero_height_upright =
-      Quad::FromCenterAndDimensions({4.0f, 1.0f}, 6.0f, 0.0f);
+TEST(AffineTransformTest, ApplyRankOneTransformToZeroHeightParallelogram) {
+  // Zero-height parallelograms keep only their width axis.
+  Parallelogram zero_height_upright =
+      Parallelogram::FromCenterAndDimensions({4.0f, 1.0f}, 6.0f, 0.0f);
   EXPECT_THAT(AffineTransform::ScaleY(0.0f).Apply(zero_height_upright),
-              QuadEq(Quad::FromCenterAndDimensions({4.0f, 0.0f}, 6.0f, 0.0f)));
-  Quad zero_height_rotated = Quad::FromCenterDimensionsAndRotation(
-      {4.0f, 1.0f}, 4.0f * std::sqrt(2.0f), 0.0f, kQuarterTurn / 2);
+              ParallelogramEq(Parallelogram::FromCenterAndDimensions(
+                  {4.0f, 0.0f}, 6.0f, 0.0f)));
+  Parallelogram zero_height_rotated =
+      Parallelogram::FromCenterDimensionsAndRotation(
+          {4.0f, 1.0f}, 4.0f * std::sqrt(2.0f), 0.0f, kQuarterTurn / 2);
   EXPECT_THAT(AffineTransform::ScaleX(0.0f).Apply(zero_height_rotated),
-              QuadNear(Quad::FromCenterDimensionsAndRotation(
-                           {0.0f, 1.0f}, 4.0f, 0.0f, kQuarterTurn),
-                       1e-5f));
+              ParallelogramNear(Parallelogram::FromCenterDimensionsAndRotation(
+                                    {0.0f, 1.0f}, 4.0f, 0.0f, kQuarterTurn),
+                                1e-5f));
 }
 
-TEST(AffineTransformTest, ApplyScaleXZeroToRotatedQuad) {
-  // Rotated quad under ScaleX(0) maps both semi-axes onto the same line; the
-  // result spans the combined extent `2 * (|u_axis| + |v_axis|)`.
-  Quad rotated = Quad::FromCenterDimensionsAndRotation(
+TEST(AffineTransformTest, ApplyScaleXZeroToRotatedParallelogram) {
+  // Rotated parallelogram under ScaleX(0) maps both semi-axes onto the same
+  // line; the result spans the combined extent `2 * (|u_axis| + |v_axis|)`.
+  Parallelogram rotated = Parallelogram::FromCenterDimensionsAndRotation(
       {0.0f, 0.0f}, 2.0f * std::sqrt(2.0f), 4.0f * std::sqrt(2.0f),
       kQuarterTurn / 2);
-  Quad rotated_collapsed = AffineTransform::ScaleX(0.0f).Apply(rotated);
+  Parallelogram rotated_collapsed =
+      AffineTransform::ScaleX(0.0f).Apply(rotated);
   EXPECT_THAT(rotated_collapsed,
-              QuadNear(Quad::FromCenterDimensionsAndRotation(
-                           {0.0f, 0.0f}, 6.0f, 0.0f, kQuarterTurn),
-                       1e-5f));
+              ParallelogramNear(Parallelogram::FromCenterDimensionsAndRotation(
+                                    {0.0f, 0.0f}, 6.0f, 0.0f, kQuarterTurn),
+                                1e-5f));
 }
 
 TEST(AffineTransformTest, ApplyRankOneTransformWithAntiparallelAxes) {
   // Antiparallel transformed semi-axes also span `±(|u_axis| + |v_axis|)`.
   AffineTransform antiparallel(1.0f, -1.0f, 0.0f, 2.0f, -2.0f, 0.0f);
-  Quad base = Quad::FromCenterAndDimensions({0.0f, 0.0f}, 4.0f, 6.0f);
-  Quad antiparallel_collapsed = antiparallel.Apply(base);
+  Parallelogram base =
+      Parallelogram::FromCenterAndDimensions({0.0f, 0.0f}, 4.0f, 6.0f);
+  Parallelogram antiparallel_collapsed = antiparallel.Apply(base);
   std::array<Point, 4> antiparallel_corners = antiparallel_collapsed.Corners();
   EXPECT_THAT(antiparallel_corners[0], PointNear({-5.0f, -10.0f}, 1e-5f));
   EXPECT_THAT(antiparallel_corners[1], PointNear({5.0f, 10.0f}, 1e-5f));
@@ -863,16 +956,19 @@ TEST(AffineTransformTest, ApplyRankOneTransformWithAntiparallelAxes) {
 }
 
 TEST(AffineTransformTest, ApplySingularTransformCollapsingToPoint) {
-  // Point-like quad under a rank-1 transform and general quad under a rank-0
-  // transform both produce a 0x0 quad at the transformed center.
-  Quad point_like = Quad::FromCenterDimensionsRotationAndSkew(
+  // Point-like parallelogram under a rank-1 transform and general parallelogram
+  // under a rank-0 transform both produce a 0x0 parallelogram at the
+  // transformed center.
+  Parallelogram point_like = Parallelogram::FromCenterDimensionsRotationAndSkew(
       {2.0f, 3.0f}, 0.0f, 0.0f, kQuarterTurn, 0.5f);
   EXPECT_THAT(AffineTransform::ScaleX(0.0f).Apply(point_like),
-              QuadEq(Quad::FromCenterAndDimensions({0.0f, 3.0f}, 0.0f, 0.0f)));
-  Quad general = Quad::FromCenterDimensionsRotationAndSkew(
+              ParallelogramEq(Parallelogram::FromCenterAndDimensions(
+                  {0.0f, 3.0f}, 0.0f, 0.0f)));
+  Parallelogram general = Parallelogram::FromCenterDimensionsRotationAndSkew(
       {2.0f, 3.0f}, 6.0f, 8.0f, kQuarterTurn, 0.5f);
   EXPECT_THAT(AffineTransform::Scale(0.0f).Apply(general),
-              QuadEq(Quad::FromCenterAndDimensions({0.0f, 0.0f}, 0.0f, 0.0f)));
+              ParallelogramEq(Parallelogram::FromCenterAndDimensions(
+                  {0.0f, 0.0f}, 0.0f, 0.0f)));
 }
 
 TEST(AffineTransformTest, FindSegmentSimpleTransforms) {
@@ -1159,30 +1255,33 @@ TEST(AffineTransformTest, FindRectComplexTransforms) {
                             Rect::FromCenterAndDimensions({-30, -5}, 6, 170))
           .value()
           .Apply(Rect::FromCenterAndDimensions({40, 60}, 30, 50)),
-      QuadNear(Quad::FromRect(Rect::FromCenterAndDimensions({-30, -5}, 6, 170)),
-               0.001f));
+      ParallelogramNear(Parallelogram::FromRect(
+                            Rect::FromCenterAndDimensions({-30, -5}, 6, 170)),
+                        0.001f));
   EXPECT_THAT(
       AffineTransform::Find(Rect::FromCenterAndDimensions({40, 60}, 30, 50),
                             Rect::FromCenterAndDimensions({0, 0}, 55.8, 3.55))
           .value()
           .Apply(Rect::FromCenterAndDimensions({40, 60}, 30, 50)),
-      QuadNear(
-          Quad::FromRect(Rect::FromCenterAndDimensions({0, 0}, 55.8, 3.55)),
-          0.001f));
+      ParallelogramNear(Parallelogram::FromRect(
+                            Rect::FromCenterAndDimensions({0, 0}, 55.8, 3.55)),
+                        0.001f));
   EXPECT_THAT(
       AffineTransform::Find(Rect::FromCenterAndDimensions({40, 60}, 30, 50),
                             Rect::FromCenterAndDimensions({-30, -5}, 0, 0))
           .value()
           .Apply(Rect::FromCenterAndDimensions({40, 60}, 30, 50)),
-      QuadNear(Quad::FromRect(Rect::FromCenterAndDimensions({-30, -5}, 0, 0)),
-               0.001f));
+      ParallelogramNear(Parallelogram::FromRect(
+                            Rect::FromCenterAndDimensions({-30, -5}, 0, 0)),
+                        0.001f));
   EXPECT_THAT(
       AffineTransform::Find(Rect::FromCenterAndDimensions({40, 60}, 30, 50),
                             Rect::FromCenterAndDimensions({0, 0}, 0, 0))
           .value()
           .Apply(Rect::FromCenterAndDimensions({40, 60}, 30, 50)),
-      QuadNear(Quad::FromRect(Rect::FromCenterAndDimensions({0, 0}, 0, 0)),
-               0.001f));
+      ParallelogramNear(
+          Parallelogram::FromRect(Rect::FromCenterAndDimensions({0, 0}, 0, 0)),
+          0.001f));
 }
 
 TEST(AffineTransformTest, FindRectInvalid) {
@@ -1214,8 +1313,9 @@ TEST(AffineTransformTest, FindRectSimpleTransforms) {
                             Rect::FromCenterAndDimensions({40, 60}, 30, 50))
           .value()
           .Apply(Rect::FromCenterAndDimensions({40, 60}, 30, 50)),
-      QuadNear(Quad::FromRect(Rect::FromCenterAndDimensions({40, 60}, 30, 50)),
-               0.001f));
+      ParallelogramNear(Parallelogram::FromRect(
+                            Rect::FromCenterAndDimensions({40, 60}, 30, 50)),
+                        0.001f));
   // Translate
   EXPECT_THAT(
       AffineTransform::Find(Rect::FromCenterAndDimensions({40, 60}, 30, 50),
@@ -1227,8 +1327,9 @@ TEST(AffineTransformTest, FindRectSimpleTransforms) {
                             Rect::FromCenterAndDimensions({45, 65}, 30, 50))
           .value()
           .Apply(Rect::FromCenterAndDimensions({40, 60}, 30, 50)),
-      QuadNear(Quad::FromRect(Rect::FromCenterAndDimensions({45, 65}, 30, 50)),
-               0.001f));
+      ParallelogramNear(Parallelogram::FromRect(
+                            Rect::FromCenterAndDimensions({45, 65}, 30, 50)),
+                        0.001f));
   // Scale by 1 value
   EXPECT_THAT(
       AffineTransform::Find(Rect::FromCenterAndDimensions({10, 20}, 10, 30),
@@ -1240,8 +1341,9 @@ TEST(AffineTransformTest, FindRectSimpleTransforms) {
                             Rect::FromCenterAndDimensions({30, 60}, 30, 90))
           .value()
           .Apply(Rect::FromCenterAndDimensions({10, 20}, 10, 30)),
-      QuadNear(Quad::FromRect(Rect::FromCenterAndDimensions({30, 60}, 30, 90)),
-               0.001f));
+      ParallelogramNear(Parallelogram::FromRect(
+                            Rect::FromCenterAndDimensions({30, 60}, 30, 90)),
+                        0.001f));
   // Scale by 2 values
   EXPECT_THAT(
       AffineTransform::Find(Rect::FromCenterAndDimensions({10, 20}, 10, 30),
@@ -1253,8 +1355,9 @@ TEST(AffineTransformTest, FindRectSimpleTransforms) {
                             Rect::FromCenterAndDimensions({30, 40}, 30, 60))
           .value()
           .Apply(Rect::FromCenterAndDimensions({10, 20}, 10, 30)),
-      QuadNear(Quad::FromRect(Rect::FromCenterAndDimensions({30, 40}, 30, 60)),
-               0.001f));
+      ParallelogramNear(Parallelogram::FromRect(
+                            Rect::FromCenterAndDimensions({30, 40}, 30, 60)),
+                        0.001f));
   // ScaleAboutPoint by 1 value
   EXPECT_THAT(
       AffineTransform::Find(Rect::FromCenterAndDimensions({10, 20}, 10, 30),
@@ -1266,8 +1369,9 @@ TEST(AffineTransformTest, FindRectSimpleTransforms) {
                             Rect::FromCenterAndDimensions({10, 20}, 5, 15))
           .value()
           .Apply(Rect::FromCenterAndDimensions({10, 20}, 10, 30)),
-      QuadNear(Quad::FromRect(Rect::FromCenterAndDimensions({10, 20}, 5, 15)),
-               0.001f));
+      ParallelogramNear(Parallelogram::FromRect(
+                            Rect::FromCenterAndDimensions({10, 20}, 5, 15)),
+                        0.001f));
   // ScaleAboutPoint by 2 values
   EXPECT_THAT(
       AffineTransform::Find(Rect::FromCenterAndDimensions({10, 20}, 10, 30),
@@ -1279,244 +1383,250 @@ TEST(AffineTransformTest, FindRectSimpleTransforms) {
                             Rect::FromCenterAndDimensions({10, 20}, 40, 180))
           .value()
           .Apply(Rect::FromCenterAndDimensions({10, 20}, 10, 30)),
-      QuadNear(Quad::FromRect(Rect::FromCenterAndDimensions({10, 20}, 40, 180)),
-               0.001f));
+      ParallelogramNear(Parallelogram::FromRect(
+                            Rect::FromCenterAndDimensions({10, 20}, 40, 180)),
+                        0.001f));
 }
 
-TEST(AffineTransformTest, FindQuadComplexTransforms) {
+TEST(AffineTransformTest, FindParallelogramComplexTransforms) {
   EXPECT_THAT(
-      AffineTransform::Find(Quad::FromCenterDimensionsRotationAndSkew(
+      AffineTransform::Find(Parallelogram::FromCenterDimensionsRotationAndSkew(
                                 {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f),
-                            Quad::FromCenterDimensionsRotationAndSkew(
+                            Parallelogram::FromCenterDimensionsRotationAndSkew(
                                 {-30, -5}, 6, 170, Angle::Radians(1.5f), 1.3f))
           .value()
-          .Apply(Quad::FromCenterDimensionsRotationAndSkew(
+          .Apply(Parallelogram::FromCenterDimensionsRotationAndSkew(
               {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f)),
-      QuadNear(Quad::FromCenterDimensionsRotationAndSkew(
-                   {-30, -5}, 6, 170, Angle::Radians(1.5f), 1.3f),
-               0.001f));
+      ParallelogramNear(Parallelogram::FromCenterDimensionsRotationAndSkew(
+                            {-30, -5}, 6, 170, Angle::Radians(1.5f), 1.3f),
+                        0.001f));
   EXPECT_THAT(
-      AffineTransform::Find(Quad::FromCenterDimensionsRotationAndSkew(
+      AffineTransform::Find(Parallelogram::FromCenterDimensionsRotationAndSkew(
                                 {17, -436}, .5, 224, kQuarterTurn, -0.7f),
-                            Quad::FromCenterDimensionsRotationAndSkew(
+                            Parallelogram::FromCenterDimensionsRotationAndSkew(
                                 {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f))
           .value()
-          .Apply(Quad::FromCenterDimensionsRotationAndSkew(
+          .Apply(Parallelogram::FromCenterDimensionsRotationAndSkew(
               {17, -436}, .5, 224, kQuarterTurn, -0.7f)),
-      QuadNear(Quad::FromCenterDimensionsRotationAndSkew(
-                   {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f),
-               0.01f));
+      ParallelogramNear(Parallelogram::FromCenterDimensionsRotationAndSkew(
+                            {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f),
+                        0.01f));
 }
 
-TEST(AffineTransformTest, FindQuadInvalid) {
-  // A Transform cannot be found for a Quad with a 0 for its height, a 0 for its
-  // width, or a 0 for both dimensions.
+TEST(AffineTransformTest, FindParallelogramInvalid) {
+  // A Transform cannot be found for a Parallelogram with a 0 for its height, a
+  // 0 for its width, or a 0 for both dimensions.
   EXPECT_FALSE(
-      AffineTransform::Find(Quad::FromCenterDimensionsRotationAndSkew(
+      AffineTransform::Find(Parallelogram::FromCenterDimensionsRotationAndSkew(
                                 {40, 60}, 0, 50, Angle::Radians(2.5f), 2.5f),
-                            Quad::FromCenterDimensionsRotationAndSkew(
+                            Parallelogram::FromCenterDimensionsRotationAndSkew(
                                 {40, 60}, 0, 50, Angle::Radians(2.5f), 2.5f))
           .has_value());
   EXPECT_FALSE(
-      AffineTransform::Find(Quad::FromCenterDimensionsRotationAndSkew(
+      AffineTransform::Find(Parallelogram::FromCenterDimensionsRotationAndSkew(
                                 {40, 60}, 30, 0, Angle::Radians(2.5f), 2.5f),
-                            Quad::FromCenterDimensionsRotationAndSkew(
+                            Parallelogram::FromCenterDimensionsRotationAndSkew(
                                 {40, 60}, 30, 0, Angle::Radians(2.5f), 2.5f))
           .has_value());
   EXPECT_FALSE(
-      AffineTransform::Find(Quad::FromCenterDimensionsRotationAndSkew(
+      AffineTransform::Find(Parallelogram::FromCenterDimensionsRotationAndSkew(
                                 {40, 60}, 0, 0, Angle::Radians(2.5f), 2.5f),
-                            Quad::FromCenterDimensionsRotationAndSkew(
+                            Parallelogram::FromCenterDimensionsRotationAndSkew(
                                 {40, 60}, 0, 0, Angle::Radians(2.5f), 2.5f))
           .has_value());
 }
 
-TEST(AffineTransformTest, FindQuadSimpleTransforms) {
+TEST(AffineTransformTest, FindParallelogramSimpleTransforms) {
   // Identity
   EXPECT_THAT(
-      AffineTransform::Find(Quad::FromCenterDimensionsRotationAndSkew(
+      AffineTransform::Find(Parallelogram::FromCenterDimensionsRotationAndSkew(
                                 {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f),
-                            Quad::FromCenterDimensionsRotationAndSkew(
+                            Parallelogram::FromCenterDimensionsRotationAndSkew(
                                 {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f))
           .value(),
       AffineTransformEq(AffineTransform::Identity()));
   EXPECT_THAT(
-      AffineTransform::Find(Quad::FromCenterDimensionsRotationAndSkew(
+      AffineTransform::Find(Parallelogram::FromCenterDimensionsRotationAndSkew(
                                 {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f),
-                            Quad::FromCenterDimensionsRotationAndSkew(
+                            Parallelogram::FromCenterDimensionsRotationAndSkew(
                                 {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f))
           .value()
-          .Apply(Quad::FromCenterDimensionsRotationAndSkew(
+          .Apply(Parallelogram::FromCenterDimensionsRotationAndSkew(
               {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f)),
-      QuadNear(Quad::FromCenterDimensionsRotationAndSkew(
-                   {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f),
-               0.001f));
-  EXPECT_THAT(AffineTransform::Find(Quad::FromCenterDimensionsRotationAndSkew(
-                                        {40, 60}, 30, 50, Angle(), 2.5f),
-                                    Quad::FromCenterDimensionsRotationAndSkew(
-                                        {40, 60}, 30, 50, kFullTurn, 2.5f))
-                  .value(),
-              AffineTransformEq(AffineTransform::Identity()));
+      ParallelogramNear(Parallelogram::FromCenterDimensionsRotationAndSkew(
+                            {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f),
+                        0.001f));
+  EXPECT_THAT(
+      AffineTransform::Find(Parallelogram::FromCenterDimensionsRotationAndSkew(
+                                {40, 60}, 30, 50, Angle(), 2.5f),
+                            Parallelogram::FromCenterDimensionsRotationAndSkew(
+                                {40, 60}, 30, 50, kFullTurn, 2.5f))
+          .value(),
+      AffineTransformEq(AffineTransform::Identity()));
   // Translate
   EXPECT_THAT(
       AffineTransform::Find(
-          Quad::FromCenterDimensionsRotationAndSkew({40, 60}, 30, 50,
-                                                    Angle::Radians(2.5f), 2.5f),
-          Quad::FromCenterDimensionsRotationAndSkew({-550, 2.3}, 30, 50,
-                                                    Angle::Radians(2.5f), 2.5f))
+          Parallelogram::FromCenterDimensionsRotationAndSkew(
+              {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f),
+          Parallelogram::FromCenterDimensionsRotationAndSkew(
+              {-550, 2.3}, 30, 50, Angle::Radians(2.5f), 2.5f))
           .value(),
       AffineTransformNear(AffineTransform::Translate({-590, -57.7}), 0.001f));
-  EXPECT_THAT(AffineTransform::Find(
-                  Quad::FromCenterDimensionsRotationAndSkew(
-                      {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f),
-                  Quad::FromCenterDimensionsRotationAndSkew(
-                      {-550, 2.3}, 30, 50, Angle::Radians(2.5f), 2.5f))
-                  .value()
-                  .Apply(Quad::FromCenterDimensionsRotationAndSkew(
-                      {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f)),
-              QuadNear(Quad::FromCenterDimensionsRotationAndSkew(
-                           {-550, 2.3}, 30, 50, Angle::Radians(2.5f), 2.5f),
-                       0.001f));
+  EXPECT_THAT(
+      AffineTransform::Find(
+          Parallelogram::FromCenterDimensionsRotationAndSkew(
+              {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f),
+          Parallelogram::FromCenterDimensionsRotationAndSkew(
+              {-550, 2.3}, 30, 50, Angle::Radians(2.5f), 2.5f))
+          .value()
+          .Apply(Parallelogram::FromCenterDimensionsRotationAndSkew(
+              {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f)),
+      ParallelogramNear(Parallelogram::FromCenterDimensionsRotationAndSkew(
+                            {-550, 2.3}, 30, 50, Angle::Radians(2.5f), 2.5f),
+                        0.001f));
   // Scale by 1 value
   EXPECT_THAT(AffineTransform::Find(
-                  Quad::FromCenterDimensionsRotationAndSkew(
+                  Parallelogram::FromCenterDimensionsRotationAndSkew(
                       {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f),
-                  Quad::FromCenterDimensionsRotationAndSkew(
+                  Parallelogram::FromCenterDimensionsRotationAndSkew(
                       {-20, -30}, -15, -25, Angle::Radians(2.5f), 2.5f))
                   .value(),
               AffineTransformNear(AffineTransform::Scale(-.5), 0.001f));
-  EXPECT_THAT(AffineTransform::Find(
-                  Quad::FromCenterDimensionsRotationAndSkew(
-                      {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f),
-                  Quad::FromCenterDimensionsRotationAndSkew(
-                      {-20, -30}, -15, -25, Angle::Radians(2.5f), 2.5f))
-                  .value()
-                  .Apply(Quad::FromCenterDimensionsRotationAndSkew(
-                      {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f)),
-              QuadNear(Quad::FromCenterDimensionsRotationAndSkew(
-                           {-20, -30}, -15, -25, Angle::Radians(2.5f), 2.5f),
-                       0.001f));
-  // Scale by 2 values
-  EXPECT_THAT(AffineTransform::Find(
-                  Quad::FromCenterDimensionsRotationAndSkew(
-                      {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f),
-                  Quad::FromCenterDimensionsRotationAndSkew(
-                      {12, -120}, 9, -100, Angle::Radians(2.5f), 2.5f))
-                  .value()
-                  .Apply(Quad::FromCenterDimensionsRotationAndSkew(
-                      {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f)),
-              QuadNear(Quad::FromCenterDimensionsRotationAndSkew(
-                           {12, -120}, 9, -100, Angle::Radians(2.5f), 2.5f),
-                       0.001f));
   EXPECT_THAT(
-      AffineTransform::Find(Quad::FromCenterDimensionsRotationAndSkew(
+      AffineTransform::Find(
+          Parallelogram::FromCenterDimensionsRotationAndSkew(
+              {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f),
+          Parallelogram::FromCenterDimensionsRotationAndSkew(
+              {-20, -30}, -15, -25, Angle::Radians(2.5f), 2.5f))
+          .value()
+          .Apply(Parallelogram::FromCenterDimensionsRotationAndSkew(
+              {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f)),
+      ParallelogramNear(Parallelogram::FromCenterDimensionsRotationAndSkew(
+                            {-20, -30}, -15, -25, Angle::Radians(2.5f), 2.5f),
+                        0.001f));
+  // Scale by 2 values
+  EXPECT_THAT(
+      AffineTransform::Find(
+          Parallelogram::FromCenterDimensionsRotationAndSkew(
+              {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f),
+          Parallelogram::FromCenterDimensionsRotationAndSkew(
+              {12, -120}, 9, -100, Angle::Radians(2.5f), 2.5f))
+          .value()
+          .Apply(Parallelogram::FromCenterDimensionsRotationAndSkew(
+              {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f)),
+      ParallelogramNear(Parallelogram::FromCenterDimensionsRotationAndSkew(
+                            {12, -120}, 9, -100, Angle::Radians(2.5f), 2.5f),
+                        0.001f));
+  EXPECT_THAT(
+      AffineTransform::Find(Parallelogram::FromCenterDimensionsRotationAndSkew(
                                 {40, -60}, 30, 50, kQuarterTurn, 0.5f),
-                            Quad::FromCenterDimensionsRotationAndSkew(
+                            Parallelogram::FromCenterDimensionsRotationAndSkew(
                                 {-600, -6}, -450, 5, kQuarterTurn, 0.5f))
           .value()
-          .Apply(Quad::FromCenterDimensionsRotationAndSkew({40, -60}, 30, 50,
-                                                           kQuarterTurn, 0.5f)),
-      QuadNear(Quad::FromCenterDimensionsRotationAndSkew({-600, -6}, -450, 5,
-                                                         kQuarterTurn, 0.5f),
-               0.001f));
+          .Apply(Parallelogram::FromCenterDimensionsRotationAndSkew(
+              {40, -60}, 30, 50, kQuarterTurn, 0.5f)),
+      ParallelogramNear(Parallelogram::FromCenterDimensionsRotationAndSkew(
+                            {-600, -6}, -450, 5, kQuarterTurn, 0.5f),
+                        0.001f));
   // Rotate
   EXPECT_THAT(
-      AffineTransform::Find(Quad::FromCenterDimensionsRotationAndSkew(
+      AffineTransform::Find(Parallelogram::FromCenterDimensionsRotationAndSkew(
                                 {40, 60}, 30, 50, Angle(), 2.5f),
-                            Quad::FromCenterDimensionsRotationAndSkew(
+                            Parallelogram::FromCenterDimensionsRotationAndSkew(
                                 {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f))
           .value(),
       AffineTransformNear(
           AffineTransform::RotateAboutPoint(Angle::Radians(2.5f), {40, 60}),
           0.001f));
   EXPECT_THAT(
-      AffineTransform::Find(Quad::FromCenterDimensionsRotationAndSkew(
+      AffineTransform::Find(Parallelogram::FromCenterDimensionsRotationAndSkew(
                                 {40, 60}, 30, 50, Angle(), 2.5f),
-                            Quad::FromCenterDimensionsRotationAndSkew(
+                            Parallelogram::FromCenterDimensionsRotationAndSkew(
                                 {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f))
           .value()
-          .Apply(Quad::FromCenterDimensionsRotationAndSkew({40, 60}, 30, 50,
-                                                           Angle(), 2.5f)),
-      QuadNear(Quad::FromCenterDimensionsRotationAndSkew(
-                   {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f),
-               0.001f));
+          .Apply(Parallelogram::FromCenterDimensionsRotationAndSkew(
+              {40, 60}, 30, 50, Angle(), 2.5f)),
+      ParallelogramNear(Parallelogram::FromCenterDimensionsRotationAndSkew(
+                            {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f),
+                        0.001f));
   EXPECT_THAT(
-      AffineTransform::Find(Quad::FromCenterDimensionsRotationAndSkew(
+      AffineTransform::Find(Parallelogram::FromCenterDimensionsRotationAndSkew(
                                 {40, 60}, 30, 50, Angle::Radians(1.5f), 2.5f),
-                            Quad::FromCenterDimensionsRotationAndSkew(
+                            Parallelogram::FromCenterDimensionsRotationAndSkew(
                                 {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f))
           .value()
-          .Apply(Quad::FromCenterDimensionsRotationAndSkew(
+          .Apply(Parallelogram::FromCenterDimensionsRotationAndSkew(
               {40, 60}, 30, 50, Angle::Radians(1.5f), 2.5f)),
-      QuadNear(Quad::FromCenterDimensionsRotationAndSkew(
-                   {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f),
-               0.001f));
+      ParallelogramNear(Parallelogram::FromCenterDimensionsRotationAndSkew(
+                            {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f),
+                        0.001f));
   // Shear
   EXPECT_THAT(
-      AffineTransform::Find(Quad::FromCenterDimensionsRotationAndSkew(
+      AffineTransform::Find(Parallelogram::FromCenterDimensionsRotationAndSkew(
                                 {40, 60}, 30, 50, Angle::Radians(2.5f), 0.0f),
-                            Quad::FromCenterDimensionsRotationAndSkew(
+                            Parallelogram::FromCenterDimensionsRotationAndSkew(
                                 {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f))
           .value()
-          .Apply(Quad::FromCenterDimensionsRotationAndSkew(
+          .Apply(Parallelogram::FromCenterDimensionsRotationAndSkew(
               {40, 60}, 30, 50, Angle::Radians(2.5f), 0.0f)),
-      QuadNear(Quad::FromCenterDimensionsRotationAndSkew(
-                   {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f),
-               0.001f));
+      ParallelogramNear(Parallelogram::FromCenterDimensionsRotationAndSkew(
+                            {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f),
+                        0.001f));
   EXPECT_THAT(
-      AffineTransform::Find(Quad::FromCenterDimensionsRotationAndSkew(
+      AffineTransform::Find(Parallelogram::FromCenterDimensionsRotationAndSkew(
                                 {40, 60}, 30, 50, Angle::Radians(2.5f), 1.5f),
-                            Quad::FromCenterDimensionsRotationAndSkew(
+                            Parallelogram::FromCenterDimensionsRotationAndSkew(
                                 {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f))
           .value()
-          .Apply(Quad::FromCenterDimensionsRotationAndSkew(
+          .Apply(Parallelogram::FromCenterDimensionsRotationAndSkew(
               {40, 60}, 30, 50, Angle::Radians(2.5f), 1.5f)),
-      QuadNear(Quad::FromCenterDimensionsRotationAndSkew(
-                   {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f),
-               0.001f));
+      ParallelogramNear(Parallelogram::FromCenterDimensionsRotationAndSkew(
+                            {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f),
+                        0.001f));
   // ScaleAboutPoint by 1 value
   EXPECT_THAT(
-      AffineTransform::Find(Quad::FromCenterDimensionsRotationAndSkew(
+      AffineTransform::Find(Parallelogram::FromCenterDimensionsRotationAndSkew(
                                 {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f),
-                            Quad::FromCenterDimensionsRotationAndSkew(
+                            Parallelogram::FromCenterDimensionsRotationAndSkew(
                                 {40, 60}, -3, -5, Angle::Radians(2.5f), 2.5f))
           .value(),
       AffineTransformNear(AffineTransform::ScaleAboutPoint(-.1f, {40, 60}),
                           0.001f));
   EXPECT_THAT(
-      AffineTransform::Find(Quad::FromCenterDimensionsRotationAndSkew(
+      AffineTransform::Find(Parallelogram::FromCenterDimensionsRotationAndSkew(
                                 {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f),
-                            Quad::FromCenterDimensionsRotationAndSkew(
+                            Parallelogram::FromCenterDimensionsRotationAndSkew(
                                 {40, 60}, -3, -5, Angle::Radians(2.5f), 2.5f))
           .value()
-          .Apply(Quad::FromCenterDimensionsRotationAndSkew(
+          .Apply(Parallelogram::FromCenterDimensionsRotationAndSkew(
               {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f)),
-      QuadNear(Quad::FromCenterDimensionsRotationAndSkew(
-                   {40, 60}, -3, -5, Angle::Radians(2.5f), 2.5f),
-               0.001f));
+      ParallelogramNear(Parallelogram::FromCenterDimensionsRotationAndSkew(
+                            {40, 60}, -3, -5, Angle::Radians(2.5f), 2.5f),
+                        0.001f));
   // ScaleAboutPoint by 2 values
   EXPECT_THAT(
-      AffineTransform::Find(Quad::FromCenterDimensionsRotationAndSkew(
+      AffineTransform::Find(Parallelogram::FromCenterDimensionsRotationAndSkew(
                                 {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f),
-                            Quad::FromCenterDimensionsRotationAndSkew(
+                            Parallelogram::FromCenterDimensionsRotationAndSkew(
                                 {40, 60}, -3, -5, Angle::Radians(2.5f), 2.5f))
           .value()
-          .Apply(Quad::FromCenterDimensionsRotationAndSkew(
+          .Apply(Parallelogram::FromCenterDimensionsRotationAndSkew(
               {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f)),
-      QuadNear(Quad::FromCenterDimensionsRotationAndSkew(
-                   {40, 60}, -3, -5, Angle::Radians(2.5f), 2.5f),
-               0.001f));
-  EXPECT_THAT(AffineTransform::Find(
-                  Quad::FromCenterDimensionsRotationAndSkew(
-                      {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f),
-                  Quad::FromCenterDimensionsRotationAndSkew(
-                      {40, 60}, 532, -608, Angle::Radians(2.5f), 2.5f))
-                  .value()
-                  .Apply(Quad::FromCenterDimensionsRotationAndSkew(
-                      {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f)),
-              QuadNear(Quad::FromCenterDimensionsRotationAndSkew(
-                           {40, 60}, 532, -608, Angle::Radians(2.5f), 2.5f),
-                       0.001f));
+      ParallelogramNear(Parallelogram::FromCenterDimensionsRotationAndSkew(
+                            {40, 60}, -3, -5, Angle::Radians(2.5f), 2.5f),
+                        0.001f));
+  EXPECT_THAT(
+      AffineTransform::Find(
+          Parallelogram::FromCenterDimensionsRotationAndSkew(
+              {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f),
+          Parallelogram::FromCenterDimensionsRotationAndSkew(
+              {40, 60}, 532, -608, Angle::Radians(2.5f), 2.5f))
+          .value()
+          .Apply(Parallelogram::FromCenterDimensionsRotationAndSkew(
+              {40, 60}, 30, 50, Angle::Radians(2.5f), 2.5f)),
+      ParallelogramNear(Parallelogram::FromCenterDimensionsRotationAndSkew(
+                            {40, 60}, 532, -608, Angle::Radians(2.5f), 2.5f),
+                        0.001f));
 }
 
 TEST(AffineTransformTest, Multiplication) {

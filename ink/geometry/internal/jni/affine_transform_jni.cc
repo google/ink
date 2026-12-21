@@ -32,15 +32,17 @@ JNI_METHOD(geometry, AffineTransformNative, jobject,
 (JNIEnv* env, jobject object, jfloat affine_transform_A,
  jfloat affine_transform_B, jfloat affine_transform_C,
  jfloat affine_transform_D, jfloat affine_transform_E,
- jfloat affine_transform_F, jfloat quad_center_x, jfloat quad_center_y,
- jfloat quad_width, jfloat quad_height, jfloat quad_rotation_degrees,
- jfloat quad_shear_factor) {
+ jfloat affine_transform_F, jfloat parallelogram_center_x,
+ jfloat parallelogram_center_y, jfloat parallelogram_width,
+ jfloat parallelogram_height, jfloat parallelogram_rotation_degrees,
+ jfloat parallelogram_shear_factor) {
   return CreateJImmutableParallelogramOrThrow(
       env, AffineTransformNative_apply(
                affine_transform_A, affine_transform_B, affine_transform_C,
                affine_transform_D, affine_transform_E, affine_transform_F,
-               quad_center_x, quad_center_y, quad_width, quad_height,
-               quad_rotation_degrees, quad_shear_factor));
+               parallelogram_center_x, parallelogram_center_y,
+               parallelogram_width, parallelogram_height,
+               parallelogram_rotation_degrees, parallelogram_shear_factor));
 }
 
 JNI_METHOD(geometry, AffineTransformNative, void,
@@ -48,17 +50,19 @@ JNI_METHOD(geometry, AffineTransformNative, void,
 (JNIEnv* env, jobject object, jfloat affine_transform_A,
  jfloat affine_transform_B, jfloat affine_transform_C,
  jfloat affine_transform_D, jfloat affine_transform_E,
- jfloat affine_transform_F, jfloat quad_center_x, jfloat quad_center_y,
- jfloat quad_width, jfloat quad_height, jfloat quad_rotation_degrees,
- jfloat quad_shear_factor, jobject mutable_quad) {
+ jfloat affine_transform_F, jfloat parallelogram_center_x,
+ jfloat parallelogram_center_y, jfloat parallelogram_width,
+ jfloat parallelogram_height, jfloat parallelogram_rotation_degrees,
+ jfloat parallelogram_shear_factor, jobject mutable_parallelogram) {
   FillJMutableParallelogramOrThrow(
       env,
       AffineTransformNative_apply(
           affine_transform_A, affine_transform_B, affine_transform_C,
           affine_transform_D, affine_transform_E, affine_transform_F,
-          quad_center_x, quad_center_y, quad_width, quad_height,
-          quad_rotation_degrees, quad_shear_factor),
-      mutable_quad);
+          parallelogram_center_x, parallelogram_center_y, parallelogram_width,
+          parallelogram_height, parallelogram_rotation_degrees,
+          parallelogram_shear_factor),
+      mutable_parallelogram);
 }
 
 }  // extern "C"

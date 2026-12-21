@@ -44,8 +44,8 @@
 #include "ink/geometry/mesh_index_types.h"
 #include "ink/geometry/mesh_packing_types.h"
 #include "ink/geometry/mutable_mesh.h"
+#include "ink/geometry/parallelogram.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/quad.h"
 #include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
@@ -317,7 +317,7 @@ void VisitIntersectedTrianglesHelper(
     const AffineTransform& query_to_this, absl::Span<const Mesh> meshes,
     const RTree& rtree) {
   // This is an `auto` instead of `QueryType` because the `Rect` overload of
-  // `AffineTransform::Apply` returns a `Quad`, not a `Rect`.
+  // `AffineTransform::Apply` returns a `Parallelogram`, not a `Rect`.
   auto transformed_query = query_to_this.Apply(query);
   auto visitor_wrapper = [transformed_query, visitor,
                           &meshes](TriangleIndexPair index) {
@@ -374,7 +374,7 @@ void PartitionedMesh::VisitIntersectedTriangles(
 }
 
 void PartitionedMesh::VisitIntersectedTriangles(
-    const Quad& query,
+    const Parallelogram& query,
     absl::FunctionRef<FlowControl(TriangleIndexPair)> visitor,
     const AffineTransform& query_to_this) const {
   if (Meshes().empty()) return;
@@ -496,7 +496,7 @@ float PartitionedMesh::Coverage(const Rect& query,
                          data_->TotalAbsoluteArea());
 }
 
-float PartitionedMesh::Coverage(const Quad& query,
+float PartitionedMesh::Coverage(const Parallelogram& query,
                                 const AffineTransform& query_to_this) const {
   if (Meshes().empty()) return 0;
   return ComputeCoverage(query, query_to_this, *this,
@@ -557,7 +557,7 @@ bool PartitionedMesh::CoverageIsGreaterThan(
 }
 
 bool PartitionedMesh::CoverageIsGreaterThan(
-    const Quad& query, float coverage_threshold,
+    const Parallelogram& query, float coverage_threshold,
     const AffineTransform& query_to_this) const {
   if (Meshes().empty()) return false;
   return CoverageIsGreaterThanHelper(query, query_to_this, *this,

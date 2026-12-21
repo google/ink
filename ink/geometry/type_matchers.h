@@ -23,9 +23,9 @@
 #include "ink/geometry/mesh_format.h"
 #include "ink/geometry/mesh_index_types.h"
 #include "ink/geometry/mesh_packing_types.h"
+#include "ink/geometry/parallelogram.h"
 #include "ink/geometry/partitioned_mesh.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/quad.h"
 #include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
@@ -69,10 +69,12 @@ namespace ink {
 // Matches any Point whose x- and y-components are both finite.
 ::testing::Matcher<Point> IsFinitePoint();
 
-// This matcher compares Quads component-wise, delegating to
+// This matcher compares Parallelograms component-wise, delegating to
 // ::testing::FloatEq().
-::testing::Matcher<Quad> QuadEq(const Quad& expected);
-::testing::Matcher<Quad> QuadNear(const Quad& expected, float tolerance);
+::testing::Matcher<Parallelogram> ParallelogramEq(
+    const Parallelogram& expected);
+::testing::Matcher<Parallelogram> ParallelogramNear(
+    const Parallelogram& expected, float tolerance);
 
 // These matchers compare Rects component-wise, delegating to
 // ::testing::FloatEq() and ::testing::FloatNear(), respectively.

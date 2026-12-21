@@ -30,9 +30,9 @@
 #include "ink/geometry/mesh_index_types.h"
 #include "ink/geometry/mesh_packing_types.h"
 #include "ink/geometry/mesh_test_helpers.h"
+#include "ink/geometry/parallelogram.h"
 #include "ink/geometry/partitioned_mesh.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/quad.h"
 #include "ink/geometry/triangle.h"
 
 namespace ink {
@@ -83,40 +83,42 @@ TEST(TriangleEqTest, Unequal) {
   b.p2.y += 1;
   EXPECT_THAT(b, Not(TriangleEq(a)));
 }
-TEST(QuadEqTest, Equal) {
-  Quad quad = Quad::FromCenterDimensionsRotationAndSkew(
-      {4.0f, 7.0f}, 8.0f, 6.0f, kQuarterTurn, 0.8f);
-  EXPECT_THAT(quad, QuadEq(quad));
+TEST(ParallelogramEqTest, Equal) {
+  Parallelogram parallelogram =
+      Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {4.0f, 7.0f}, 8.0f, 6.0f, kQuarterTurn, 0.8f);
+  EXPECT_THAT(parallelogram, ParallelogramEq(parallelogram));
 }
 
-TEST(QuadEqTest, Unequal) {
-  Quad base_quad = Quad::FromCenterDimensionsRotationAndSkew(
-      {4.0f, 7.0f}, 8.0f, 6.0f, kQuarterTurn, 0.8f);
+TEST(ParallelogramEqTest, Unequal) {
+  Parallelogram base_parallelogram =
+      Parallelogram::FromCenterDimensionsRotationAndSkew(
+          {4.0f, 7.0f}, 8.0f, 6.0f, kQuarterTurn, 0.8f);
 
-  Quad changed_center = base_quad;
+  Parallelogram changed_center = base_parallelogram;
   changed_center.SetCenter({1.0f, 1.0f});
-  EXPECT_THAT(base_quad, Not(QuadEq(changed_center)));
-  EXPECT_THAT(changed_center, Not(QuadEq(base_quad)));
+  EXPECT_THAT(base_parallelogram, Not(ParallelogramEq(changed_center)));
+  EXPECT_THAT(changed_center, Not(ParallelogramEq(base_parallelogram)));
 
-  Quad changed_width = base_quad;
+  Parallelogram changed_width = base_parallelogram;
   changed_width.SetWidth(-1.99f);
-  EXPECT_THAT(base_quad, Not(QuadEq(changed_width)));
-  EXPECT_THAT(changed_width, Not(QuadEq(base_quad)));
+  EXPECT_THAT(base_parallelogram, Not(ParallelogramEq(changed_width)));
+  EXPECT_THAT(changed_width, Not(ParallelogramEq(base_parallelogram)));
 
-  Quad changed_height = base_quad;
+  Parallelogram changed_height = base_parallelogram;
   changed_height.SetHeight(-1.99f);
-  EXPECT_THAT(base_quad, Not(QuadEq(changed_height)));
-  EXPECT_THAT(changed_height, Not(QuadEq(base_quad)));
+  EXPECT_THAT(base_parallelogram, Not(ParallelogramEq(changed_height)));
+  EXPECT_THAT(changed_height, Not(ParallelogramEq(base_parallelogram)));
 
-  Quad changed_rotation = base_quad;
+  Parallelogram changed_rotation = base_parallelogram;
   changed_rotation.SetRotation(kFullTurn);
-  EXPECT_THAT(base_quad, Not(QuadEq(changed_rotation)));
-  EXPECT_THAT(changed_rotation, Not(QuadEq(base_quad)));
+  EXPECT_THAT(base_parallelogram, Not(ParallelogramEq(changed_rotation)));
+  EXPECT_THAT(changed_rotation, Not(ParallelogramEq(base_parallelogram)));
 
-  Quad changed_skew = base_quad;
+  Parallelogram changed_skew = base_parallelogram;
   changed_skew.SetSkew(0.23f);
-  EXPECT_THAT(base_quad, Not(QuadEq(changed_skew)));
-  EXPECT_THAT(changed_skew, Not(QuadEq(base_quad)));
+  EXPECT_THAT(base_parallelogram, Not(ParallelogramEq(changed_skew)));
+  EXPECT_THAT(changed_skew, Not(ParallelogramEq(base_parallelogram)));
 }
 
 TEST(TriangleNearTest, Equal) {

@@ -414,8 +414,8 @@ cc_library(
     srcs = ["intersects_internal.cc"],
     hdrs = ["intersects_internal.h"],
     deps = [
+        "//ink/geometry:parallelogram",
         "//ink/geometry:point",
-        "//ink/geometry:quad",
         "//ink/geometry:rect",
         "//ink/geometry:segment",
         "//ink/geometry:triangle",

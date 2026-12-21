@@ -16,8 +16,8 @@
 
 #include <optional>
 
+#include "ink/geometry/parallelogram.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/quad.h"
 #include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
@@ -38,7 +38,9 @@ bool IntersectsInternal(Point a, const Segment& b) {
 }
 bool IntersectsInternal(Point a, const Triangle& b) { return b.Contains(a); }
 bool IntersectsInternal(Point a, const Rect& b) { return b.Contains(a); }
-bool IntersectsInternal(Point a, const Quad& b) { return b.Contains(a); }
+bool IntersectsInternal(Point a, const Parallelogram& b) {
+  return b.Contains(a);
+}
 
 bool IntersectsInternal(const Segment& a, Point b) {
   return IntersectsInternal(b, a);
@@ -124,24 +126,26 @@ bool IntersectsInternal(const Segment& a, const Rect& b) {
   // fully contain the Segment then there is no intersection.
   return false;
 }
-bool IntersectsInternal(const Segment& a, const Quad& b) {
+bool IntersectsInternal(const Segment& a, const Parallelogram& b) {
   // NOMUTANTS -- Reroute to a simpler function when the Segment is Point-like.
   if (a.start == a.end) return IntersectsInternal(a.start, b);
-  // NOMUTANTS -- Reroute to a simpler function when the Quad is Point-like.
+  // NOMUTANTS -- Reroute to a simpler function when the Parallelogram is
+  // Point-like.
   if (b.Width() == 0 && b.Height() == 0)
     return IntersectsInternal(b.Center(), a);
-  // No special casing for Segment-like Quads because this is faster for the
-  // majority of expected inputs.
+  // No special casing for Segment-like Parallelograms because this is faster
+  // for the majority of expected inputs.
 
-  // Check if the Quad contains a Point from the Segment to verify that the
-  // Segment is not fully contained.
+  // Check if the Parallelogram contains a Point from the Segment to verify that
+  // the Segment is not fully contained.
   if (b.Contains(a.start)) return true;
-  // Check if any lines of the Quad intersect the Segment.
+  // Check if any lines of the Parallelogram intersect the Segment.
   for (int i = 0; i < 4; ++i) {
     if (IntersectsInternal(a, b.GetEdge(i))) return true;
   }
-  // If none of the Quad's lines intersect the Segment and the Quad does not
-  // fully contain the Segment then there is no intersection.
+  // If none of the Parallelogram's lines intersect the Segment and the
+  // Parallelogram does not fully contain the Segment then there is no
+  // intersection.
   return false;
 }
 
@@ -195,14 +199,15 @@ bool IntersectsInternal(const Triangle& a, const Rect& b) {
   return false;
 }
 
-bool IntersectsInternal(const Triangle& a, const Quad& b) {
+bool IntersectsInternal(const Triangle& a, const Parallelogram& b) {
   // NOMUTANTS -- Reroute to a simpler function when the Triangle is Point-like.
   if (a.p0 == a.p1 && a.p0 == a.p2) return IntersectsInternal(a.p0, b);
-  // NOMUTANTS -- Reroute to a simpler function when the Quad is Point-like.
+  // NOMUTANTS -- Reroute to a simpler function when the Parallelogram is
+  // Point-like.
   if (b.Width() == 0 && b.Height() == 0)
     return IntersectsInternal(b.Center(), a);
-  // No special casing for Segment-like Triangles and Quads because this is
-  // faster for the majority of expected inputs.
+  // No special casing for Segment-like Triangles and Parallelograms because
+  // this is faster for the majority of expected inputs.
 
   // Check if either shape contains a Point from the other to verify that
   // neither shape fully contains the other.
@@ -237,15 +242,16 @@ bool IntersectsInternal(const Rect& a, const Rect& b) {
   // If neither is true they must intersect.
   return true;
 }
-bool IntersectsInternal(const Rect& a, const Quad& b) {
+bool IntersectsInternal(const Rect& a, const Parallelogram& b) {
   // NOMUTANTS -- Reroute to a simpler function when the rect is Point-like.
   if (a.Width() == 0 && a.Height() == 0)
     return IntersectsInternal(a.Center(), b);
-  // NOMUTANTS -- Reroute to a simpler function when the Quad is Point-like.
+  // NOMUTANTS -- Reroute to a simpler function when the Parallelogram is
+  // Point-like.
   if (b.Width() == 0 && b.Height() == 0)
     return IntersectsInternal(b.Center(), a);
-  // No special casing for Segment-like rects and Quads because this is faster
-  // for the majority of expected inputs.
+  // No special casing for Segment-like rects and Parallelograms because this is
+  // faster for the majority of expected inputs.
 
   // Check if either shape contains a Point from the other to verify that
   // neither shape fully contains the other.
@@ -261,27 +267,29 @@ bool IntersectsInternal(const Rect& a, const Quad& b) {
   return false;
 }
 
-bool IntersectsInternal(const Quad& a, Point b) {
+bool IntersectsInternal(const Parallelogram& a, Point b) {
   return IntersectsInternal(b, a);
 }
-bool IntersectsInternal(const Quad& a, const Segment& b) {
+bool IntersectsInternal(const Parallelogram& a, const Segment& b) {
   return IntersectsInternal(b, a);
 }
-bool IntersectsInternal(const Quad& a, const Triangle& b) {
+bool IntersectsInternal(const Parallelogram& a, const Triangle& b) {
   return IntersectsInternal(b, a);
 }
-bool IntersectsInternal(const Quad& a, const Rect& b) {
+bool IntersectsInternal(const Parallelogram& a, const Rect& b) {
   return IntersectsInternal(b, a);
 }
-bool IntersectsInternal(const Quad& a, const Quad& b) {
-  // NOMUTANTS -- Reroute to a simpler function when the Quad is Point-like.
+bool IntersectsInternal(const Parallelogram& a, const Parallelogram& b) {
+  // NOMUTANTS -- Reroute to a simpler function when the Parallelogram is
+  // Point-like.
   if (a.Width() == 0 && a.Height() == 0)
     return IntersectsInternal(a.Center(), b);
-  // NOMUTANTS -- Reroute to a simpler function when the Quad is Point-like.
+  // NOMUTANTS -- Reroute to a simpler function when the Parallelogram is
+  // Point-like.
   if (b.Width() == 0 && b.Height() == 0)
     return IntersectsInternal(b.Center(), a);
-  // No special casing for Segment-like Quads because this is faster for the
-  // majority of expected inputs.
+  // No special casing for Segment-like Parallelograms because this is faster
+  // for the majority of expected inputs.
 
   // Check if either shape contains a Point from the other to verify that
   // neither shape fully contains the other.

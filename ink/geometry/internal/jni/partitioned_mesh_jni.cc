@@ -135,21 +135,25 @@ JNI_METHOD(geometry, PartitionedMeshNative, jfloat, boxCoverage)
 }
 
 JNI_METHOD(geometry, PartitionedMeshNative, jfloat, parallelogramCoverage)
-(JNIEnv* env, jobject object, jlong native_pointer, jfloat quad_center_x,
- jfloat quad_center_y, jfloat quad_width, jfloat quad_height,
- jfloat quad_angle_radian, jfloat quad_shear_factor,
- jfloat quad_to_partitionedMesh_transform_a,
- jfloat quad_to_partitionedMesh_transform_b,
- jfloat quad_to_partitionedMesh_transform_c,
- jfloat quad_to_partitionedMesh_transform_d,
- jfloat quad_to_partitionedMesh_transform_e,
- jfloat quad_to_partitionedMesh_transform_f) {
+(JNIEnv* env, jobject object, jlong native_pointer,
+ jfloat parallelogram_center_x, jfloat parallelogram_center_y,
+ jfloat parallelogram_width, jfloat parallelogram_height,
+ jfloat parallelogram_angle_radian, jfloat parallelogram_shear_factor,
+ jfloat parallelogram_to_partitionedMesh_transform_a,
+ jfloat parallelogram_to_partitionedMesh_transform_b,
+ jfloat parallelogram_to_partitionedMesh_transform_c,
+ jfloat parallelogram_to_partitionedMesh_transform_d,
+ jfloat parallelogram_to_partitionedMesh_transform_e,
+ jfloat parallelogram_to_partitionedMesh_transform_f) {
   return PartitionedMeshNative_parallelogramCoverage(
-      native_pointer, quad_center_x, quad_center_y, quad_width, quad_height,
-      quad_angle_radian, quad_shear_factor, quad_to_partitionedMesh_transform_a,
-      quad_to_partitionedMesh_transform_b, quad_to_partitionedMesh_transform_c,
-      quad_to_partitionedMesh_transform_d, quad_to_partitionedMesh_transform_e,
-      quad_to_partitionedMesh_transform_f);
+      native_pointer, parallelogram_center_x, parallelogram_center_y,
+      parallelogram_width, parallelogram_height, parallelogram_angle_radian,
+      parallelogram_shear_factor, parallelogram_to_partitionedMesh_transform_a,
+      parallelogram_to_partitionedMesh_transform_b,
+      parallelogram_to_partitionedMesh_transform_c,
+      parallelogram_to_partitionedMesh_transform_d,
+      parallelogram_to_partitionedMesh_transform_e,
+      parallelogram_to_partitionedMesh_transform_f);
 }
 
 JNI_METHOD(geometry, PartitionedMeshNative, jfloat, partitionedMeshCoverage)
@@ -206,21 +210,26 @@ JNI_METHOD(geometry, PartitionedMeshNative, jboolean, boxCoverageIsGreaterThan)
 
 JNI_METHOD(geometry, PartitionedMeshNative, jboolean,
            parallelogramCoverageIsGreaterThan)
-(JNIEnv* env, jobject object, jlong native_pointer, jfloat quad_center_x,
- jfloat quad_center_y, jfloat quad_width, jfloat quad_height,
- jfloat quad_angle_radian, jfloat quad_shear_factor, jfloat coverage_threshold,
- jfloat quad_to_partitionedMesh_transform_a,
- jfloat quad_to_partitionedMesh_transform_b,
- jfloat quad_to_partitionedMesh_transform_c,
- jfloat quad_to_partitionedMesh_transform_d,
- jfloat quad_to_partitionedMesh_transform_e,
- jfloat quad_to_partitionedMesh_transform_f) {
+(JNIEnv* env, jobject object, jlong native_pointer,
+ jfloat parallelogram_center_x, jfloat parallelogram_center_y,
+ jfloat parallelogram_width, jfloat parallelogram_height,
+ jfloat parallelogram_angle_radian, jfloat parallelogram_shear_factor,
+ jfloat coverage_threshold, jfloat parallelogram_to_partitionedMesh_transform_a,
+ jfloat parallelogram_to_partitionedMesh_transform_b,
+ jfloat parallelogram_to_partitionedMesh_transform_c,
+ jfloat parallelogram_to_partitionedMesh_transform_d,
+ jfloat parallelogram_to_partitionedMesh_transform_e,
+ jfloat parallelogram_to_partitionedMesh_transform_f) {
   return PartitionedMeshNative_parallelogramCoverageIsGreaterThan(
-      native_pointer, quad_center_x, quad_center_y, quad_width, quad_height,
-      quad_angle_radian, quad_shear_factor, coverage_threshold,
-      quad_to_partitionedMesh_transform_a, quad_to_partitionedMesh_transform_b,
-      quad_to_partitionedMesh_transform_c, quad_to_partitionedMesh_transform_d,
-      quad_to_partitionedMesh_transform_e, quad_to_partitionedMesh_transform_f);
+      native_pointer, parallelogram_center_x, parallelogram_center_y,
+      parallelogram_width, parallelogram_height, parallelogram_angle_radian,
+      parallelogram_shear_factor, coverage_threshold,
+      parallelogram_to_partitionedMesh_transform_a,
+      parallelogram_to_partitionedMesh_transform_b,
+      parallelogram_to_partitionedMesh_transform_c,
+      parallelogram_to_partitionedMesh_transform_d,
+      parallelogram_to_partitionedMesh_transform_e,
+      parallelogram_to_partitionedMesh_transform_f);
 }
 
 JNI_METHOD(geometry, PartitionedMeshNative, jboolean,

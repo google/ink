@@ -21,8 +21,8 @@
 #include "gtest/gtest.h"
 #include "absl/strings/str_cat.h"
 #include "ink/geometry/angle.h"
+#include "ink/geometry/parallelogram.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/quad.h"
 #include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
@@ -65,8 +65,8 @@ TEST(EnvelopeTest, RectConstructor) {
               Optional(RectEq(Rect::FromTwoPoints(Point{-4, 0}, Point{1, 3}))));
 }
 
-TEST(EnvelopeTest, QuadConstructor) {
-  Envelope envelope(Quad::FromCenterDimensionsRotationAndSkew(
+TEST(EnvelopeTest, ParallelogramConstructor) {
+  Envelope envelope(Parallelogram::FromCenterDimensionsRotationAndSkew(
       Point{0.0f, 0.0f}, 20.0f, 4.0f, kQuarterTurn, 2.0f));
   EXPECT_THAT(
       envelope.AsRect(),
@@ -176,9 +176,9 @@ TEST(EnvelopeTest, AddRectToNonEmptyEnvelope) {
   EXPECT_THAT(envelope_2.AsRect(), Optional(RectEq(-32.2, -4, 25.1, 33.7)));
 }
 
-TEST(EnvelopeTest, AddQuadToEmptyEnvelope) {
+TEST(EnvelopeTest, AddParallelogramToEmptyEnvelope) {
   Envelope envelope;
-  envelope.Add(Quad::FromCenterDimensionsRotationAndSkew(
+  envelope.Add(Parallelogram::FromCenterDimensionsRotationAndSkew(
       Point{0.0f, 0.0f}, 20.0f, 4.0f, kQuarterTurn, 2.0f));
   EXPECT_FALSE(envelope.IsEmpty());
   EXPECT_THAT(
@@ -186,21 +186,22 @@ TEST(EnvelopeTest, AddQuadToEmptyEnvelope) {
       Optional(RectEq(Rect::FromTwoPoints(Point{-2, -14}, Point{2, 14}))));
 }
 
-TEST(EnvelopeTest, AddQuadNotContainingOriginToEmptyEnvelope) {
+TEST(EnvelopeTest, AddParallelogramNotContainingOriginToEmptyEnvelope) {
   Envelope envelope;
-  envelope.Add(Quad::FromCenterAndDimensions(Point{10.0f, 20.0f}, 4.0f, 6.0f));
+  envelope.Add(
+      Parallelogram::FromCenterAndDimensions(Point{10.0f, 20.0f}, 4.0f, 6.0f));
   EXPECT_FALSE(envelope.IsEmpty());
   EXPECT_THAT(
       envelope.AsRect(),
       Optional(RectEq(Rect::FromTwoPoints(Point{8, 17}, Point{12, 23}))));
 }
 
-TEST(EnvelopeTest, AddQuadToNonEmptyEnvelope) {
+TEST(EnvelopeTest, AddParallelogramToNonEmptyEnvelope) {
   Envelope envelope;
-  envelope.Add(Quad::FromCenterDimensionsRotationAndSkew(
+  envelope.Add(Parallelogram::FromCenterDimensionsRotationAndSkew(
       Point{0.0f, 0.0f}, 20.0f, 4.0f, kQuarterTurn, 2.0f));
   EXPECT_FALSE(envelope.IsEmpty());
-  envelope.Add(Quad::FromCenterDimensionsRotationAndSkew(
+  envelope.Add(Parallelogram::FromCenterDimensionsRotationAndSkew(
       Point{-40.0f, -25.0f}, 10.0f, 16.0f, kFullTurn, 1.0f));
   EXPECT_THAT(
       envelope.AsRect(),

@@ -17,9 +17,9 @@
 
 #include "ink/geometry/affine_transform.h"
 #include "ink/geometry/internal/intersects_internal.h"
+#include "ink/geometry/parallelogram.h"
 #include "ink/geometry/partitioned_mesh.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/quad.h"
 #include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
@@ -36,7 +36,7 @@ inline bool Intersects(Point a, Point b);
 inline bool Intersects(Point a, const Segment& b);
 inline bool Intersects(Point a, const Triangle& b);
 inline bool Intersects(Point a, const Rect& b);
-inline bool Intersects(Point a, const Quad& b);
+inline bool Intersects(Point a, const Parallelogram& b);
 inline bool Intersects(Point a, const PartitionedMesh& b,
                        const AffineTransform& b_to_a_transform);
 
@@ -44,7 +44,7 @@ inline bool Intersects(const Segment& a, Point b);
 inline bool Intersects(const Segment& a, const Segment& b);
 inline bool Intersects(const Segment& a, const Triangle& b);
 inline bool Intersects(const Segment& a, const Rect& b);
-inline bool Intersects(const Segment& a, const Quad& b);
+inline bool Intersects(const Segment& a, const Parallelogram& b);
 inline bool Intersects(const Segment& a, const PartitionedMesh& b,
                        const AffineTransform& b_to_a_transform);
 
@@ -52,7 +52,7 @@ inline bool Intersects(const Triangle& a, Point b);
 inline bool Intersects(const Triangle& a, const Segment& b);
 inline bool Intersects(const Triangle& a, const Triangle& b);
 inline bool Intersects(const Triangle& a, const Rect& b);
-inline bool Intersects(const Triangle& a, const Quad& b);
+inline bool Intersects(const Triangle& a, const Parallelogram& b);
 inline bool Intersects(const Triangle& a, const PartitionedMesh& b,
                        const AffineTransform& b_to_a_transform);
 
@@ -60,16 +60,16 @@ inline bool Intersects(const Rect& a, Point b);
 inline bool Intersects(const Rect& a, const Segment& b);
 inline bool Intersects(const Rect& a, const Triangle& b);
 inline bool Intersects(const Rect& a, const Rect& b);
-inline bool Intersects(const Rect& a, const Quad& b);
+inline bool Intersects(const Rect& a, const Parallelogram& b);
 inline bool Intersects(const Rect& a, const PartitionedMesh& b,
                        const AffineTransform& b_to_a_transform);
 
-inline bool Intersects(const Quad& a, Point b);
-inline bool Intersects(const Quad& a, const Segment& b);
-inline bool Intersects(const Quad& a, const Triangle& b);
-inline bool Intersects(const Quad& a, const Rect& b);
-inline bool Intersects(const Quad& a, const Quad& b);
-inline bool Intersects(const Quad& a, const PartitionedMesh& b,
+inline bool Intersects(const Parallelogram& a, Point b);
+inline bool Intersects(const Parallelogram& a, const Segment& b);
+inline bool Intersects(const Parallelogram& a, const Triangle& b);
+inline bool Intersects(const Parallelogram& a, const Rect& b);
+inline bool Intersects(const Parallelogram& a, const Parallelogram& b);
+inline bool Intersects(const Parallelogram& a, const PartitionedMesh& b,
                        const AffineTransform& b_to_a_transform);
 
 bool Intersects(const PartitionedMesh& a,
@@ -81,7 +81,8 @@ bool Intersects(const PartitionedMesh& a,
 bool Intersects(const PartitionedMesh& a,
                 const AffineTransform& a_to_b_transform, const Rect& b);
 bool Intersects(const PartitionedMesh& a,
-                const AffineTransform& a_to_b_transform, const Quad& b);
+                const AffineTransform& a_to_b_transform,
+                const Parallelogram& b);
 bool Intersects(const PartitionedMesh& a,
                 const AffineTransform& a_to_common_transform,
                 const PartitionedMesh& b,
@@ -106,7 +107,7 @@ inline bool Intersects(Point a, const Triangle& b) {
 inline bool Intersects(Point a, const Rect& b) {
   return geometry_internal::IntersectsInternal(a, b);
 }
-inline bool Intersects(Point a, const Quad& b) {
+inline bool Intersects(Point a, const Parallelogram& b) {
   return geometry_internal::IntersectsInternal(a, b);
 }
 inline bool Intersects(Point a, const PartitionedMesh& b,
@@ -125,7 +126,7 @@ inline bool Intersects(const Segment& a, const Triangle& b) {
 inline bool Intersects(const Segment& a, const Rect& b) {
   return geometry_internal::IntersectsInternal(a, b);
 }
-inline bool Intersects(const Segment& a, const Quad& b) {
+inline bool Intersects(const Segment& a, const Parallelogram& b) {
   return geometry_internal::IntersectsInternal(a, b);
 }
 inline bool Intersects(const Segment& a, const PartitionedMesh& b,
@@ -144,7 +145,7 @@ inline bool Intersects(const Triangle& a, const Triangle& b) {
 inline bool Intersects(const Triangle& a, const Rect& b) {
   return geometry_internal::IntersectsInternal(a, b);
 }
-inline bool Intersects(const Triangle& a, const Quad& b) {
+inline bool Intersects(const Triangle& a, const Parallelogram& b) {
   return geometry_internal::IntersectsInternal(a, b);
 }
 inline bool Intersects(const Triangle& a, const PartitionedMesh& b,
@@ -163,29 +164,29 @@ inline bool Intersects(const Rect& a, const Triangle& b) {
 inline bool Intersects(const Rect& a, const Rect& b) {
   return geometry_internal::IntersectsInternal(a, b);
 }
-inline bool Intersects(const Rect& a, const Quad& b) {
+inline bool Intersects(const Rect& a, const Parallelogram& b) {
   return geometry_internal::IntersectsInternal(a, b);
 }
 inline bool Intersects(const Rect& a, const PartitionedMesh& b,
                        const AffineTransform& b_to_a_transform) {
   return Intersects(b, b_to_a_transform, a);
 }
-inline bool Intersects(const Quad& a, Point b) {
+inline bool Intersects(const Parallelogram& a, Point b) {
   return geometry_internal::IntersectsInternal(a, b);
 }
-inline bool Intersects(const Quad& a, const Segment& b) {
+inline bool Intersects(const Parallelogram& a, const Segment& b) {
   return geometry_internal::IntersectsInternal(a, b);
 }
-inline bool Intersects(const Quad& a, const Triangle& b) {
+inline bool Intersects(const Parallelogram& a, const Triangle& b) {
   return geometry_internal::IntersectsInternal(a, b);
 }
-inline bool Intersects(const Quad& a, const Rect& b) {
+inline bool Intersects(const Parallelogram& a, const Rect& b) {
   return geometry_internal::IntersectsInternal(a, b);
 }
-inline bool Intersects(const Quad& a, const Quad& b) {
+inline bool Intersects(const Parallelogram& a, const Parallelogram& b) {
   return geometry_internal::IntersectsInternal(a, b);
 }
-inline bool Intersects(const Quad& a, const PartitionedMesh& b,
+inline bool Intersects(const Parallelogram& a, const PartitionedMesh& b,
                        const AffineTransform& b_to_a_transform) {
   return Intersects(b, b_to_a_transform, a);
 }

@@ -19,8 +19,8 @@
 #include <optional>
 #include <string>
 
+#include "ink/geometry/parallelogram.h"
 #include "ink/geometry/point.h"
-#include "ink/geometry/quad.h"
 #include "ink/geometry/rect.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
@@ -40,7 +40,7 @@ class Envelope {
   explicit Envelope(const Segment& s) { Add(s); }
   explicit Envelope(const Triangle& t) { Add(t); }
   explicit Envelope(const Rect& r) { Add(r); }
-  explicit Envelope(const Quad& q) { Add(q); }
+  explicit Envelope(const Parallelogram& p) { Add(p); }
 
   // Constructs an envelope from the bounds of the objects in the
   // iterator range [begin, end).
@@ -85,7 +85,7 @@ class Envelope {
   void Add(const Rect& r);
   void Add(const Segment& s);
   void Add(const Triangle& t);
-  void Add(const Quad& q);
+  void Add(const Parallelogram& p);
   void Add(const Envelope& e);
 
   // Adds the objects in the iterator range [begin, end) to the envelope.
@@ -156,8 +156,8 @@ inline void Envelope::Add(const Rect& r) {
   }
 }
 
-inline void Envelope::Add(const Quad& q) {
-  std::array<Point, 4> corners = q.Corners();
+inline void Envelope::Add(const Parallelogram& p) {
+  std::array<Point, 4> corners = p.Corners();
   if (IsEmpty()) {
     rect_ = Rect::FromTwoPoints(corners[0], corners[1]);
     rect_->Join(corners[2]);
