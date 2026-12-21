@@ -27,6 +27,44 @@ use naga::front::wgsl;
 use naga::proc::BoundsCheckPolicies;
 use naga::valid::{Capabilities, ValidationFlags, Validator};
 
+// TODO: b/599477728 - Remove this workaround once upstream Naga omits redundant
+// `smooth` qualifiers in GLSL ES 3.00 output (or exposes an option to do so),
+// or once iOS `OpenGLES.framework` support is no longer needed.
+/// Strips explicit `smooth` interpolation qualifiers from top-level varying
+/// declarations (`in`/`out`).
+///
+/// In GLSL ES 3.00 (§4.5), `smooth` is valid syntax and is the default
+/// interpolation qualifier for floating-point varyings, so omitting it
+/// preserves identical interpolation behavior across OpenGL ES 3.0+ and
+/// Desktop OpenGL while keeping explicit `flat` qualifiers intact.
+///
+/// Workaround: Apple's deprecated iOS `OpenGLES.framework` GLSL ES 3.00 shader
+/// compiler rejects explicit `smooth out`/`smooth in` declarations with
+/// `'smooth' : syntax error`. Because `wgpu`/Naga targets Metal rather than
+/// OpenGL ES on iOS, Naga's WGSL frontend populates `Interpolation::Perspective`
+/// on floating-point varyings (required by Naga validation) and its GLSL
+/// backend unconditionally emits `smooth` with no `glsl::Options` or
+/// `WriterFlags` toggle to suppress the default qualifier (unlike Tint and
+/// SPIRV-Cross, which omit `smooth` by default).
+fn omit_redundant_smooth_qualifiers(glsl_source: &str) -> String {
+    let mut output = String::with_capacity(glsl_source.len());
+    for line in glsl_source.split_inclusive('\n') {
+        let normalized = match line.strip_prefix("smooth ") {
+            Some(rest)
+                if rest.starts_with("in ")
+                    || rest.starts_with("out ")
+                    || rest.starts_with("centroid in ")
+                    || rest.starts_with("centroid out ") =>
+            {
+                rest
+            }
+            _ => line,
+        };
+        output.push_str(normalized);
+    }
+    output
+}
+
 fn translate_wgsl(wgsl_source: &str, entry_point_name: &str) -> Result<String, String> {
     let mut module = wgsl::parse_str(wgsl_source)
         .map_err(|err| format!("WGSL parse error:\n{}", err.emit_to_string(wgsl_source)))?;
@@ -82,7 +120,7 @@ fn translate_wgsl(wgsl_source: &str, entry_point_name: &str) -> Result<String, S
     .map_err(|err| format!("Naga GLSL writer init error: {err}"))?;
     writer.write().map_err(|err| format!("Naga GLSL write error: {err}"))?;
 
-    Ok(glsl_source)
+    Ok(omit_redundant_smooth_qualifiers(&glsl_source))
 }
 
 fn main() -> ExitCode {
@@ -165,5 +203,44 @@ fn fragmentMain() -> @location(0) vec4<f32> {
         assert!(!frag_glsl.contains("unused_es310_helper"));
         assert!(!frag_glsl.contains("bitfieldExtract"));
         assert!(!frag_glsl.contains("std430"));
+    }
+
+    #[test]
+    fn translate_wgsl_omits_smooth_qualifier_and_preserves_flat() {
+        let wgsl = r"
+struct VertexOut {
+    @builtin(position) pos: vec4<f32>,
+    @location(0) color: vec4<f32>,
+    @location(1) @interpolate(flat) id: u32,
+}
+
+@vertex
+fn vertexMainGl(@location(0) pos: vec4<f32>) -> VertexOut {
+    var out: VertexOut;
+    out.pos = pos;
+    out.color = pos;
+    out.id = 1u;
+    return out;
+}
+
+@fragment
+fn fragmentMain(in_data: VertexOut) -> @location(0) vec4<f32> {
+    if (in_data.id == 0u) {
+        return vec4<f32>(0.0);
+    }
+    return in_data.color;
+}
+";
+        let vert_glsl =
+            translate_wgsl(wgsl, "vertexMainGl").expect("vertex shader should translate");
+        assert!(!vert_glsl.contains("smooth out "));
+        assert!(vert_glsl.contains("\nout vec4 _vs2fs_location0;\n"));
+        assert!(vert_glsl.contains("\nflat out uint _vs2fs_location1;\n"));
+
+        let frag_glsl =
+            translate_wgsl(wgsl, "fragmentMain").expect("fragment shader should translate");
+        assert!(!frag_glsl.contains("smooth in "));
+        assert!(frag_glsl.contains("\nin vec4 _vs2fs_location0;\n"));
+        assert!(frag_glsl.contains("\nflat in uint _vs2fs_location1;\n"));
     }
 }
