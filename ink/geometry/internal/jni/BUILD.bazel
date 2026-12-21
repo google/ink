@@ -31,6 +31,7 @@ cc_library(
         ":mesh_jni",
         ":parallelogram_jni",
         ":partitioned_mesh_jni",
+        ":segment_jni",
         ":triangle_jni",
         ":vec_jni",
     ],
@@ -61,6 +62,7 @@ cc_library(
         ":mesh_native",
         ":parallelogram_native",
         ":partitioned_mesh_native",
+        ":segment_native",
         ":triangle_native",
         ":vec_native",
     ],
@@ -455,6 +457,38 @@ cc_library(
             "@rules_jni//jni",
         ],
     }),
+)
+
+cc_library(
+    name = "segment_jni",
+    srcs = ["segment_jni.cc"],
+    tags = ["keep_dep"],
+    deps = [
+        ":geometry_types_native",
+        ":segment_native",
+        ":vec_jni_helper",
+        "//ink/jni/internal:jni_defines",
+        "//ink/jni/internal:status_jni_helper",
+    ] + select({
+        "@platforms//os:android": [],
+        "//conditions:default": [
+            "@rules_jni//jni",
+        ],
+    }),
+    alwayslink = 1,
+)
+
+cc_library(
+    name = "segment_native",
+    srcs = ["segment_native.cc"],
+    hdrs = ["segment_native.h"],
+    deps = [
+        ":geometry_types_native",
+        "//ink/geometry:point",
+        "//ink/geometry:segment",
+        "//ink/jni/internal:status_native",
+        "@abseil-cpp//absl/status",
+    ],
 )
 
 cc_library(
