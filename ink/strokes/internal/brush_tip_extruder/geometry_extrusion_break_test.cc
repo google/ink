@@ -19,7 +19,7 @@
 #include "absl/strings/str_cat.h"
 #include "absl/types/span.h"
 #include "ink/geometry/box.h"
-#include "ink/geometry/envelope.h"
+#include "ink/geometry/box_accumulator.h"
 #include "ink/geometry/mutable_mesh.h"
 #include "ink/geometry/point.h"
 #include "ink/geometry/type_matchers.h"
@@ -112,7 +112,7 @@ TEST_F(GeometryExtrusionBreakTest, WithoutSelfIntersections) {
 
   geometry_.AddExtrusionBreak();
   EXPECT_THAT(geometry_.CalculateVisuallyUpdatedRegion(),
-              EnvelopeEq(Box::FromTwoPoints({0, 0}, {1, 2})));
+              BoxAccumulatorEq(Box::FromTwoPoints({0, 0}, {1, 2})));
 
   // Adding an extrusion break should not affect the mesh or existing side
   // indices:
@@ -205,7 +205,7 @@ TEST_F(GeometryExtrusionBreakTest, ProcessOnlyLeftVerticesAfterExtrusionBreak) {
 
   EXPECT_EQ(mesh_.TriangleCount(), 4);
   EXPECT_THAT(geometry_.CalculateVisuallyUpdatedRegion(),
-              EnvelopeEq(Box::FromTwoPoints({2, 0}, {3, 1})));
+              BoxAccumulatorEq(Box::FromTwoPoints({2, 0}, {3, 1})));
 }
 
 TEST_F(GeometryExtrusionBreakTest,
@@ -224,7 +224,7 @@ TEST_F(GeometryExtrusionBreakTest,
 
   EXPECT_EQ(mesh_.TriangleCount(), 4);
   EXPECT_THAT(geometry_.CalculateVisuallyUpdatedRegion(),
-              EnvelopeEq(Box::FromTwoPoints({2, 0}, {3, 1})));
+              BoxAccumulatorEq(Box::FromTwoPoints({2, 0}, {3, 1})));
 }
 
 TEST_F(GeometryExtrusionBreakTest, ClearIsNoOpWhenEmpty) {
@@ -295,7 +295,7 @@ TEST_F(GeometryExtrusionBreakTest, ClearWithOnlyNewLeftVertices) {
   EXPECT_EQ(mesh_.TriangleCount(), n_tris + 2);
   EXPECT_EQ(mesh_.VertexCount(), n_verts + 4);
   EXPECT_THAT(geometry_.CalculateVisuallyUpdatedRegion(),
-              EnvelopeEq(Box::FromTwoPoints({5, 4}, {6, 5})));
+              BoxAccumulatorEq(Box::FromTwoPoints({5, 4}, {6, 5})));
 }
 
 TEST_F(GeometryExtrusionBreakTest, ClearWithOnlyNewRightVertices) {
@@ -316,7 +316,7 @@ TEST_F(GeometryExtrusionBreakTest, ClearWithOnlyNewRightVertices) {
   EXPECT_EQ(mesh_.TriangleCount(), n_tris + 2);
   EXPECT_EQ(mesh_.VertexCount(), n_verts + 4);
   EXPECT_THAT(geometry_.CalculateVisuallyUpdatedRegion(),
-              EnvelopeEq(Box::FromTwoPoints({5, 4}, {6, 5})));
+              BoxAccumulatorEq(Box::FromTwoPoints({5, 4}, {6, 5})));
 }
 
 TEST_F(GeometryExtrusionBreakTest,

@@ -22,7 +22,7 @@
 #include "absl/types/span.h"
 #include "ink/geometry/affine_transform.h"
 #include "ink/geometry/box.h"
-#include "ink/geometry/envelope.h"
+#include "ink/geometry/box_accumulator.h"
 #include "ink/geometry/mesh.h"
 #include "ink/geometry/mutable_mesh.h"
 #include "ink/geometry/point.h"
@@ -40,16 +40,16 @@ namespace ink::geometry_internal {
 std::optional<std::array<float, 3>> GetBarycentricCoordinates(
     const Triangle& triangle, Point position);
 
-// Returns the `Envelope` of `mesh` positions.
+// Returns the bounds of `mesh` positions.
 //
-// Vertex positions contribute to the envelope by just being in the `mesh` and
-// do not need to be a part of any triangles.
+// Vertex positions contribute to the bounds by just being in the `mesh` and do
+// not need to be a part of any triangles.
 //
 // There is currently no equivalent public API as a member function of
 // `MutableMesh`. This is done on purpose to deter inefficient repeated calls,
-// because there is no efficient way to track envelope changes while performing
+// because there is no efficient way to track bounds changes while performing
 // arbitrary mutations.
-Envelope CalculateEnvelope(const MutableMesh& mesh);
+BoxAccumulator CalculateBounds(const MutableMesh& mesh);
 
 // Returns the delta from the given `point` to its projection on infinite line
 // coinciding with the `segment`, if it can be determined.

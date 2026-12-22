@@ -36,7 +36,7 @@
 #include "absl/types/span.h"
 #include "ink/geometry/affine_transform.h"
 #include "ink/geometry/box.h"
-#include "ink/geometry/envelope.h"
+#include "ink/geometry/box_accumulator.h"
 #include "ink/geometry/internal/algorithms.h"
 #include "ink/geometry/internal/intersects_internal.h"
 #include "ink/geometry/internal/mesh_packing.h"
@@ -307,9 +307,9 @@ PartitionedMesh::Data::FromMeshGroups(absl::Span<const MeshGroup> groups) {
   return data;
 }
 
-Envelope PartitionedMesh::Bounds() const {
+BoxAccumulator PartitionedMesh::Bounds() const {
   if (data_ == nullptr) return {};
-  Envelope bounds;
+  BoxAccumulator bounds;
   for (size_t i = 0; i < data_->Meshes().size(); ++i) {
     bounds.Add(data_->Meshes()[i].Bounds());
   }
@@ -338,7 +338,7 @@ void VisitIntersectedTrianglesHelper(
     }
     return visitor(index) == PartitionedMesh::FlowControl::kContinue;
   };
-  rtree.VisitIntersectedElements(*Envelope(transformed_query).AsBox(),
+  rtree.VisitIntersectedElements(*BoxAccumulator(transformed_query).AsBox(),
                                  visitor_wrapper);
 }
 
@@ -407,7 +407,7 @@ void VisitIntersectedTrianglesWithPartitionedMeshWithInvertibleTransform(
   // intersect the bounds of `query`, and then test those triangles to see if
   // they actually intersect `query` itself and not just its bounds.
   Box query_bounds =
-      *Envelope(query_to_target.Apply(*query.Bounds().AsBox())).AsBox();
+      *BoxAccumulator(query_to_target.Apply(*query.Bounds().AsBox())).AsBox();
 
   auto visitor_wrapper = [&meshes, &query, &target_to_query,
                           visitor](TriangleIndexPair index) {
@@ -619,7 +619,8 @@ const RTree& PartitionedMesh::Data::SpatialIndex() const {
   // This gets the bounds for a `TriangleIndexPair` by looking up the triangle
   // in this `PartitionedMesh`'s meshes.
   auto bounds_func = [&meshes = meshes_](TriangleIndexPair idx) {
-    return *Envelope(meshes[idx.mesh_index].GetTriangle(idx.triangle_index))
+    return *BoxAccumulator(
+                meshes[idx.mesh_index].GetTriangle(idx.triangle_index))
                 .AsBox();
   };
   rtree_ = std::make_unique<RTree>(static_cast<uint32_t>(n_tris),

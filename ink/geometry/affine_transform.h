@@ -180,8 +180,8 @@ class AffineTransform {
   // Returns a copy of the Box with the transformation applied. Note
   // that, since AffineTransform allows for rotation and skew, the
   // result is not necessarily an axis-aligned rectangle.
-  // If you want an axis-aligned box, you must get the envelope of the
-  // returned Parallelogram.
+  // If you want an axis-aligned box, you must use BoxAccumulator to get the
+  // bounding box of the returned Parallelogram.
   Parallelogram Apply(const Box& r) const;
 
   // These convenience methods return an isotropic transformation that, if

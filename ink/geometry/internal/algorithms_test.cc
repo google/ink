@@ -26,7 +26,7 @@
 #include "ink/geometry/affine_transform.h"
 #include "ink/geometry/angle.h"
 #include "ink/geometry/box.h"
-#include "ink/geometry/envelope.h"
+#include "ink/geometry/box_accumulator.h"
 #include "ink/geometry/mesh.h"
 #include "ink/geometry/mesh_test_helpers.h"
 #include "ink/geometry/mutable_mesh.h"
@@ -107,18 +107,18 @@ TEST(GetBarycentricCoordinatesTest, DegenerateTriangle) {
               Eq(std::nullopt));
 }
 
-TEST(CalculateEnvelopeTest, EmptyMesh) {
+TEST(CalculateBoundsTest, EmptyMesh) {
   MutableMesh mesh;
-  EXPECT_TRUE(CalculateEnvelope(mesh).IsEmpty());
+  EXPECT_TRUE(CalculateBounds(mesh).IsEmpty());
 }
 
-TEST(CalculateEnvelopeTest, NonEmptyMesh) {
+TEST(CalculateBoundsTest, NonEmptyMesh) {
   MutableMesh mesh;
   mesh.AppendVertex({1, 2});
   mesh.AppendVertex({3, -4});
   mesh.AppendVertex({-5, 0});
   mesh.AppendVertex({7, -1});
-  EXPECT_THAT(CalculateEnvelope(mesh).AsBox(),
+  EXPECT_THAT(CalculateBounds(mesh).AsBox(),
               Optional(BoxNear(Box::FromTwoPoints({-5, -4}, {7, 2}), 0.0001)));
 }
 
@@ -458,7 +458,7 @@ TEST(CalculateCollapsedSegmentTest, CollapseToPointMultipleMeshes) {
   ASSERT_THAT(line_meshes, IsOkAndHolds(SizeIs(1)));
 
   std::vector<Mesh> meshes = {(*star_meshes)[0], (*line_meshes)[0]};
-  Envelope bounds = meshes[0].Bounds();
+  BoxAccumulator bounds = meshes[0].Bounds();
   bounds.Add(meshes[1].Bounds());
 
   // This transform collapses everything to the point (3, 4).
@@ -513,7 +513,7 @@ TEST(CalculateCollapsedSegmentTest, CollapseToSegmentMultipleMeshes) {
   ASSERT_THAT(line_meshes, IsOkAndHolds(SizeIs(1)));
 
   std::vector<Mesh> meshes = {(*star_meshes)[0], (*line_meshes)[0]};
-  Envelope bounds = meshes[0].Bounds();
+  BoxAccumulator bounds = meshes[0].Bounds();
   bounds.Add(meshes[1].Bounds());
 
   // This transform collapses everything to the line y = 1.5x + 1.

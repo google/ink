@@ -276,7 +276,7 @@ cc_library(
     visibility = ["//ink:__subpackages__"],
     deps = [
         "//ink/geometry:box",
-        "//ink/geometry:envelope",
+        "//ink/geometry:box_accumulator",
         "//ink/jni/internal:jni_jvm_interface",
     ] + select({
         "@platforms//os:android": [],
@@ -390,7 +390,7 @@ cc_library(
         ":geometry_types_native",
         "//ink/geometry:angle",
         "//ink/geometry:box",
-        "//ink/geometry:envelope",
+        "//ink/geometry:box_accumulator",
         "//ink/geometry:parallelogram",
         "//ink/geometry:point",
         "//ink/geometry:vec",

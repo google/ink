@@ -29,7 +29,7 @@
 #include "absl/strings/substitute.h"
 #include "absl/types/span.h"
 #include "ink/geometry/box.h"
-#include "ink/geometry/envelope.h"
+#include "ink/geometry/box_accumulator.h"
 #include "ink/geometry/internal/intersects_internal.h"
 #include "ink/types/small_array.h"
 
@@ -124,7 +124,7 @@ class StaticRTree {
   // to find the elements that intersect a `Triangle`, you could say:
   //   Triangle t;
   //   std::vector<Segment> output;
-  //   rtree.VisitIntersectedElements(*Envelope(t).AsBox(),
+  //   rtree.VisitIntersectedElements(*BoxAccumulator(t).AsBox(),
   //       [&t](const Segment& s) {
   //         if (Intersects(t, s)) output.push_back(s);
   //         return true;
@@ -282,14 +282,14 @@ void BulkLoadOneLevelOfNodes(uint32_t index_of_first_parent_node,
 
       absl::Span<const uint32_t> tile_child_indices =
           slice_child_indices.subspan(first_child_in_tile, n_children_in_tile);
-      Envelope envelope;
+      BoxAccumulator bounds;
       for (uint32_t child_idx : tile_child_indices) {
-        envelope.Add(get_child_bounds(child_idx));
+        bounds.Add(get_child_bounds(child_idx));
       }
 
       // This should be guaranteed by the logic in the ctor.
       ABSL_DCHECK_LT(parent_idx, index_of_first_parent_node + n_parent_nodes);
-      assign_children_to_parent(parent_idx, *envelope.AsBox(),
+      assign_children_to_parent(parent_idx, *bounds.AsBox(),
                                 tile_child_indices);
       ++parent_idx;
     }

@@ -22,8 +22,8 @@
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "ink/geometry/box.h"
+#include "ink/geometry/box_accumulator.h"
 #include "ink/geometry/distance.h"
-#include "ink/geometry/envelope.h"
 #include "ink/geometry/point.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/type_matchers.h"
@@ -235,7 +235,7 @@ TEST(GeometryTest, AppendVerticesAndProcess) {
 
   line_geometry.ProcessNewVertices(0.f, PositionToTipState({0, 0}));
   EXPECT_THAT(line_geometry.CalculateVisuallyUpdatedRegion(),
-              EnvelopeEq(Box::FromCenterAndDimensions({0, 1}, 2, 2)));
+              BoxAccumulatorEq(Box::FromCenterAndDimensions({0, 1}, 2, 2)));
 
   EXPECT_EQ(line_geometry.GetMeshView().TriangleCount(), 3);
   EXPECT_EQ(mesh_data.triangle_indices, std::vector<MutableMeshView::IndexType>(
@@ -283,7 +283,7 @@ TEST(GeometryTest, Reset) {
 
   line_geometry.ProcessNewVertices(0.f, PositionToTipState({2, 2}));
   EXPECT_THAT(line_geometry.CalculateVisuallyUpdatedRegion(),
-              EnvelopeEq(Box::FromCenterAndDimensions({2, 2}, 2, 2)));
+              BoxAccumulatorEq(Box::FromCenterAndDimensions({2, 2}, 2, 2)));
 
   EXPECT_EQ(line_geometry.GetMeshView().TriangleCount(), 2);
   EXPECT_EQ(final_mesh_data.triangle_indices,
@@ -312,7 +312,7 @@ TEST(GeometryTest, Fans) {
     line_geometry.AppendRightVertex(Point{0, 0});
     line_geometry.ProcessNewVertices(0.f, PositionToTipState({0, 0}));
     EXPECT_THAT(line_geometry.CalculateVisuallyUpdatedRegion(),
-                EnvelopeEq(Box::FromCenterAndDimensions({0, 0}, 2, 2)));
+                BoxAccumulatorEq(Box::FromCenterAndDimensions({0, 0}, 2, 2)));
 
     EXPECT_EQ(line_geometry.GetMeshView().TriangleCount(), 3);
     EXPECT_EQ(
@@ -336,7 +336,7 @@ TEST(GeometryTest, Fans) {
     line_geometry.AppendLeftVertex(Point{0, 0});
     line_geometry.ProcessNewVertices(0.f, PositionToTipState({0, 0}));
     EXPECT_THAT(line_geometry.CalculateVisuallyUpdatedRegion(),
-                EnvelopeEq(Box::FromCenterAndDimensions({0, 0}, 2, 2)));
+                BoxAccumulatorEq(Box::FromCenterAndDimensions({0, 0}, 2, 2)));
 
     EXPECT_EQ(line_geometry.GetMeshView().TriangleCount(), 3);
     EXPECT_EQ(
@@ -371,16 +371,17 @@ TEST(GeometryTest, VisuallyUpdatedRegionWithUnchangedIntersectingTriangle) {
   line_geometry.AppendRightVertex(Point{-0.25, 2.5});
   line_geometry.ProcessNewVertices(0.f, PositionAndSizeToTipState({0, 0}, 2));
 
-  Envelope visually_mutated_region =
+  BoxAccumulator visually_mutated_region =
       line_geometry.CalculateVisuallyUpdatedRegion();
-  EXPECT_THAT(visually_mutated_region,
-              EnvelopeEq(Box::FromCenterAndDimensions({0, 1.25}, 2, 2.5)));
+  EXPECT_THAT(
+      visually_mutated_region,
+      BoxAccumulatorEq(Box::FromCenterAndDimensions({0, 1.25}, 2, 2.5)));
 
   // The region should include all of the triangles in the intersection because
   // the central pivot vertex has moved:
   EXPECT_TRUE(line_geometry.LeftSide().intersection.has_value());
   EXPECT_TRUE(line_geometry.LeftSide().intersection->retriangulation_started);
-  Envelope bounds_starting_with_intersection;
+  BoxAccumulator bounds_starting_with_intersection;
   for (uint32_t i = 3 * line_geometry.LeftSide()
                             .intersection->oldest_retriangulation_triangle;
        i < mesh_data.triangle_indices.size(); ++i) {
@@ -389,7 +390,7 @@ TEST(GeometryTest, VisuallyUpdatedRegionWithUnchangedIntersectingTriangle) {
   }
   EXPECT_FALSE(bounds_starting_with_intersection.IsEmpty());
   EXPECT_THAT(visually_mutated_region,
-              EnvelopeEq(bounds_starting_with_intersection));
+              BoxAccumulatorEq(bounds_starting_with_intersection));
 }
 
 MATCHER(TrianglesAreNotCw, "") {

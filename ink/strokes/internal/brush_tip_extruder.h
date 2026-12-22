@@ -21,7 +21,7 @@
 
 #include "absl/container/inlined_vector.h"
 #include "absl/types/span.h"
-#include "ink/geometry/envelope.h"
+#include "ink/geometry/box_accumulator.h"
 #include "ink/geometry/mutable_mesh.h"
 #include "ink/strokes/internal/brush_tip_extruder/geometry.h"
 #include "ink/strokes/internal/brush_tip_extrusion.h"
@@ -110,7 +110,7 @@ class BrushTipExtruder {
   void RestartStroke();
 
   // Returns the bounding region of positions extruded into the current mesh.
-  const Envelope& GetBounds() const;
+  const BoxAccumulator& GetBounds() const;
 
   // Returns the outlines for the current brush tip. This can include empty
   // outlines. (In particular, we greedily allocate the first outline, so
@@ -130,14 +130,14 @@ class BrushTipExtruder {
     //
     // We maintain this in order to speed up `GetBounds()`; it allows us to
     // avoid traversing the entire mesh in order to compute the bounds.
-    Envelope cached_partial_bounds;
+    BoxAccumulator cached_partial_bounds;
     // The number of indices at the start of the left and right sides of the
     // stroke whose positions have been used to calculate
     // `cached_partial_bounds`.
     uint32_t cached_partial_bounds_left_index_count = 0;
     uint32_t cached_partial_bounds_right_index_count = 0;
     // The complete current bounding region.
-    Envelope current;
+    BoxAccumulator current;
   };
 
   // Clears the value of `bounds_.cached_partial_bounds`.
@@ -244,7 +244,7 @@ class BrushTipExtruder {
 // ---------------------------------------------------------------------------
 //                     Implementation details below
 
-inline const Envelope& BrushTipExtruder::GetBounds() const {
+inline const BoxAccumulator& BrushTipExtruder::GetBounds() const {
   return bounds_.current;
 }
 

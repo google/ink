@@ -17,16 +17,17 @@
 
 #include <jni.h>
 
-#include "ink/geometry/envelope.h"
+#include "ink/geometry/box_accumulator.h"
 
 namespace ink::jni {
 
 // Calls back into the JVM to populate an existing BoxAccumulator object with
-// the provided envelope. The caller must check if an exception was thrown by
-// this call, e.g. with env->ExceptionCheck(). If an exception was thrown, the
-// caller must bail out instead of continuing execution.
-void FillJBoxAccumulatorOrThrow(JNIEnv* env, const Envelope& envelope,
-                                jobject box_accumulator);
+// the provided BoxAccumulator. The caller must check if an exception was thrown
+// by this call, e.g. with env->ExceptionCheck(). If an exception was thrown,
+// the caller must bail out instead of continuing execution.
+void FillJBoxAccumulatorOrThrow(JNIEnv* env,
+                                const BoxAccumulator& box_accumulator,
+                                jobject j_box_accumulator);
 
 }  // namespace ink::jni
 

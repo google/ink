@@ -25,7 +25,7 @@
 #include "absl/types/span.h"
 #include "ink/geometry/affine_transform.h"
 #include "ink/geometry/box.h"
-#include "ink/geometry/envelope.h"
+#include "ink/geometry/box_accumulator.h"
 #include "ink/geometry/internal/intersects_internal.h"
 #include "ink/geometry/mesh.h"
 #include "ink/geometry/mutable_mesh.h"
@@ -49,12 +49,12 @@ std::optional<std::array<float, 3>> GetBarycentricCoordinates(
   return std::array<float, 3>({b0, b1, 1 - b0 - b1});
 }
 
-Envelope CalculateEnvelope(const MutableMesh& mesh) {
-  Envelope envelope;
+BoxAccumulator CalculateBounds(const MutableMesh& mesh) {
+  BoxAccumulator bounds;
   for (uint32_t i = 0; i < mesh.VertexCount(); ++i) {
-    envelope.Add(mesh.VertexPosition(i));
+    bounds.Add(mesh.VertexPosition(i));
   }
-  return envelope;
+  return bounds;
 }
 
 std::optional<Vec> VectorFromPointToSegmentProjection(Point point,

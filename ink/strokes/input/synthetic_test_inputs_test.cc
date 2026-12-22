@@ -19,7 +19,7 @@
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "ink/geometry/box.h"
-#include "ink/geometry/envelope.h"
+#include "ink/geometry/box_accumulator.h"
 #include "ink/geometry/type_matchers.h"
 #include "ink/strokes/input/stroke_input.h"
 #include "ink/strokes/input/stroke_input_batch.h"
@@ -30,12 +30,12 @@ namespace {
 
 using ::testing::Optional;
 
-Envelope CalculateEnvelope(const StrokeInputBatch& batch) {
-  Envelope envelope;
+BoxAccumulator CalculateBounds(const StrokeInputBatch& batch) {
+  BoxAccumulator bounds;
   for (const StrokeInput& input : batch) {
-    envelope.Add(input.position);
+    bounds.Add(input.position);
   }
-  return envelope;
+  return bounds;
 }
 
 TEST(InputGeneratorsTest, CompleteLissajousCurveRespectsDuration) {
@@ -56,24 +56,20 @@ TEST(InputGeneratorsTest, CompleteLissajousCurveRespectsDuration) {
 
 TEST(InputGeneratorsTest, CompleteLissajousCurveRespectsBounds) {
   Box bounds = Box::FromTwoPoints({0, 1}, {2, 3});
-  EXPECT_THAT(
-      CalculateEnvelope(MakeCompleteLissajousCurveInputs(bounds)).AsBox(),
-      Optional(BoxNear(bounds, 0.001f)));
+  EXPECT_THAT(CalculateBounds(MakeCompleteLissajousCurveInputs(bounds)).AsBox(),
+              Optional(BoxNear(bounds, 0.001f)));
 
   bounds = Box::FromTwoPoints({2, 1}, {2, 3});
-  EXPECT_THAT(
-      CalculateEnvelope(MakeCompleteLissajousCurveInputs(bounds)).AsBox(),
-      Optional(BoxNear(bounds, 0.001f)));
+  EXPECT_THAT(CalculateBounds(MakeCompleteLissajousCurveInputs(bounds)).AsBox(),
+              Optional(BoxNear(bounds, 0.001f)));
 
   bounds = Box::FromTwoPoints({0, 3}, {2, 3});
-  EXPECT_THAT(
-      CalculateEnvelope(MakeCompleteLissajousCurveInputs(bounds)).AsBox(),
-      Optional(BoxNear(bounds, 0.001f)));
+  EXPECT_THAT(CalculateBounds(MakeCompleteLissajousCurveInputs(bounds)).AsBox(),
+              Optional(BoxNear(bounds, 0.001f)));
 
   bounds = Box::FromTwoPoints({3, 3}, {3, 3});
-  EXPECT_THAT(
-      CalculateEnvelope(MakeCompleteLissajousCurveInputs(bounds)).AsBox(),
-      Optional(BoxNear(bounds, 0.001f)));
+  EXPECT_THAT(CalculateBounds(MakeCompleteLissajousCurveInputs(bounds)).AsBox(),
+              Optional(BoxNear(bounds, 0.001f)));
 }
 
 TEST(InputGeneratorsDeathTest, CompleteLissajousCurveInfiniteDuration) {

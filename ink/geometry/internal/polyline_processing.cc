@@ -23,8 +23,8 @@
 
 #include "absl/types/span.h"
 #include "ink/geometry/box.h"
+#include "ink/geometry/box_accumulator.h"
 #include "ink/geometry/distance.h"
-#include "ink/geometry/envelope.h"
 #include "ink/geometry/internal/algorithms.h"
 #include "ink/geometry/internal/static_rtree.h"
 #include "ink/geometry/point.h"
@@ -469,10 +469,10 @@ std::vector<Point> CreateClosedShape(absl::Span<const Point> points) {
   // Calculate the max straight line distance of the polyline. Computing the
   // bounding box of the points and then taking the hypotenuse of that box
   // guarantees that no two points are more than that distance apart.
-  Envelope envelope;
-  envelope.Add(points);
+  BoxAccumulator bounds;
+  bounds.Add(points);
   polyline.max_straight_line_distance =
-      std::hypot(envelope.AsBox()->Width(), envelope.AsBox()->Height());
+      std::hypot(bounds.AsBox()->Width(), bounds.AsBox()->Height());
 
   polyline.min_walk_distance =
       polyline.total_walk_distance * kTotalWalkDistanceToMinWalkDistanceRatio;

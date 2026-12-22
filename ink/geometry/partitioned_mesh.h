@@ -32,7 +32,7 @@
 #include "absl/types/span.h"
 #include "ink/geometry/affine_transform.h"
 #include "ink/geometry/box.h"
-#include "ink/geometry/envelope.h"
+#include "ink/geometry/box_accumulator.h"
 #include "ink/geometry/internal/static_rtree.h"
 #include "ink/geometry/mesh.h"
 #include "ink/geometry/mesh_format.h"
@@ -233,7 +233,7 @@ class PartitionedMesh {
 
   // Fetches the bounds of the `PartitionedMesh`, i.e. the bounds of its
   // `Mesh`es. The bounds will be empty if the meshes are empty.
-  Envelope Bounds() const;
+  BoxAccumulator Bounds() const;
 
   // Forces initialization of the spatial index. This is a no-op if the spatial
   // index has already been initialized, or if the `PartitionedMesh` contains no

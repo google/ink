@@ -22,7 +22,7 @@
 #include "gtest/gtest.h"
 #include "absl/status/status_matchers.h"
 #include "ink/geometry/box.h"
-#include "ink/geometry/envelope.h"
+#include "ink/geometry/box_accumulator.h"
 #include "ink/geometry/type_matchers.h"
 #include "ink/strokes/input/stroke_input.h"
 #include "ink/strokes/input/stroke_input_batch.h"
@@ -32,22 +32,22 @@ namespace {
 
 using ::absl_testing::IsOk;
 
-Envelope GetEnvelope(const StrokeInputBatch& inputs) {
-  Envelope envelope;
+BoxAccumulator GetBounds(const StrokeInputBatch& inputs) {
+  BoxAccumulator bounds;
   for (const StrokeInput& input : inputs) {
-    envelope.Add(input.position);
+    bounds.Add(input.position);
   }
-  return envelope;
+  return bounds;
 }
 
-Envelope GetEnvelope(
+BoxAccumulator GetBounds(
     const std::vector<std::pair<StrokeInputBatch, StrokeInputBatch>>& input) {
-  Envelope envelope;
+  BoxAccumulator bounds;
   for (const auto& [real, predicted] : input) {
-    envelope.Add(GetEnvelope(real));
-    envelope.Add(GetEnvelope(predicted));
+    bounds.Add(GetBounds(real));
+    bounds.Add(GetBounds(predicted));
   }
-  return envelope;
+  return bounds;
 }
 
 TEST(RecordedTestInputsTest, IncrementalInputsHasPrediction) {
@@ -70,9 +70,9 @@ TEST(RecordedTestInputsTest, IncrementalInputsRespectsBounds) {
   for (const auto& filename : kAllRecordedTestInputFiles) {
     Box bounds = Box::FromTwoPoints({0, 1}, {2, 3});
     auto incremental_inputs = LoadIncrementalStrokeInputs(filename, bounds);
-    EXPECT_THAT(incremental_inputs, IsOk());
-    auto envelope = GetEnvelope(*incremental_inputs);
-    EXPECT_THAT(envelope, EnvelopeNear(bounds, 0.001f));
+    ASSERT_THAT(incremental_inputs, IsOk());
+    auto actual_bounds = GetBounds(*incremental_inputs);
+    EXPECT_THAT(actual_bounds, BoxAccumulatorNear(bounds, 0.001f));
   }
 }
 
@@ -96,9 +96,9 @@ TEST(RecordedTestInputsTest, CompleteInputsRespectsBounds) {
   for (const auto& filename : kAllRecordedTestInputFiles) {
     Box bounds = Box::FromTwoPoints({0, 1}, {2, 3});
     auto complete_inputs = LoadCompleteStrokeInputs(filename, bounds);
-    EXPECT_THAT(complete_inputs, IsOk());
-    auto envelope = GetEnvelope(*complete_inputs);
-    EXPECT_THAT(envelope, EnvelopeNear(bounds, 0.001f));
+    ASSERT_THAT(complete_inputs, IsOk());
+    auto actual_bounds = GetBounds(*complete_inputs);
+    EXPECT_THAT(actual_bounds, BoxAccumulatorNear(bounds, 0.001f));
   }
 }
 

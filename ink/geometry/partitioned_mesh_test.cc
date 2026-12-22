@@ -376,7 +376,7 @@ TEST(PartitionedMeshTest, FromMeshes) {
   ASSERT_EQ(shape->RenderGroupCount(), 1u);
   EXPECT_EQ(shape->OutlineCount(0), 0);
   EXPECT_THAT(shape->Bounds(),
-              EnvelopeNear(Box::FromTwoPoints({0, -1}, {31, 0}), 0.001));
+              BoxAccumulatorNear(Box::FromTwoPoints({0, -1}, {31, 0}), 0.001));
 }
 
 TEST(PartitionedMeshTest, FromMeshesWithOutlines) {

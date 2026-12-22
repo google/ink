@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include "ink/geometry/envelope.h"
+#include "ink/geometry/box_accumulator.h"
 
 #include <string>
 
@@ -20,9 +20,9 @@
 
 namespace ink {
 
-std::string Envelope::ToFormattedString() const {
-  if (IsEmpty()) return "Envelope[<empty>]";
-  return absl::StrFormat("Envelope[*Bounds() = %v]", *box_);
+std::string BoxAccumulator::ToFormattedString() const {
+  if (IsEmpty()) return "BoxAccumulator[<empty>]";
+  return absl::StrFormat("BoxAccumulator[*Bounds() = %v]", *box_);
 }
 
 }  // namespace ink

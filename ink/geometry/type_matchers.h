@@ -19,7 +19,7 @@
 #include "ink/geometry/affine_transform.h"
 #include "ink/geometry/angle.h"
 #include "ink/geometry/box.h"
-#include "ink/geometry/envelope.h"
+#include "ink/geometry/box_accumulator.h"
 #include "ink/geometry/mesh.h"
 #include "ink/geometry/mesh_format.h"
 #include "ink/geometry/mesh_index_types.h"
@@ -111,11 +111,13 @@ namespace ink {
 ::testing::Matcher<MeshAttributeBounds> MeshAttributeBoundsNear(
     const MeshAttributeBounds& expected, float tolerance);
 
-// These matchers compare `Envelope`s by their bounds, delegating to `BoxEq`
-// and `BoxNear`, respectively.
-::testing::Matcher<Envelope> EnvelopeEq(const Envelope& expected);
-::testing::Matcher<Envelope> EnvelopeEq(const Box& expected);
-::testing::Matcher<Envelope> EnvelopeNear(const Box& expected, float tolerance);
+// These matchers compare `BoxAccumulator`s by their bounds, delegating to
+// `BoxEq` and `BoxNear`, respectively.
+::testing::Matcher<BoxAccumulator> BoxAccumulatorEq(
+    const BoxAccumulator& expected);
+::testing::Matcher<BoxAccumulator> BoxAccumulatorEq(const Box& expected);
+::testing::Matcher<BoxAccumulator> BoxAccumulatorNear(const Box& expected,
+                                                      float tolerance);
 
 // Returns a matcher that compares two `Meshes`, which are considered equal iff:
 // - They have the same format, compared via `MeshFormatEq`

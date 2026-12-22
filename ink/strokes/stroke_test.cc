@@ -42,7 +42,7 @@
 #include "ink/geometry/affine_transform.h"
 #include "ink/geometry/angle.h"
 #include "ink/geometry/box.h"
-#include "ink/geometry/envelope.h"
+#include "ink/geometry/box_accumulator.h"
 #include "ink/geometry/mesh_format.h"
 #include "ink/geometry/mesh_test_helpers.h"
 #include "ink/geometry/partitioned_mesh.h"
@@ -139,8 +139,8 @@ TEST(StrokeTest, ConstructFromBrushAndInputs) {
 
   EXPECT_EQ(stroke.GetShape().Meshes().size(), 1u);
   EXPECT_THAT(stroke.GetShape().Bounds(),
-              EnvelopeNear(Box::FromTwoPoints({5.757, -2.243}, {16.243, 9.230}),
-                           0.001));
+              BoxAccumulatorNear(
+                  Box::FromTwoPoints({5.757, -2.243}, {16.243, 9.230}), 0.001));
 
   // Modifying the original brush and inputs should not modify the Stroke since
   // it has its own copies.
@@ -183,7 +183,7 @@ TEST(StrokeTest, GetBounds) {
   Stroke stroke(brush, inputs, shape);
 
   EXPECT_THAT(stroke.GetShape().Bounds(),
-              EnvelopeEq(Box::FromTwoPoints({0, -1}, {19, 0})));
+              BoxAccumulatorEq(Box::FromTwoPoints({0, -1}, {19, 0})));
 }
 
 TEST(StrokeTest, GetBoundsWithEmptyMesh) {

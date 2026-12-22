@@ -26,7 +26,7 @@
 #include "absl/container/btree_map.h"
 #include "absl/container/flat_hash_map.h"
 #include "absl/types/span.h"
-#include "ink/geometry/envelope.h"
+#include "ink/geometry/box_accumulator.h"
 #include "ink/geometry/point.h"
 #include "ink/geometry/segment.h"
 #include "ink/geometry/triangle.h"
@@ -193,9 +193,9 @@ class Geometry {
   //   * The indices at a particular triangle index are either new or have been
   //     modified.
   //
-  // The returned envelope includes both the current positions of the mesh and
-  // positions that have been removed.
-  Envelope CalculateVisuallyUpdatedRegion() const;
+  // The returned bounds include both the current positions of the mesh
+  // and positions that have been removed.
+  BoxAccumulator CalculateVisuallyUpdatedRegion() const;
 
   // Returns the number of triangles in the mesh that are guaranteed to not
   // change after future extrusions.
@@ -469,16 +469,15 @@ class Geometry {
   void UpdateIntersectionPivotVertices(Side& intersecting_side,
                                        const ExtrudedVertex& new_pivot_vertex);
 
-  // Updates the vertices on the opposite side of an intersection and returns
-  // the envelope of any vertices modified. If the line modifier does not assign
-  // winding texture coordinates, this function is a no-op.
+  // Updates the vertices on the opposite side of an intersection. If the line
+  // modifier does not assign winding texture coordinates, this function is a
+  // no-op.
   void UpdateIntersectionOuterVertices(Side& intersecting_side,
                                        MutableMeshView::IndexType pivot_start,
                                        MutableMeshView::IndexType pivot_end);
 
   // Tries to cleanly finish intersection handling assuming the vertex at
-  // `new_index` is now in the exterior of the line. If this function succeeds,
-  // it returns the envelope of any modified vertices. It may fail if an
+  // `new_index` is now in the exterior of the line. It may fail if an
   // intersection between the outline and the newest segment cannot be found. In
   // that case, it calls `GiveUpIntersectionHandling` with `intersecting_side`.
   void TryFinishIntersectionHandling(Side& intersecting_side,
@@ -597,14 +596,14 @@ class Geometry {
   //   * Updates `first_mutated_left_index_offset_in_current_partition_` or
   //     `first_mutated_right_index_offset_in_current_partition_` depending on
   //     the side to which `index` belongs.
-  //   * If `update_envelope_of_removed_geometry` is true, adds the position of
-  //     vertex had prior to this call to `envelope_of_removed_geometry_`.
+  //   * If `update_bounds_of_removed_geometry` is true, adds the position the
+  //     vertex had prior to this call to `bounds_of_removed_geometry_`.
   //   * If `update_save_state` is true and a save point is set, saves the
   //     current value of the vertex if necessary.
   void SetVertex(MutableMeshView::IndexType index,
                  const ExtrudedVertex& new_vertex,
                  bool update_save_state = true,
-                 bool update_envelope_of_removed_geometry = true);
+                 bool update_bounds_of_removed_geometry = true);
 
   // Assigns the value of triangle indices in `mesh_`. Updates
   // `oldest_mutated_triangle_` if necessary and invalidates cached mesh
@@ -696,10 +695,10 @@ class Geometry {
   // `save_point_state_.is_active` is true.
   GeometrySavePointState save_point_state_;
 
-  // Envelope tracking mutations of geometry that would not be recovered by
-  // inspecting the `mesh_`. This happens when a position is overwritten or a
-  // vertex stops being part of the triangulation.
-  Envelope envelope_of_removed_geometry_;
+  // A bounding box that tracks mutations of geometry that would not be
+  // recovered by inspecting the `mesh_`. This happens when a position is
+  // overwritten or a vertex stops being part of the triangulation.
+  BoxAccumulator bounds_of_removed_geometry_;
 
   // The following members keep track of when existing vertices of each side are
   // modified.

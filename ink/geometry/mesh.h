@@ -28,7 +28,7 @@
 #include "absl/log/absl_check.h"
 #include "absl/status/statusor.h"
 #include "absl/types/span.h"
-#include "ink/geometry/envelope.h"
+#include "ink/geometry/box_accumulator.h"
 #include "ink/geometry/internal/mesh_packing.h"
 #include "ink/geometry/mesh_format.h"
 #include "ink/geometry/mesh_packing_types.h"
@@ -192,15 +192,15 @@ class Mesh {
   // Returns the format of the mesh.
   const MeshFormat& Format() const { return data_->format; }
 
-  // Returns the bounding box the vertices in the mesh.
-  Envelope Bounds() const {
-    Envelope env;
+  // Returns the bounding box of the vertices in the mesh.
+  BoxAccumulator Bounds() const {
+    BoxAccumulator box;
     if (std::optional<MeshAttributeBounds> bounds =
             AttributeBounds(VertexPositionAttributeIndex())) {
-      env.Add(Point{bounds->minimum[0], bounds->minimum[1]});
-      env.Add(Point{bounds->maximum[0], bounds->maximum[1]});
+      box.Add(Point{bounds->minimum[0], bounds->minimum[1]});
+      box.Add(Point{bounds->maximum[0], bounds->maximum[1]});
     }
-    return env;
+    return box;
   }
 
   // Returns a `MeshAttributeBounds` for the vertex attribute at

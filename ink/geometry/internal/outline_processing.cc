@@ -33,7 +33,7 @@
 #include "absl/log/absl_check.h"
 #include "absl/types/span.h"
 #include "ink/geometry/box.h"
-#include "ink/geometry/envelope.h"
+#include "ink/geometry/box_accumulator.h"
 #include "ink/geometry/internal/intersects_internal.h"
 #include "ink/geometry/internal/predicates.h"
 #include "ink/geometry/point.h"
@@ -976,7 +976,7 @@ std::vector<MonotoneChain> ComputeChains(const Triangle& triangle) {
 MonotoneChain::MonotoneChain(std::vector<Point> vertices, int orientation)
     : vertices_(std::move(vertices)),
       orientation_(orientation),
-      bounds_(Envelope(vertices_).AsBox().value_or(Box())) {
+      bounds_(BoxAccumulator(vertices_).AsBox().value_or(Box())) {
   ABSL_DCHECK(absl::c_is_sorted(vertices_, IsLeftOrBelow));
 }
 

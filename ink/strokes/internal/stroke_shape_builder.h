@@ -21,7 +21,7 @@
 #include "absl/types/span.h"
 #include "ink/brush/brush_coat.h"
 #include "ink/brush/brush_family.h"
-#include "ink/geometry/envelope.h"
+#include "ink/geometry/box_accumulator.h"
 #include "ink/geometry/mutable_mesh.h"
 #include "ink/strokes/internal/brush_tip_extruder.h"
 #include "ink/strokes/internal/brush_tip_modeler.h"
@@ -90,7 +90,7 @@ class StrokeShapeBuilder {
 
   // Returns the bounding region of the current positions in the mesh for the
   // brush coat.
-  const Envelope& GetMeshBounds() const;
+  const BoxAccumulator& GetMeshBounds() const;
 
   // Returns spans of outline indices, one for each of the outlines generated
   // for the brush coat. This returns zero or more outlines, all non-empty.
@@ -101,7 +101,7 @@ class StrokeShapeBuilder {
 
  private:
   MutableMesh mesh_;
-  Envelope mesh_bounds_;
+  BoxAccumulator mesh_bounds_;
 
   // The outlines for the brush coat. The size of this is at least one, but may
   // be larger because particle brushes can have more than one outline per tip.
@@ -124,7 +124,7 @@ inline const MeshFormat& StrokeShapeBuilder::GetMeshFormat() const {
 
 inline const MutableMesh& StrokeShapeBuilder::GetMesh() const { return mesh_; }
 
-inline const Envelope& StrokeShapeBuilder::GetMeshBounds() const {
+inline const BoxAccumulator& StrokeShapeBuilder::GetMeshBounds() const {
   return mesh_bounds_;
 }
 

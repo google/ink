@@ -144,23 +144,24 @@ JNI_METHOD(strokes, InProgressStrokeNative, jint, getBrushCoatCount)
 
 JNI_METHOD(strokes, InProgressStrokeNative, void, fillMeshBounds)
 (JNIEnv* env, jobject thiz, jlong native_pointer, jint coat_index,
- jobject j_out_envelope) {
+ jobject j_out_box_accumulator) {
   FillJBoxAccumulatorOrThrow(
       env,
       CastToObject<InProgressStrokeWrapper>(native_pointer)
           .Stroke()
           .GetMeshBounds(coat_index),
-      j_out_envelope);
+      j_out_box_accumulator);
 }
 
 JNI_METHOD(strokes, InProgressStrokeNative, void, fillUpdatedRegion)
-(JNIEnv* env, jobject thiz, jlong native_pointer, jobject j_out_envelope) {
+(JNIEnv* env, jobject thiz, jlong native_pointer,
+ jobject j_out_box_accumulator) {
   FillJBoxAccumulatorOrThrow(
       env,
       CastToObject<InProgressStrokeWrapper>(native_pointer)
           .Stroke()
           .GetUpdatedRegion(),
-      j_out_envelope);
+      j_out_box_accumulator);
 }
 
 JNI_METHOD(strokes, InProgressStrokeNative, void, resetUpdatedRegion)

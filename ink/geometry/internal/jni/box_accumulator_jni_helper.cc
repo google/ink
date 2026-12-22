@@ -17,18 +17,19 @@
 #include <jni.h>
 
 #include "ink/geometry/box.h"
-#include "ink/geometry/envelope.h"
+#include "ink/geometry/box_accumulator.h"
 #include "ink/jni/internal/jni_jvm_interface.h"
 
 namespace ink::jni {
 
-void FillJBoxAccumulatorOrThrow(JNIEnv* env, const Envelope& envelope,
-                                jobject box_accumulator) {
-  if (envelope.IsEmpty()) {
-    env->CallObjectMethod(box_accumulator, MethodBoxAccumulatorReset(env));
+void FillJBoxAccumulatorOrThrow(JNIEnv* env,
+                                const BoxAccumulator& box_accumulator,
+                                jobject j_box_accumulator) {
+  if (box_accumulator.IsEmpty()) {
+    env->CallObjectMethod(j_box_accumulator, MethodBoxAccumulatorReset(env));
   } else {
-    const Box box = *envelope.AsBox();
-    env->CallObjectMethod(box_accumulator,
+    const Box box = *box_accumulator.AsBox();
+    env->CallObjectMethod(j_box_accumulator,
                           MethodBoxAccumulatorPopulateFrom(env), box.XMin(),
                           box.YMin(), box.XMax(), box.YMax());
   }

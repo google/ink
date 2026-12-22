@@ -26,7 +26,7 @@
 #include "absl/status/status.h"
 #include "absl/types/span.h"
 #include "ink/brush/brush.h"
-#include "ink/geometry/envelope.h"
+#include "ink/geometry/box_accumulator.h"
 #include "ink/geometry/mesh_format.h"
 #include "ink/geometry/mutable_mesh.h"
 #include "ink/strokes/input/stroke_input_batch.h"
@@ -252,7 +252,7 @@ class InProgressStroke {
 
   // Returns the bounding region of the current positions in the mesh for the
   // specified coat of paint.
-  const Envelope& GetMeshBounds(uint32_t coat_index) const;
+  const BoxAccumulator& GetMeshBounds(uint32_t coat_index) const;
 
   // Returns zero or more non-empty spans of vertex indices, one for each of the
   // stroke outlines for the specified coat of paint. There will be at least one
@@ -275,7 +275,7 @@ class InProgressStroke {
   // Returns the bounding rectangle of mesh positions added, modified, or
   // removed by calls to `UpdateShape()` since the most recent call to `Start()`
   // or `ResetUpdatedRegion()`.
-  const Envelope& GetUpdatedRegion() const;
+  const BoxAccumulator& GetUpdatedRegion() const;
   void ResetUpdatedRegion();
 
   // Copies the current input, brush, and geometry as of the last call to
@@ -359,7 +359,7 @@ class InProgressStroke {
       shape_builders_;
   // The region updated by `UpdateShape()` since the last call to `Start()` or
   // `ResetUpdatedRegion()`.
-  Envelope updated_region_;
+  BoxAccumulator updated_region_;
   // True if `FinishInputs()` has been called since the last call to `Start()`,
   // or if `Start()` hasn't been called yet.
   bool inputs_are_finished_ = true;
@@ -400,7 +400,7 @@ inline const MutableMesh& InProgressStroke::GetMesh(uint32_t coat_index) const {
   return shape_builders_[coat_index]->GetMesh();
 }
 
-inline const Envelope& InProgressStroke::GetMeshBounds(
+inline const BoxAccumulator& InProgressStroke::GetMeshBounds(
     uint32_t coat_index) const {
   ABSL_CHECK_LT(coat_index, BrushCoatCount());
   return shape_builders_[coat_index]->GetMeshBounds();
@@ -412,7 +412,7 @@ InProgressStroke::GetCoatOutlines(uint32_t coat_index) const {
   return shape_builders_[coat_index]->GetOutlines();
 }
 
-inline const Envelope& InProgressStroke::GetUpdatedRegion() const {
+inline const BoxAccumulator& InProgressStroke::GetUpdatedRegion() const {
   return updated_region_;
 }
 

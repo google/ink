@@ -18,7 +18,7 @@
 #include <cstdint>
 #include <optional>
 
-#include "ink/geometry/envelope.h"
+#include "ink/geometry/box_accumulator.h"
 
 namespace ink::strokes_internal {
 
@@ -40,7 +40,7 @@ struct StrokeShapeUpdate {
   // and the minima of first updated index and vertex offsets.
   void Add(const StrokeShapeUpdate& other);
 
-  Envelope region;
+  BoxAccumulator region;
   std::optional<uint32_t> first_index_offset;
   std::optional<uint32_t> first_vertex_offset;
 };

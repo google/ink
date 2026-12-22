@@ -31,7 +31,7 @@
 #include "absl/strings/string_view.h"
 #include "ink/geometry/affine_transform.h"
 #include "ink/geometry/box.h"
-#include "ink/geometry/envelope.h"
+#include "ink/geometry/box_accumulator.h"
 #include "ink/geometry/point.h"
 #include "ink/storage/proto/incremental_stroke_inputs.pb.h"
 #include "ink/storage/stroke_input_batch.h"
@@ -48,29 +48,29 @@ const absl::string_view kRecordedInputsDirectory =
 // Gets the bounding box for both real and predicted input.
 Box GetBoundingBox(
     const std::vector<std::pair<StrokeInputBatch, StrokeInputBatch>>& batches) {
-  Envelope envelope;
+  BoxAccumulator bounds;
   for (const auto& [real, predicted] : batches) {
     for (StrokeInput real_input : real) {
-      envelope.Add(real_input.position);
+      bounds.Add(real_input.position);
     }
     for (StrokeInput predicted_input : predicted) {
-      envelope.Add(predicted_input.position);
+      bounds.Add(predicted_input.position);
     }
   }
-  ABSL_CHECK(!envelope.IsEmpty());
+  ABSL_CHECK(!bounds.IsEmpty());
 
-  return *envelope.AsBox();
+  return *bounds.AsBox();
 }
 
 // Gets the bounding box for a single StrokeInputBatch.
 Box GetBoundingBox(const StrokeInputBatch& batch) {
-  Envelope envelope;
+  BoxAccumulator bounds;
   for (StrokeInput input : batch) {
-    envelope.Add(input.position);
+    bounds.Add(input.position);
   }
-  ABSL_CHECK(!envelope.IsEmpty());
+  ABSL_CHECK(!bounds.IsEmpty());
 
-  return *envelope.AsBox();
+  return *bounds.AsBox();
 }
 
 void ApplyAffineTransform(

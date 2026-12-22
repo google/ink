@@ -98,7 +98,8 @@ TEST(MeshTest, CreateWithDefaultFormat) {
   EXPECT_EQ(m->VertexPosition(0), (Point{5, 50}));
   EXPECT_EQ(m->VertexPosition(1), (Point{10, -30}));
   EXPECT_EQ(m->VertexPosition(2), (Point{20, 12}));
-  EXPECT_THAT(m->Bounds(), EnvelopeEq(Box::FromTwoPoints({5, -30}, {20, 50})));
+  EXPECT_THAT(m->Bounds(),
+              BoxAccumulatorEq(Box::FromTwoPoints({5, -30}, {20, 50})));
   EXPECT_THAT(m->AttributeBounds(0),
               Optional(MeshAttributeBoundsEq(
                   {.minimum = {5, -30}, .maximum = {20, 50}})));
@@ -189,8 +190,9 @@ TEST(MeshTest, CreateWithCustomFormat) {
   EXPECT_THAT(m->VertexPosition(0), PointNear({17, 123}, 0.0036, 0.082));
   EXPECT_THAT(m->VertexPosition(1), PointNear({-12, 456}, 0.0036, 0.082));
   EXPECT_THAT(m->VertexPosition(2), PointNear({5, 789}, 0.0036, 0.082));
-  EXPECT_THAT(m->Bounds(),
-              EnvelopeNear(Box::FromTwoPoints({-12, 123}, {17, 789}), 0.082));
+  EXPECT_THAT(
+      m->Bounds(),
+      BoxAccumulatorNear(Box::FromTwoPoints({-12, 123}, {17, 789}), 0.082));
   EXPECT_THAT(m->AttributeBounds(2),
               Optional(MeshAttributeBoundsNear(
                   {.minimum = {-12, 123}, .maximum = {17, 789}}, 0.082)));
@@ -455,7 +457,7 @@ TEST(MeshTest, CreateStoresPostQuantizationBounds) {
           {{.offset = 0.f, .scale = 1.f}, {.offset = 0.f, .scale = 1.f}}}});
   ASSERT_THAT(custom, IsOk());
   EXPECT_THAT(custom->Bounds(),
-              EnvelopeEq(Box::FromTwoPoints({0.f, 1.f}, {11.f, 10.f})));
+              BoxAccumulatorEq(Box::FromTwoPoints({0.f, 1.f}, {11.f, 10.f})));
   for (uint32_t i = 0; i < custom->VertexCount(); ++i) {
     EXPECT_TRUE(custom->Bounds().AsBox()->Contains(custom->VertexPosition(i)));
   }
@@ -765,7 +767,7 @@ TEST(MeshTest, CloneDefaultConstructedMesh) {
   EXPECT_THAT(clone.RawVertexData(),
               ElementsAreArray(original.RawVertexData()));
   EXPECT_THAT(clone.RawIndexData(), ElementsAreArray(original.RawIndexData()));
-  EXPECT_THAT(clone.Bounds(), EnvelopeEq(original.Bounds()));
+  EXPECT_THAT(clone.Bounds(), BoxAccumulatorEq(original.Bounds()));
   EXPECT_THAT(clone.AttributeBounds(0), Eq(std::nullopt));
 }
 
@@ -801,7 +803,7 @@ TEST(MeshTest, CloneNonDefaultEmptyMesh) {
   EXPECT_THAT(clone.RawVertexData(),
               ElementsAreArray(original->RawVertexData()));
   EXPECT_THAT(clone.RawIndexData(), ElementsAreArray(original->RawIndexData()));
-  EXPECT_THAT(clone.Bounds(), EnvelopeEq(original->Bounds()));
+  EXPECT_THAT(clone.Bounds(), BoxAccumulatorEq(original->Bounds()));
   EXPECT_THAT(clone.AttributeBounds(0), Eq(std::nullopt));
   EXPECT_THAT(clone.AttributeBounds(1), Eq(std::nullopt));
   EXPECT_THAT(clone.AttributeBounds(2), Eq(std::nullopt));
@@ -852,7 +854,7 @@ TEST(MeshTest, CloneNonEmptyMesh) {
   EXPECT_THAT(clone.RawVertexData(),
               ElementsAreArray(original->RawVertexData()));
   EXPECT_THAT(clone.RawIndexData(), ElementsAreArray(original->RawIndexData()));
-  EXPECT_THAT(clone.Bounds(), EnvelopeEq(original->Bounds()));
+  EXPECT_THAT(clone.Bounds(), BoxAccumulatorEq(original->Bounds()));
   EXPECT_THAT(clone.AttributeBounds(0),
               Optional(MeshAttributeBoundsEq(*original->AttributeBounds(0))));
   EXPECT_THAT(clone.AttributeBounds(1),

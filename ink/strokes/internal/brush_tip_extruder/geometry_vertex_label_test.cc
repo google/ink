@@ -107,7 +107,7 @@ TEST_F(GeometryVertexLabelTest, WithoutSelfIntersections) {
   geometry_.ResetMutationTracking();
   geometry_.AddExtrusionBreak();
   EXPECT_THAT(geometry_.CalculateVisuallyUpdatedRegion(),
-              EnvelopeEq(Box::FromTwoPoints({0, 1}, {1, 3})));
+              BoxAccumulatorEq(Box::FromTwoPoints({0, 1}, {1, 3})));
 
   EXPECT_THAT(GetSideLabelCategories(geometry_.LeftSide()),
               Each(Eq(StrokeVertex::SideCategory::kExteriorLeft)));
@@ -166,7 +166,7 @@ TEST_F(GeometryVertexLabelTest, WithoutSelfIntersections) {
   geometry_.ResetMutationTracking();
   geometry_.AddExtrusionBreak();
   EXPECT_THAT(geometry_.CalculateVisuallyUpdatedRegion(),
-              EnvelopeEq(Box::FromTwoPoints({5, 5}, {6, 7})));
+              BoxAccumulatorEq(Box::FromTwoPoints({5, 5}, {6, 7})));
 
   EXPECT_THAT(GetSideLabelCategories(geometry_.LeftSide()),
               Each(Eq(StrokeVertex::SideCategory::kExteriorLeft)));

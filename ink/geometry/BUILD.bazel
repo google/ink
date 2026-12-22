@@ -133,9 +133,9 @@ cc_library(
 )
 
 cc_library(
-    name = "envelope",
-    srcs = ["envelope.cc"],
-    hdrs = ["envelope.h"],
+    name = "box_accumulator",
+    srcs = ["box_accumulator.cc"],
+    hdrs = ["box_accumulator.h"],
     deps = [
         ":box",
         ":parallelogram",
@@ -147,12 +147,12 @@ cc_library(
 )
 
 cc_test(
-    name = "envelope_test",
-    srcs = ["envelope_test.cc"],
+    name = "box_accumulator_test",
+    srcs = ["box_accumulator_test.cc"],
     deps = [
         ":angle",
         ":box",
-        ":envelope",
+        ":box_accumulator",
         ":parallelogram",
         ":point",
         ":segment",
@@ -334,7 +334,7 @@ cc_library(
         ":affine_transform",
         ":angle",
         ":box",
-        ":envelope",
+        ":box_accumulator",
         ":mesh",
         ":mesh_format",
         ":mesh_index_types",
@@ -541,7 +541,7 @@ cc_library(
     srcs = ["mesh.cc"],
     hdrs = ["mesh.h"],
     deps = [
-        ":envelope",
+        ":box_accumulator",
         ":mesh_format",
         ":mesh_packing_types",
         ":point",
@@ -641,7 +641,7 @@ cc_library(
     deps = [
         ":affine_transform",
         ":box",
-        ":envelope",
+        ":box_accumulator",
         ":mesh",
         ":mesh_format",
         ":mesh_index_types",

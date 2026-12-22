@@ -89,7 +89,7 @@ TEST_F(GeometryMeshDerivativesTest, ContiguousExtrusions) {
   // Without updating the mesh derivatives, the visually updated region includes
   // the last left and right vertex of the previous extrusion only.
   EXPECT_THAT(geometry_.CalculateVisuallyUpdatedRegion(),
-              EnvelopeEq(Box::FromTwoPoints({0, 2}, {3, 6})));
+              BoxAccumulatorEq(Box::FromTwoPoints({0, 2}, {3, 6})));
 
   geometry_.UpdateMeshDerivatives();
   EXPECT_THAT(GetSideDerivatives(), Each(Not(VecEq({0, 0}))));
@@ -100,7 +100,7 @@ TEST_F(GeometryMeshDerivativesTest, ContiguousExtrusions) {
   // should now extend farther back into the last extrusion to cover the
   // triangles connected to the modified vertices.
   EXPECT_THAT(geometry_.CalculateVisuallyUpdatedRegion(),
-              EnvelopeEq(Box::FromTwoPoints({0, 1}, {3, 6})));
+              BoxAccumulatorEq(Box::FromTwoPoints({0, 1}, {3, 6})));
 }
 
 TEST_F(GeometryMeshDerivativesTest, WithExtrusionBreak) {
@@ -137,7 +137,7 @@ TEST_F(GeometryMeshDerivativesTest, WithExtrusionBreak) {
   // values. The visually updated region should not extend to cover any
   // triangles of the last extrusion.
   EXPECT_THAT(geometry_.CalculateVisuallyUpdatedRegion(),
-              EnvelopeEq(Box::FromTwoPoints({0, 2}, {3, 6})));
+              BoxAccumulatorEq(Box::FromTwoPoints({0, 2}, {3, 6})));
 }
 
 }  // namespace

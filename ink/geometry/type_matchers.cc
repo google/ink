@@ -26,7 +26,7 @@
 #include "ink/geometry/affine_transform.h"
 #include "ink/geometry/angle.h"
 #include "ink/geometry/box.h"
-#include "ink/geometry/envelope.h"
+#include "ink/geometry/box_accumulator.h"
 #include "ink/geometry/mesh.h"
 #include "ink/geometry/mesh_format.h"
 #include "ink/geometry/mesh_index_types.h"
@@ -596,19 +596,20 @@ Matcher<MeshAttributeBounds> MeshAttributeBoundsNear(
                 Pointwise(FloatNear(tolerance), expected.maximum.Values()))));
 }
 
-Matcher<Envelope> EnvelopeEq(const Envelope& expected) {
+Matcher<BoxAccumulator> BoxAccumulatorEq(const BoxAccumulator& expected) {
   if (expected.IsEmpty()) {
-    return Property("AsBox", &Envelope::AsBox, Eq(std::nullopt));
+    return Property("AsBox", &BoxAccumulator::AsBox, Eq(std::nullopt));
   }
-  return EnvelopeEq(*expected.AsBox());
+  return BoxAccumulatorEq(*expected.AsBox());
 }
 
-Matcher<Envelope> EnvelopeEq(const Box& expected) {
-  return Property("AsBox", &Envelope::AsBox, Optional(BoxEq(expected)));
+Matcher<BoxAccumulator> BoxAccumulatorEq(const Box& expected) {
+  return Property("AsBox", &BoxAccumulator::AsBox, Optional(BoxEq(expected)));
 }
 
-Matcher<Envelope> EnvelopeNear(const Box& expected, float tolerance) {
-  return Property("AsBox", &Envelope::AsBox,
+Matcher<BoxAccumulator> BoxAccumulatorNear(const Box& expected,
+                                           float tolerance) {
+  return Property("AsBox", &BoxAccumulator::AsBox,
                   Optional(BoxNear(expected, tolerance)));
 }
 

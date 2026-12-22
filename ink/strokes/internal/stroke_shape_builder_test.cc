@@ -27,7 +27,7 @@
 #include "ink/brush/brush_paint.h"
 #include "ink/brush/brush_tip.h"
 #include "ink/geometry/box.h"
-#include "ink/geometry/envelope.h"
+#include "ink/geometry/box_accumulator.h"
 #include "ink/geometry/internal/algorithms.h"
 #include "ink/geometry/mutable_mesh.h"
 #include "ink/geometry/type_matchers.h"
@@ -41,7 +41,7 @@ namespace ink::strokes_internal {
 namespace {
 
 using ::absl_testing::IsOk;
-using ::ink::geometry_internal::CalculateEnvelope;
+using ::ink::geometry_internal::CalculateBounds;
 using ::testing::ElementsAre;
 using ::testing::Eq;
 using ::testing::Gt;
@@ -117,7 +117,7 @@ TEST(StrokeShapeBuilderTest, NonEmptyExtend) {
   EXPECT_NE(builder.GetMesh().TriangleCount(), 0);
   EXPECT_THAT(
       builder.GetMeshBounds().AsBox(),
-      Optional(BoxNear(*CalculateEnvelope(builder.GetMesh()).AsBox(), 0.0001)));
+      Optional(BoxNear(*CalculateBounds(builder.GetMesh()).AsBox(), 0.0001)));
   EXPECT_FALSE(update.region.IsEmpty());
   // The first update should include the entire mesh:
   EXPECT_THAT(update.first_index_offset, Optional(Eq(0)));
@@ -135,7 +135,7 @@ TEST(StrokeShapeBuilderTest, NonEmptyExtend) {
   EXPECT_NE(builder.GetMesh().TriangleCount(), 0);
   EXPECT_THAT(
       builder.GetMeshBounds().AsBox(),
-      Optional(BoxNear(*CalculateEnvelope(builder.GetMesh()).AsBox(), 0.0001)));
+      Optional(BoxNear(*CalculateBounds(builder.GetMesh()).AsBox(), 0.0001)));
   EXPECT_FALSE(update.region.IsEmpty());
   // The second update should only include a part of the mesh, since some of the
   // mesh should be fixed:
@@ -162,7 +162,7 @@ TEST(StrokeShapeBuilderTest, StartAfterExtendEmptiesMeshAndOutline) {
   ASSERT_NE(builder.GetMesh().TriangleCount(), 0);
   ASSERT_THAT(
       builder.GetMeshBounds().AsBox(),
-      Optional(BoxNear(*CalculateEnvelope(builder.GetMesh()).AsBox(), 0.0001)));
+      Optional(BoxNear(*CalculateBounds(builder.GetMesh()).AsBox(), 0.0001)));
   ASSERT_THAT(builder.GetOutlines(), ElementsAre(Not(IsEmpty())));
 
   builder.StartStroke(brush_coat, 10, 0.1);
@@ -205,7 +205,7 @@ TEST(StrokeShapeBuilderTest, RestartsStrokeForTimeSinceStrokeEndBehavior) {
   EXPECT_THAT(update.region.AsBox(),
               Optional(BoxNear(Box::FromTwoPoints({-4, -4}, {24, 4}),
                                brush_epsilon * 2)));
-  EXPECT_THAT(builder.GetMeshBounds(), EnvelopeEq(update.region));
+  EXPECT_THAT(builder.GetMeshBounds(), BoxAccumulatorEq(update.region));
 
   // Send the next and final input; the extruder should add additional geometry,
   // but the updated region should include only the affected area of the stroke
@@ -424,15 +424,16 @@ TEST(StrokeShapeBuilderTest, NonTexturedParticleDistanceBrushHasSurfaceUvs) {
   builder.ExtendStroke(input_modeler);
 
   // For strokes that don't use the surface UV, all UV values are set to (0, 0).
-  // We test that this isn't the case by finding the envelope; if its width and
-  // height are both greater than zero, than surface UVs must have been set.
-  Envelope uv_envelope;
+  // We test that this isn't the case by finding the bounding box; if its
+  // width and height are both greater than zero, than surface UVs must have
+  // been set.
+  BoxAccumulator uv_bounds;
   for (uint32_t i = 0; i < builder.GetMesh().VertexCount(); ++i) {
-    uv_envelope.Add(StrokeVertex::GetSurfaceUvFromMesh(builder.GetMesh(), i));
+    uv_bounds.Add(StrokeVertex::GetSurfaceUvFromMesh(builder.GetMesh(), i));
   }
-  ASSERT_FALSE(uv_envelope.IsEmpty());
-  EXPECT_GT(uv_envelope.AsBox()->Width(), 0);
-  EXPECT_GT(uv_envelope.AsBox()->Height(), 0);
+  ASSERT_FALSE(uv_bounds.IsEmpty());
+  EXPECT_GT(uv_bounds.AsBox()->Width(), 0);
+  EXPECT_GT(uv_bounds.AsBox()->Height(), 0);
 }
 
 TEST(StrokeShapeBuilderTest, TiledTextureParticleDistanceBrushHasSurfaceUvs) {
@@ -453,15 +454,16 @@ TEST(StrokeShapeBuilderTest, TiledTextureParticleDistanceBrushHasSurfaceUvs) {
   builder.ExtendStroke(input_modeler);
 
   // For strokes that don't use the surface UV, all UV values are set to (0, 0).
-  // We test that this isn't the case by finding the envelope; if its width and
-  // height are both greater than zero, than surface UVs must have been set.
-  Envelope uv_envelope;
+  // We test that this isn't the case by finding the bounding box; if its
+  // width and height are both greater than zero, than surface UVs must have
+  // been set.
+  BoxAccumulator uv_bounds;
   for (uint32_t i = 0; i < builder.GetMesh().VertexCount(); ++i) {
-    uv_envelope.Add(StrokeVertex::GetSurfaceUvFromMesh(builder.GetMesh(), i));
+    uv_bounds.Add(StrokeVertex::GetSurfaceUvFromMesh(builder.GetMesh(), i));
   }
-  ASSERT_FALSE(uv_envelope.IsEmpty());
-  EXPECT_GT(uv_envelope.AsBox()->Width(), 0);
-  EXPECT_GT(uv_envelope.AsBox()->Height(), 0);
+  ASSERT_FALSE(uv_bounds.IsEmpty());
+  EXPECT_GT(uv_bounds.AsBox()->Width(), 0);
+  EXPECT_GT(uv_bounds.AsBox()->Height(), 0);
 }
 
 TEST(StrokeShapeBuilderTest, NonStampingParticleDurationBrushHasSurfaceUvs) {
@@ -481,15 +483,16 @@ TEST(StrokeShapeBuilderTest, NonStampingParticleDurationBrushHasSurfaceUvs) {
   builder.ExtendStroke(input_modeler);
 
   // For strokes that don't use the surface UV, all UV values are set to (0, 0).
-  // We test that this isn't the case by finding the envelope; if its width and
-  // height are both greater than zero, than surface UVs must have been set.
-  Envelope uv_envelope;
+  // We test that this isn't the case by finding the bounding box; if its
+  // width and height are both greater than zero, than surface UVs must have
+  // been set.
+  BoxAccumulator uv_bounds;
   for (uint32_t i = 0; i < builder.GetMesh().VertexCount(); ++i) {
-    uv_envelope.Add(StrokeVertex::GetSurfaceUvFromMesh(builder.GetMesh(), i));
+    uv_bounds.Add(StrokeVertex::GetSurfaceUvFromMesh(builder.GetMesh(), i));
   }
-  ASSERT_FALSE(uv_envelope.IsEmpty());
-  EXPECT_GT(uv_envelope.AsBox()->Width(), 0);
-  EXPECT_GT(uv_envelope.AsBox()->Height(), 0);
+  ASSERT_FALSE(uv_bounds.IsEmpty());
+  EXPECT_GT(uv_bounds.AsBox()->Width(), 0);
+  EXPECT_GT(uv_bounds.AsBox()->Height(), 0);
 }
 
 TEST(StrokeShapeBuilderTest, StampingParticleDistanceBrushHasSurfaceUvs) {
@@ -511,15 +514,16 @@ TEST(StrokeShapeBuilderTest, StampingParticleDistanceBrushHasSurfaceUvs) {
   builder.ExtendStroke(input_modeler);
 
   // For strokes that don't use the surface UV, all UV values are set to (0, 0).
-  // We test that this isn't the case by finding the envelope; if its width and
-  // height are both greater than zero, than surface UVs must have been set.
-  Envelope uv_envelope;
+  // We test that this isn't the case by finding the bounding box; if its
+  // width and height are both greater than zero, than surface UVs must have
+  // been set.
+  BoxAccumulator uv_bounds;
   for (uint32_t i = 0; i < builder.GetMesh().VertexCount(); ++i) {
-    uv_envelope.Add(StrokeVertex::GetSurfaceUvFromMesh(builder.GetMesh(), i));
+    uv_bounds.Add(StrokeVertex::GetSurfaceUvFromMesh(builder.GetMesh(), i));
   }
-  ASSERT_FALSE(uv_envelope.IsEmpty());
-  EXPECT_GT(uv_envelope.AsBox()->Width(), 0);
-  EXPECT_GT(uv_envelope.AsBox()->Height(), 0);
+  ASSERT_FALSE(uv_bounds.IsEmpty());
+  EXPECT_GT(uv_bounds.AsBox()->Width(), 0);
+  EXPECT_GT(uv_bounds.AsBox()->Height(), 0);
 }
 
 TEST(StrokeShapeBuilderTest, StampingParticleDurationBrushHasSurfaceUvs) {
@@ -541,15 +545,16 @@ TEST(StrokeShapeBuilderTest, StampingParticleDurationBrushHasSurfaceUvs) {
   builder.ExtendStroke(input_modeler);
 
   // For strokes that don't use the surface UV, all UV values are set to (0, 0).
-  // We test that this isn't the case by finding the envelope; if its width and
-  // height are both greater than zero, than surface UVs must have been set.
-  Envelope uv_envelope;
+  // We test that this isn't the case by finding the bounding box; if its
+  // width and height are both greater than zero, than surface UVs must have
+  // been set.
+  BoxAccumulator uv_bounds;
   for (uint32_t i = 0; i < builder.GetMesh().VertexCount(); ++i) {
-    uv_envelope.Add(StrokeVertex::GetSurfaceUvFromMesh(builder.GetMesh(), i));
+    uv_bounds.Add(StrokeVertex::GetSurfaceUvFromMesh(builder.GetMesh(), i));
   }
-  ASSERT_FALSE(uv_envelope.IsEmpty());
-  EXPECT_GT(uv_envelope.AsBox()->Width(), 0);
-  EXPECT_GT(uv_envelope.AsBox()->Height(), 0);
+  ASSERT_FALSE(uv_bounds.IsEmpty());
+  EXPECT_GT(uv_bounds.AsBox()->Width(), 0);
+  EXPECT_GT(uv_bounds.AsBox()->Height(), 0);
 }
 
 TEST(StrokeShapeBuilderDeathTest, StartWithZeroBrushSize) {

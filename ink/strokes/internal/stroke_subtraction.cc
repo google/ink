@@ -31,7 +31,7 @@
 #include "absl/status/statusor.h"
 #include "absl/types/span.h"
 #include "ink/geometry/affine_transform.h"
-#include "ink/geometry/envelope.h"
+#include "ink/geometry/box_accumulator.h"
 #include "ink/geometry/internal/outline_processing.h"
 #include "ink/geometry/internal/outline_triangulation.h"
 #include "ink/geometry/mesh.h"
@@ -421,7 +421,7 @@ SubtractedMesh SubtractMeshes(absl::Span<const Mesh> meshes,
 
       // If there is no intersection with the bounding box, add the triangle
       // and move on.
-      if (!Intersects(shape_b, Envelope(tri).AsBox().value())) {
+      if (!Intersects(shape_b, BoxAccumulator(tri).AsBox().value())) {
         sub_mesh.AddTriangle(indices);
         continue;
       }

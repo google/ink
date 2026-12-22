@@ -38,7 +38,7 @@
 #include "ink/color/color.h"
 #include "ink/geometry/angle.h"
 #include "ink/geometry/box.h"
-#include "ink/geometry/envelope.h"
+#include "ink/geometry/box_accumulator.h"
 #include "ink/geometry/internal/algorithms.h"
 #include "ink/geometry/mesh_format.h"
 #include "ink/geometry/mutable_mesh.h"
@@ -54,7 +54,7 @@ namespace {
 
 using ::absl_testing::IsOk;
 using ::absl_testing::StatusIs;
-using ::ink::geometry_internal::CalculateEnvelope;
+using ::ink::geometry_internal::CalculateBounds;
 using ::testing::AllOf;
 using ::testing::Contains;
 using ::testing::ElementsAre;
@@ -120,7 +120,7 @@ MATCHER_P3(UpdateShapeFailsAndDoesNotModifyStroke, current_elapsed_time,
   uint32_t coat_count_before_update = arg->BrushCoatCount();
   std::vector<MutableMesh> meshes_before_update;
   meshes_before_update.reserve(coat_count_before_update);
-  std::vector<Envelope> bounds_before_update;
+  std::vector<BoxAccumulator> bounds_before_update;
   bounds_before_update.reserve(coat_count_before_update);
   std::vector<std::vector<std::vector<uint32_t>>> index_outlines_before_update;
   index_outlines_before_update.reserve(coat_count_before_update);
@@ -136,7 +136,7 @@ MATCHER_P3(UpdateShapeFailsAndDoesNotModifyStroke, current_elapsed_time,
 
   absl::Status status = arg->UpdateShape(current_elapsed_time);
 
-  Envelope updated_region_before_update = arg->GetUpdatedRegion();
+  BoxAccumulator updated_region_before_update = arg->GetUpdatedRegion();
   if (!ExplainMatchResult(StatusIs(expected_status_code, error_message_matcher),
                           status, result_listener)) {
     return false;
@@ -155,7 +155,7 @@ MATCHER_P3(UpdateShapeFailsAndDoesNotModifyStroke, current_elapsed_time,
                            ElementsAreArray(
                                meshes_before_update[i].RawIndexData()))),
             arg->GetMesh(i), result_listener) ||
-        !ExplainMatchResult(EnvelopeEq(bounds_before_update[i]),
+        !ExplainMatchResult(BoxAccumulatorEq(bounds_before_update[i]),
                             arg->GetMeshBounds(i), result_listener) ||
         !ExplainMatchResult(ElementsAreArray(index_outlines_before_update[i]),
                             arg->GetCoatOutlines(i), result_listener)) {
@@ -173,8 +173,8 @@ MATCHER_P3(UpdateShapeFailsAndDoesNotModifyStroke, current_elapsed_time,
             Property(
                 &InProgressStroke::GetUpdatedRegion,
                 (updated_region_before_update.IsEmpty()
-                     ? Property(&Envelope::AsBox, Eq(std::nullopt))
-                     : Property(&Envelope::AsBox,
+                     ? Property(&BoxAccumulator::AsBox, Eq(std::nullopt))
+                     : Property(&BoxAccumulator::AsBox,
                                 Optional(BoxEq(
                                     *updated_region_before_update.AsBox())))))),
       *arg, result_listener);
@@ -297,7 +297,7 @@ TEST_P(InProgressStrokeMoveTest, MoveConstructedAndAssigned) {
     EXPECT_THAT(move_assigned_started.GetMesh(i).RawIndexData(),
                 ElementsAreArray(expected.GetMesh(i).RawIndexData()));
     EXPECT_THAT(move_assigned_started.GetMeshBounds(i),
-                EnvelopeEq(expected.GetMeshBounds(i)));
+                BoxAccumulatorEq(expected.GetMeshBounds(i)));
     EXPECT_THAT(move_assigned_started.GetCoatOutlines(i),
                 ElementsAreArray(expected.GetCoatOutlines(i)));
   }
@@ -486,7 +486,7 @@ TEST(InProgressStrokeTest, NonEmptyInputs) {
   EXPECT_NE(stroke.GetMesh(0).TriangleCount(), 0u);
   EXPECT_THAT(
       stroke.GetMeshBounds(0).AsBox(),
-      Optional(BoxNear(*CalculateEnvelope(stroke.GetMesh(0)).AsBox(), 0.0001)));
+      Optional(BoxNear(*CalculateBounds(stroke.GetMesh(0)).AsBox(), 0.0001)));
 
   EXPECT_THAT(stroke.GetCoatOutlines(0), ElementsAre(Not(IsEmpty())));
   EXPECT_THAT(stroke.GetUpdatedRegion().AsBox(),
@@ -512,7 +512,7 @@ TEST(InProgressStrokeTest, NonEmptyInputs) {
   EXPECT_NE(stroke.GetMesh(0).TriangleCount(), 0u);
   EXPECT_THAT(
       stroke.GetMeshBounds(0).AsBox(),
-      Optional(BoxNear(*CalculateEnvelope(stroke.GetMesh(0)).AsBox(), 0.0001)));
+      Optional(BoxNear(*CalculateBounds(stroke.GetMesh(0)).AsBox(), 0.0001)));
 
   EXPECT_THAT(stroke.GetCoatOutlines(0), ElementsAre(Not(IsEmpty())));
   EXPECT_THAT(stroke.GetUpdatedRegion().AsBox(),
@@ -570,8 +570,8 @@ TEST(InProgressStrokeTest, ExtendWithEmptyPredictedButNonEmptyReal) {
   EXPECT_NE(stroke.GetMesh(0).VertexCount(), 0u);
   EXPECT_NE(stroke.GetMesh(0).TriangleCount(), 0u);
   EXPECT_THAT(stroke.GetMeshBounds(0),
-              EnvelopeNear(CalculateEnvelope(stroke.GetMesh(0)).AsBox().value(),
-                           0.0001));
+              BoxAccumulatorNear(
+                  CalculateBounds(stroke.GetMesh(0)).AsBox().value(), 0.0001));
 
   EXPECT_THAT(stroke.GetCoatOutlines(0), ElementsAre(Not(IsEmpty())));
   EXPECT_THAT(
@@ -592,8 +592,8 @@ TEST(InProgressStrokeTest, ExtendWithEmptyPredictedButNonEmptyReal) {
   EXPECT_NE(stroke.GetMesh(0).VertexCount(), 0u);
   EXPECT_NE(stroke.GetMesh(0).TriangleCount(), 0u);
   EXPECT_THAT(stroke.GetMeshBounds(0),
-              EnvelopeNear(CalculateEnvelope(stroke.GetMesh(0)).AsBox().value(),
-                           0.0001));
+              BoxAccumulatorNear(
+                  CalculateBounds(stroke.GetMesh(0)).AsBox().value(), 0.0001));
 
   EXPECT_THAT(stroke.GetCoatOutlines(0), ElementsAre(Not(IsEmpty())));
   EXPECT_THAT(stroke.GetUpdatedRegion().AsBox(),
@@ -920,9 +920,9 @@ TEST(InProgressStrokeTest, CopyToStroke) {
   EXPECT_THAT(finished_stroke.GetInputs(),
               StrokeInputBatchEq(all_original_inputs));
   EXPECT_EQ(finished_stroke.GetShape().Meshes().size(), 1u);
-  EXPECT_THAT(
-      finished_stroke.GetShape().Bounds(),
-      EnvelopeNear(Box::FromTwoPoints({-0.875, -1.875}, {4.875, 3.875}), 0.01));
+  EXPECT_THAT(finished_stroke.GetShape().Bounds(),
+              BoxAccumulatorNear(
+                  Box::FromTwoPoints({-0.875, -1.875}, {4.875, 3.875}), 0.01));
 
   Stroke another_finished_stroke = stroke.CopyToStroke();
 
@@ -944,9 +944,9 @@ TEST(InProgressStrokeTest, CopyToStroke) {
   EXPECT_THAT(finished_stroke.GetInputs(),
               StrokeInputBatchEq(all_original_inputs));
   EXPECT_EQ(finished_stroke.GetShape().Meshes().size(), 1u);
-  EXPECT_THAT(
-      finished_stroke.GetShape().Bounds(),
-      EnvelopeNear(Box::FromTwoPoints({-0.875, -1.875}, {4.875, 3.875}), 0.01));
+  EXPECT_THAT(finished_stroke.GetShape().Bounds(),
+              BoxAccumulatorNear(
+                  Box::FromTwoPoints({-0.875, -1.875}, {4.875, 3.875}), 0.01));
 }
 
 TEST(InProgressStrokeTest, CopyToStrokeOmitUnneededAttributes) {
@@ -974,9 +974,9 @@ TEST(InProgressStrokeTest, CopyToStrokeOmitUnneededAttributes) {
               Not(Contains(MeshFormat::AttributeId::kColorShiftHcl)));
 
   // The position data should be unaffected by the omission of other attributes.
-  EXPECT_THAT(
-      finished_stroke.GetShape().Bounds(),
-      EnvelopeNear(Box::FromTwoPoints({-0.875, 0.125}, {4.868, 3.875}), 0.01));
+  EXPECT_THAT(finished_stroke.GetShape().Bounds(),
+              BoxAccumulatorNear(
+                  Box::FromTwoPoints({-0.875, 0.125}, {4.868, 3.875}), 0.01));
 }
 
 Brush CreateTestBrushWithBehavior(BrushBehavior behavior,

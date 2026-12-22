@@ -29,8 +29,8 @@
 #include "absl/cleanup/cleanup.h"
 #include "absl/log/absl_check.h"
 #include "absl/types/span.h"
+#include "ink/geometry/box_accumulator.h"
 #include "ink/geometry/distance.h"
-#include "ink/geometry/envelope.h"
 #include "ink/geometry/internal/algorithms.h"
 #include "ink/geometry/internal/lerp.h"
 #include "ink/geometry/intersects.h"
@@ -126,59 +126,59 @@ void Geometry::SetSavePoint() {
 
 namespace {
 
-// Returns the envelope of positions in all `mesh` triangles from
-// `first_triangle` until `mesh.TriangleCount()`.
+// Returns the bounds of positions in all `mesh` triangles from `first_triangle`
+// until `mesh.TriangleCount()`.
 //
 // This is less efficient than walking vertices, because each vertex will tend
 // to be a part of multiple triangles. However, walking triangles is a simpler
 // way to ensure accurately picking up all desired positions when calculating
-// the envelope of a strict subset of the mesh.
-Envelope EnvelopeOfTriangles(const MutableMeshView& mesh,
-                             uint32_t first_triangle) {
-  Envelope envelope;
+// the bounds of a strict subset of the mesh.
+BoxAccumulator BoundsOfTriangles(const MutableMeshView& mesh,
+                                 uint32_t first_triangle) {
+  BoxAccumulator bounds;
   for (uint32_t i = first_triangle; i < mesh.TriangleCount(); ++i) {
     for (int j = 0; j < 3; ++j) {
-      envelope.Add(mesh.GetPosition(mesh.GetVertexIndex(i, j)));
+      bounds.Add(mesh.GetPosition(mesh.GetVertexIndex(i, j)));
     }
   }
-  return envelope;
+  return bounds;
 }
 
-// Returns the envelope of all `mesh` positions.
+// Returns the bounds of all `mesh` positions.
 //
 // This can be used instead of walking triangle indices when all mesh triangles
-// are being considered for envelope calculation, because every vertex added to
+// are being considered for bounds calculation, because every vertex added to
 // the mesh will become part of a triangle.
-Envelope EnvelopeOfAllPositions(const MutableMeshView& mesh) {
-  Envelope envelope;
+BoxAccumulator BoundsOfAllPositions(const MutableMeshView& mesh) {
+  BoxAccumulator bounds;
   for (uint32_t i = 0; i < mesh.VertexCount(); ++i) {
-    envelope.Add(mesh.GetPosition(i));
+    bounds.Add(mesh.GetPosition(i));
   }
-  return envelope;
+  return bounds;
 }
 
 }  // namespace
 
-Envelope Geometry::CalculateVisuallyUpdatedRegion() const {
-  if (!mesh_.HasMeshData()) return Envelope();
+BoxAccumulator Geometry::CalculateVisuallyUpdatedRegion() const {
+  if (!mesh_.HasMeshData()) return BoxAccumulator();
 
-  Envelope visually_mutated_region = envelope_of_removed_geometry_;
+  BoxAccumulator visually_mutated_region = bounds_of_removed_geometry_;
   if (mesh_.TriangleCount() == 0) return visually_mutated_region;
   uint32_t first_visually_mutated_triangle = FirstVisuallyMutatedTriangle();
   if (first_visually_mutated_triangle == 0) {
     // This is the simpler case where every triangle is either new or has been
     // modified, then we can walk over all of the vertices instead of the
     // triangle indices.
-    visually_mutated_region.Add(EnvelopeOfAllPositions(mesh_));
+    visually_mutated_region.Add(BoundsOfAllPositions(mesh_));
   } else {
     // Otherwise, we calculate the bounds by walking the visually mutated
     // triangle indices. This is expected to walk over some vertices multiple
     // times, but makes sure we do not miss or pick up extra vertices that may
-    // noticeably change the envelope for incremental updates. The algorithm
-    // stays a little simpler, and the amount of duplicated work is expected to
-    // be small relative to the overall cost of extrusion.
+    // noticeably change the bounds for incremental updates. The algorithm stays
+    // a little simpler, and the amount of duplicated work is expected to be
+    // small relative to the overall cost of extrusion.
     visually_mutated_region.Add(
-        EnvelopeOfTriangles(mesh_, first_visually_mutated_triangle));
+        BoundsOfTriangles(mesh_, first_visually_mutated_triangle));
   }
   return visually_mutated_region;
 }
@@ -186,10 +186,10 @@ Envelope Geometry::CalculateVisuallyUpdatedRegion() const {
 void Geometry::RevertToSavePoint() {
   if (!save_point_state_.is_active || !mesh_.HasMeshData()) return;
 
-  // Before we mutate the mesh, Record the envelope of triangles past the start
-  // of the save point, all of which are about to be erased or changed.
-  envelope_of_removed_geometry_.Add(
-      EnvelopeOfTriangles(mesh_, save_point_state_.n_mesh_triangles));
+  // Before we mutate the mesh, record the bounds of triangles past the start of
+  // the save point, all of which are about to be erased or changed.
+  bounds_of_removed_geometry_.Add(
+      BoundsOfTriangles(mesh_, save_point_state_.n_mesh_triangles));
 
   uint32_t old_vertex_count = mesh_.VertexCount();
   uint32_t old_triangle_count = mesh_.TriangleCount();
@@ -211,7 +211,7 @@ void Geometry::RevertToSavePoint() {
   for (const auto& [index, vertex] : save_point_state_.saved_vertices) {
     if (index < old_vertex_count) {
       SetVertex(index, vertex, /* update_save_state = */ false,
-                /* update_envelope_of_removed_geometry = */ true);
+                /* update_bounds_of_removed_geometry = */ true);
     } else {
       ABSL_DCHECK_EQ(index, mesh_.VertexCount());
       mesh_.AppendVertex(vertex);
@@ -287,7 +287,7 @@ void Geometry::SetIntersectionHandling(
 
 void Geometry::ResetMutationTracking() {
   mesh_.ResetMutationTracking();
-  envelope_of_removed_geometry_.Reset();
+  bounds_of_removed_geometry_.Reset();
   first_mutated_left_index_.reset();
   first_mutated_right_index_.reset();
   first_mutated_left_index_offset_in_current_partition_ =
@@ -537,9 +537,9 @@ void Geometry::ClearSinceLastExtrusionBreak() {
         left_side_, right_side_, last_extrusion_break_, save_point_state_);
   }
 
-  // Record the envelope of the geometry we are about to delete.
-  envelope_of_removed_geometry_.Add(
-      EnvelopeOfTriangles(mesh_, last_extrusion_break_.triangle_count));
+  // Record the bounds of the geometry we are about to delete.
+  bounds_of_removed_geometry_.Add(
+      BoundsOfTriangles(mesh_, last_extrusion_break_.triangle_count));
 
   using SideInfo = GeometryLastExtrusionBreakMetadata::SideInfo;
   auto delete_side_geometry = [](const SideInfo& side_info, Side& side) {
@@ -1969,7 +1969,7 @@ void Geometry::UpdateIntersectionOuterVertices(
   // potentially decrease the overall distance traveled by the texture
   // coordinates.
   float current_distance_covered = 0;
-  Envelope modified_region(current_position);
+  BoxAccumulator modified_region(current_position);
   while (*it < last_outside_index) {
     // TODO(b/148543402): Try to interpolate with a smoothstep or similar to
     // ease the transition around the pivot.
@@ -3052,14 +3052,14 @@ void Geometry::TriangleBuilder::HandleNonCcwBothSidesIntersectingTriangle(
 void Geometry::SetVertex(MutableMeshView::IndexType index,
                          const ExtrudedVertex& new_vertex,
                          bool update_save_state,
-                         bool update_envelope_of_removed_geometry) {
+                         bool update_bounds_of_removed_geometry) {
   if (update_save_state && save_point_state_.is_active &&
       index < save_point_state_.n_mesh_vertices) {
     save_point_state_.saved_vertices.emplace(index, mesh_.GetVertex(index));
   }
 
-  if (update_envelope_of_removed_geometry) {
-    envelope_of_removed_geometry_.Add(mesh_.GetPosition(index));
+  if (update_bounds_of_removed_geometry) {
+    bounds_of_removed_geometry_.Add(mesh_.GetPosition(index));
   }
 
   if (vertex_side_ids_[index] == SideId::kLeft) {

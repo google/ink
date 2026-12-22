@@ -19,7 +19,7 @@
 
 #include "ink/geometry/angle.h"
 #include "ink/geometry/box.h"
-#include "ink/geometry/envelope.h"
+#include "ink/geometry/box_accumulator.h"
 #include "ink/geometry/internal/jni/geometry_types_native.h"
 #include "ink/geometry/parallelogram.h"
 #include "ink/geometry/point.h"
@@ -27,7 +27,7 @@
 
 using ::ink::Angle;
 using ::ink::Box;
-using ::ink::Envelope;
+using ::ink::BoxAccumulator;
 using ::ink::Parallelogram;
 using ::ink::Point;
 using ::ink::Vec;
@@ -41,7 +41,7 @@ GeometryNative_Box ParallelogramNative_computeBoundingBox(
       Parallelogram::FromCenterDimensionsRotationAndSkew(
           {center_x, center_y}, width, height, Angle::Degrees(rotation_degrees),
           skew);
-  Box box = Envelope(parallelogram).AsBox().value();
+  Box box = BoxAccumulator(parallelogram).AsBox().value();
   return {box.XMin(), box.YMin(), box.XMax(), box.YMax()};
 }
 

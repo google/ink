@@ -20,7 +20,7 @@
 #include "absl/base/nullability.h"
 #include "absl/types/span.h"
 #include "ink/geometry/box.h"
-#include "ink/geometry/envelope.h"
+#include "ink/geometry/box_accumulator.h"
 #include "ink/geometry/point.h"
 #include "ink/geometry/type_matchers.h"
 #include "ink/strokes/internal/brush_tip_extruder/extruded_vertex.h"
@@ -282,7 +282,7 @@ TEST_F(GeometrySaveTest, ExtrudeWithoutIntersection) {
 
   g1.RevertToSavePoint();
   EXPECT_THAT(g1.CalculateVisuallyUpdatedRegion(),
-              EnvelopeEq(Box::FromCenterAndDimensions({0, 2}, 2, 2)));
+              BoxAccumulatorEq(Box::FromCenterAndDimensions({0, 2}, 2, 2)));
   EXPECT_THAT(m1, VerticesAndIndicesEq(m2));
   EXPECT_THAT(g1.LeftSide(), SideEq(g2.LeftSide()));
   EXPECT_THAT(g1.RightSide(), SideEq(g2.RightSide()));
@@ -318,7 +318,7 @@ TEST_F(GeometrySaveTest, SimplificationThreshold) {
 
   g1.RevertToSavePoint();
   EXPECT_THAT(g1.CalculateVisuallyUpdatedRegion(),
-              EnvelopeEq(Box::FromCenterAndDimensions({0, 1.5}, 2, 1)));
+              BoxAccumulatorEq(Box::FromCenterAndDimensions({0, 1.5}, 2, 1)));
   EXPECT_THAT(m1, VerticesAndIndicesEq(m2));
   EXPECT_THAT(g1.LeftSide(), SideEq(g2.LeftSide()));
   EXPECT_THAT(g1.RightSide(), SideEq(g2.RightSide()));
@@ -351,8 +351,9 @@ TEST_F(GeometrySaveTest, ContinueIntersection) {
   EXPECT_TRUE(g1.LeftSide().intersection->retriangulation_started);
 
   g1.RevertToSavePoint();
-  EXPECT_THAT(g1.CalculateVisuallyUpdatedRegion(),
-              EnvelopeEq(Box::FromCenterAndDimensions({-0.5, 1.25}, 3, 2.5)));
+  EXPECT_THAT(
+      g1.CalculateVisuallyUpdatedRegion(),
+      BoxAccumulatorEq(Box::FromCenterAndDimensions({-0.5, 1.25}, 3, 2.5)));
   EXPECT_THAT(m1, VerticesAndIndicesEq(m2));
   EXPECT_THAT(g1.LeftSide(), SideEq(g2.LeftSide()));
   EXPECT_THAT(g1.RightSide(), SideEq(g2.RightSide()));
@@ -384,7 +385,7 @@ TEST_F(GeometrySaveTest, EndIntersection) {
   g1.RevertToSavePoint();
   EXPECT_THAT(
       g1.CalculateVisuallyUpdatedRegion(),
-      EnvelopeEq(Box::FromCenterAndDimensions({-0.25, 1.25}, 2.5, 2.5)));
+      BoxAccumulatorEq(Box::FromCenterAndDimensions({-0.25, 1.25}, 2.5, 2.5)));
   EXPECT_THAT(m1, VerticesAndIndicesEq(m2));
   EXPECT_THAT(g1.LeftSide(), SideEq(g2.LeftSide()));
   EXPECT_THAT(g1.RightSide(), SideEq(g2.RightSide()));
@@ -414,8 +415,9 @@ TEST_F(GeometrySaveTest, BeginIntersection) {
   EXPECT_TRUE(g1.RightSide().intersection->retriangulation_started);
 
   g1.RevertToSavePoint();
-  EXPECT_THAT(g1.CalculateVisuallyUpdatedRegion(),
-              EnvelopeEq(Box::FromCenterAndDimensions({0, 1.25}, 2, 2.5)));
+  EXPECT_THAT(
+      g1.CalculateVisuallyUpdatedRegion(),
+      BoxAccumulatorEq(Box::FromCenterAndDimensions({0, 1.25}, 2, 2.5)));
   EXPECT_THAT(m1, VerticesAndIndicesEq(m2));
   EXPECT_THAT(g1.LeftSide(), SideEq(g2.LeftSide()));
   EXPECT_THAT(g1.RightSide(), SideEq(g2.RightSide()));
@@ -448,8 +450,9 @@ TEST_F(GeometrySaveTest, BeginAndEndIntersection) {
   EXPECT_FALSE(g1.RightSide().intersection.has_value());
 
   g1.RevertToSavePoint();
-  EXPECT_THAT(g1.CalculateVisuallyUpdatedRegion(),
-              EnvelopeEq(Box::FromCenterAndDimensions({0.25, 1.25}, 2.5, 2.5)));
+  EXPECT_THAT(
+      g1.CalculateVisuallyUpdatedRegion(),
+      BoxAccumulatorEq(Box::FromCenterAndDimensions({0.25, 1.25}, 2.5, 2.5)));
   EXPECT_THAT(m1, VerticesAndIndicesEq(m2));
   EXPECT_THAT(g1.LeftSide(), SideEq(g2.LeftSide()));
   EXPECT_THAT(g1.RightSide(), SideEq(g2.RightSide()));
@@ -505,8 +508,9 @@ TEST_F(GeometrySaveTest, MeshPartition) {
   EXPECT_FALSE(g1.LeftSide().intersection.has_value());
 
   g1.RevertToSavePoint();
-  EXPECT_THAT(g1.CalculateVisuallyUpdatedRegion(),
-              EnvelopeEq(Box::FromCenterAndDimensions({-0.5, 2.75}, 3, 3.5)));
+  EXPECT_THAT(
+      g1.CalculateVisuallyUpdatedRegion(),
+      BoxAccumulatorEq(Box::FromCenterAndDimensions({-0.5, 2.75}, 3, 3.5)));
   EXPECT_THAT(m1, VerticesAndIndicesEq(m2));
   EXPECT_THAT(g1.LeftSide(), SideEq(g2.LeftSide()));
   EXPECT_THAT(g1.RightSide(), SideEq(g2.RightSide()));
@@ -575,11 +579,11 @@ TEST_F(GeometrySaveTest, DebugMeshAfterSavePoint) {
   EXPECT_EQ(mesh_data_after_save.vertices.size(), 5);
   EXPECT_THAT(mesh_data_after_save.triangle_indices,
               ElementsAreArray({1, 0, 2, 1, 2, 3, 3, 2, 4}));
-  Envelope envelope;
+  BoxAccumulator bounds;
   for (const LegacyVertex v : mesh_data_after_save.vertices) {
-    envelope.Add(Point{v.position.x, v.position.y});
+    bounds.Add(Point{v.position.x, v.position.y});
   }
-  EXPECT_THAT(envelope.AsBox(),
+  EXPECT_THAT(bounds.AsBox(),
               Optional(BoxEq(Box::FromCenterAndDimensions({0, 3}, 2, 2))));
 
   line_geometry.SetSavePoint();

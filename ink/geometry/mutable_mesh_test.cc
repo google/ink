@@ -1096,7 +1096,8 @@ TEST(MutableMeshTest, AsMeshesDefaultFormat) {
   EXPECT_THAT(mesh.VertexPosition(1), PointEq({2, 0}));
   EXPECT_THAT(mesh.VertexPosition(2), PointEq({1, 1}));
   EXPECT_THAT(mesh.VertexPosition(3), PointEq({3, 2}));
-  EXPECT_THAT(mesh.Bounds(), EnvelopeEq(Box::FromTwoPoints({0, 0}, {3, 2})));
+  EXPECT_THAT(mesh.Bounds(),
+              BoxAccumulatorEq(Box::FromTwoPoints({0, 0}, {3, 2})));
   EXPECT_THAT(
       mesh.AttributeBounds(0),
       Optional(MeshAttributeBoundsEq({.minimum = {0, 0}, .maximum = {3, 2}})));
@@ -1145,7 +1146,7 @@ TEST(MutableMeshTest, AsMeshesCustomFormat) {
   EXPECT_THAT(mesh.VertexPosition(2), PointNear({1, 1}, 3.67e-4));
   EXPECT_THAT(mesh.VertexPosition(3), PointNear({3, 2}, 3.67e-4));
   EXPECT_THAT(mesh.Bounds(),
-              EnvelopeNear(Box::FromTwoPoints({0, 0}, {3, 2}), 3.67e-4));
+              BoxAccumulatorNear(Box::FromTwoPoints({0, 0}, {3, 2}), 3.67e-4));
   EXPECT_THAT(mesh.AttributeBounds(1),
               Optional(MeshAttributeBoundsNear(
                   {.minimum = {0, 0}, .maximum = {3, 2}}, 3.67e-4)));
@@ -1207,7 +1208,8 @@ TEST(MutableMeshTest, AsMeshesExcludesUnusedVertices) {
   EXPECT_THAT(mesh.VertexPosition(2), PointEq({1, 1}));
   EXPECT_THAT(mesh.VertexPosition(3), PointEq({3, 1}));
   EXPECT_THAT(mesh.VertexPosition(4), PointEq({4, 0}));
-  EXPECT_THAT(mesh.Bounds(), EnvelopeEq(Box::FromTwoPoints({0, 0}, {4, 1})));
+  EXPECT_THAT(mesh.Bounds(),
+              BoxAccumulatorEq(Box::FromTwoPoints({0, 0}, {4, 1})));
   EXPECT_THAT(
       mesh.AttributeBounds(0),
       Optional(MeshAttributeBoundsEq({.minimum = {0, 0}, .maximum = {4, 1}})));
@@ -1235,13 +1237,13 @@ TEST(MutableMeshTest, AsMeshes16BitReturnsMultiplePartitionsForLargeMesh) {
   EXPECT_EQ(mesh1.VertexCount(), 65536);
   EXPECT_EQ(mesh1.TriangleCount(), 65534);
   EXPECT_THAT(mesh1.Bounds(),
-              EnvelopeEq(Box::FromTwoPoints({0, -1}, {65535, 0})));
+              BoxAccumulatorEq(Box::FromTwoPoints({0, -1}, {65535, 0})));
   // The second mesh has the remainder, plus two that overlap
   // ((1e5 + 2) - 2^16 + 2).
   EXPECT_EQ(mesh2.VertexCount(), 34468);
   EXPECT_EQ(mesh2.TriangleCount(), 34466);
   EXPECT_THAT(mesh2.Bounds(),
-              EnvelopeEq(Box::FromTwoPoints({65534, -1}, {100001, 0})));
+              BoxAccumulatorEq(Box::FromTwoPoints({65534, -1}, {100001, 0})));
 }
 
 TEST(MutableMeshTest, AsMeshesPartitionsUseSameUnpackingParams) {
@@ -1283,13 +1285,14 @@ TEST(MutableMeshTest, AsMeshes16BitMultiplePartitionsPreservesMinimumBounds) {
   const Mesh& mesh2 = (*meshes)[1];
 
   // Partition bounds are snapped post-quantization (up to 0.5 * scale shift).
-  EXPECT_THAT(mesh1.Bounds(),
-              EnvelopeNear(Box::FromTwoPoints({0, -1}, {65535, 0}), 12.5f));
+  EXPECT_THAT(
+      mesh1.Bounds(),
+      BoxAccumulatorNear(Box::FromTwoPoints({0, -1}, {65535, 0}), 12.5f));
   EXPECT_THAT(mesh1.VertexAttributeUnpackingParams(0),
               MeshAttributeCodingParamsEq(expected_unpacking_params));
   EXPECT_THAT(
       mesh2.Bounds(),
-      EnvelopeNear(Box::FromTwoPoints({-100, -100}, {100001, 0}), 12.5f));
+      BoxAccumulatorNear(Box::FromTwoPoints({-100, -100}, {100001, 0}), 12.5f));
   EXPECT_THAT(mesh2.VertexAttributeUnpackingParams(0),
               MeshAttributeCodingParamsEq(expected_unpacking_params));
   for (const Mesh& mesh : *meshes) {
@@ -2014,7 +2017,7 @@ TEST(MutableMeshTest, AsMeshesBoundsContainUnpackedVertices) {
           .AsMeshes({kUnitParams});
   ASSERT_THAT(custom, IsOkAndHolds(SizeIs(1)));
   EXPECT_THAT((*custom)[0].Bounds(),
-              EnvelopeEq(Box::FromTwoPoints({0.f, 1.f}, {11.f, 10.f})));
+              BoxAccumulatorEq(Box::FromTwoPoints({0.f, 1.f}, {11.f, 10.f})));
 
   // Default packing params with float32 rounding overshoot.
   absl::StatusOr<absl::InlinedVector<Mesh, 1>> overshoot =
@@ -2030,7 +2033,7 @@ TEST(MutableMeshTest, AsMeshesBoundsContainUnpackedVertices) {
   ASSERT_THAT(nudged, IsOkAndHolds(SizeIs(1)));
   EXPECT_EQ((*nudged)[0].VertexPosition(2), (Point{11.f, 3.f}));
   EXPECT_THAT((*nudged)[0].Bounds(),
-              EnvelopeEq(Box::FromTwoPoints({1.f, 1.f}, {11.f, 3.f})));
+              BoxAccumulatorEq(Box::FromTwoPoints({1.f, 1.f}, {11.f, 3.f})));
 
   for (const Mesh* mesh : {&(*custom)[0], &(*overshoot)[0], &(*nudged)[0]}) {
     for (uint32_t i = 0; i < mesh->VertexCount(); ++i) {

@@ -26,7 +26,7 @@
 #include "absl/log/absl_check.h"
 #include "absl/types/span.h"
 #include "ink/geometry/affine_transform.h"
-#include "ink/geometry/envelope.h"
+#include "ink/geometry/box_accumulator.h"
 #include "ink/geometry/mutable_mesh.h"
 #include "ink/geometry/point.h"
 #include "ink/strokes/internal/brush_tip_extruder/geometry.h"
@@ -151,17 +151,17 @@ void BrushTipExtruder::ClearCachedPartialBounds() {
 
 namespace {
 
-void AddPositionsToEnvelope(const MutableMeshView& mesh_view,
-                            absl::Span<const uint32_t> indices,
-                            Envelope& envelope) {
+void AddPositionsToBounds(const MutableMeshView& mesh_view,
+                          absl::Span<const uint32_t> indices,
+                          BoxAccumulator& bounds) {
   for (uint32_t index : indices) {
-    envelope.Add(mesh_view.GetPosition(index));
+    bounds.Add(mesh_view.GetPosition(index));
   }
 }
 
 void UpdateCachedPartialBoundsForSide(
     const MutableMeshView& mesh_view, const Side& side,
-    Envelope& cached_partial_bounds,
+    BoxAccumulator& cached_partial_bounds,
     uint32_t& cached_partial_bounds_side_index_count) {
   ABSL_CHECK_LE(cached_partial_bounds_side_index_count, side.indices.size());
 
@@ -179,7 +179,7 @@ void UpdateCachedPartialBoundsForSide(
     new_indices.remove_suffix(1);
   }
 
-  AddPositionsToEnvelope(mesh_view, new_indices, cached_partial_bounds);
+  AddPositionsToBounds(mesh_view, new_indices, cached_partial_bounds);
   cached_partial_bounds_side_index_count += new_indices.size();
 }
 
@@ -206,12 +206,12 @@ void BrushTipExtruder::UpdateCachedPartialBounds() {
 void BrushTipExtruder::UpdateCurrentBounds() {
   bounds_.current = bounds_.cached_partial_bounds;
 
-  AddPositionsToEnvelope(
+  AddPositionsToBounds(
       geometry_.GetMeshView(),
       absl::MakeSpan(geometry_.LeftSide().indices)
           .subspan(bounds_.cached_partial_bounds_left_index_count),
       bounds_.current);
-  AddPositionsToEnvelope(
+  AddPositionsToBounds(
       geometry_.GetMeshView(),
       absl::MakeSpan(geometry_.RightSide().indices)
           .subspan(bounds_.cached_partial_bounds_right_index_count),
