@@ -81,53 +81,7 @@ jclass FindAndCacheClass(JNIEnv* env, const char* class_name) {
   return static_cast<jclass>(env->NewGlobalRef(cached_class));
 }
 
-void DeleteCachedClass(JNIEnv* env, jclass& cached_class) {
-  if (cached_class != nullptr) {
-    env->DeleteGlobalRef(cached_class);
-    cached_class = nullptr;
-  }
-}
-
 }  // namespace
-
-void UnloadJvmInterface(JNIEnv* env) {
-  // There's not a corresponding LoadJvmInterface because loading is done
-  // lazily. This library is monolithic, but the library that consumes it is
-  // more modular. This avoids needing to attempt to load classes that are not
-  // actually defined.
-  DeleteCachedClass(env, class_native_exception_handling);
-  method_native_exception_handling_throw_for_non_ok_status = nullptr;
-
-  DeleteCachedClass(env, class_immutable_vec);
-  method_immutable_vec_init_x_y = nullptr;
-
-  DeleteCachedClass(env, class_mutable_vec);
-  method_mutable_vec_set_x = nullptr;
-  method_mutable_vec_set_y = nullptr;
-
-  DeleteCachedClass(env, class_immutable_box);
-  method_immutable_box_from_two_points = nullptr;
-
-  DeleteCachedClass(env, class_mutable_box);
-  method_mutable_box_set_x_bounds = nullptr;
-  method_mutable_box_set_y_bounds = nullptr;
-
-  DeleteCachedClass(env, class_box_accumulator);
-  method_box_accumulator_reset = nullptr;
-  method_box_accumulator_populate_from = nullptr;
-
-  DeleteCachedClass(env, class_immutable_parallelogram);
-  method_immutable_parallelogram_from_center_dim_rot_skew = nullptr;
-
-  DeleteCachedClass(env, class_mutable_parallelogram);
-  method_mutable_parallelogram_set_center_dim_rot_shear = nullptr;
-
-  DeleteCachedClass(env, class_color_callbacks);
-  method_color_callbacks_compose_color_long_from_components = nullptr;
-
-  DeleteCachedClass(env, class_stroke_input);
-  method_stroke_input_update = nullptr;
-}
 
 jclass ClassNativeExceptionHandling(JNIEnv* env) {
   if (class_native_exception_handling == nullptr) {

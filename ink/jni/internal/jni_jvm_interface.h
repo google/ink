@@ -20,20 +20,16 @@
 // This file contains logic to handle caching of JVM classes and methods called
 // back to from Ink's JNI code.
 //
-// The classes and methods are cached lazily the first time they are needed.
-// Classes can be looked up with Class[JavaClassName](env). Methods can be
-// looked up with Method[JVMClassName][JVMMethodName](env).
+// The classes and methods are cached lazily the first time they are needed
+// (this library is monolithic while JVM consumers are more modular, so lazy
+// loading avoids attempting to load classes that are not defined). Classes can
+// be looked up with Class[JavaClassName](env). Methods can be looked up with
+// Method[JVMClassName][JVMMethodName](env).
 //
-// Caching classes or the corresponding methods requires holding a global
-// reference to the cached classes. JNI_OnUnload should call UnloadJvmInterface
-// to clean that up.
+// Caching classes or the corresponding methods holds a global reference to each
+// cached class for the lifetime of the JVM.
 
 namespace ink::jni {
-
-// There's no corresponding OnLoad because loading of this interface is
-// done lazily. It's still good practice to have a JNI_OnUnload that cleans up
-// global references to the cached classes.
-void UnloadJvmInterface(JNIEnv* env);
 
 jclass ClassNativeExceptionHandling(JNIEnv* env);
 jmethodID MethodNativeExceptionHandlingThrowForNonOkStatus(JNIEnv* env);
