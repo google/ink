@@ -74,16 +74,10 @@ bool UnpackedFloatValuesAreRepresentable(
   // Any value is valid for an unpacked format.
   if (n_bits == std::nullopt) return true;
 
-  SmallArray<uint32_t, 4> max_values(packing_params.components.Size());
   for (int i = 0; i < packing_params.components.Size(); ++i) {
-    max_values[i] = MaxValueForBits(n_bits.value()[i]);
-  }
-
-  for (int i = 0; i < packing_params.components.Size(); ++i) {
-    float packed =
-        std::round((unpacked_value[i] - packing_params.components[i].offset) /
-                   packing_params.components[i].scale);
-    if (!std::isfinite(packed) || packed < 0 || packed > max_values[i]) {
+    if (!IsUnpackedFloatRepresentable(packing_params.components[i],
+                                      MaxValueForBits((*n_bits)[i]),
+                                      unpacked_value[i])) {
       return false;
     }
   }

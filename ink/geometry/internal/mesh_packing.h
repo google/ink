@@ -16,6 +16,7 @@
 #define INK_GEOMETRY_INTERNAL_MESH_PACKING_H_
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -74,6 +75,22 @@ constexpr uint32_t MaxValueForBits(uint8_t n_bits) {
 //   and `scale > 0`.
 bool IsValidCodingParams(MeshFormat::AttributeType type,
                          const MeshAttributeCodingParams& coding_params);
+
+// Returns true if `unpacked_value` is finite and quantizes under
+// `packing_params` to an integer in `[0, max_value]`.
+//
+// `packing_params` must have finite `offset` and finite `scale > 0`.
+inline bool IsUnpackedFloatRepresentable(
+    const MeshAttributeCodingParams::ComponentCodingParams& packing_params,
+    uint32_t max_value, float unpacked_value) {
+  if (!std::isfinite(unpacked_value)) return false;
+  float packed = std::round((unpacked_value - packing_params.offset) /
+                            packing_params.scale);
+  // Compare in `double` because `max_value` can exceed 2^24 (exact float
+  // precision).
+  return std::isfinite(packed) && packed >= 0 &&
+         static_cast<double>(packed) <= static_cast<double>(max_value);
+}
 
 // Packs a mesh attribute value (`unpacked_value`) into a packed integer
 // representation stored in one or more floats. `PackAttribute` and

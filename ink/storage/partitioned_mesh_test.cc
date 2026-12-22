@@ -15,6 +15,7 @@
 #include "ink/storage/partitioned_mesh.h"
 
 #include <cstdint>
+#include <limits>
 #include <utility>
 #include <vector>
 
@@ -505,6 +506,64 @@ TEST(PartitionedMeshTest, DecodePartitionedMeshFillsMissingRequiredAttributes) {
               UnorderedElementsAre(
                   PointNear({0, 0}, 1e-2f), PointNear({10, 0}, 1e-2f),
                   PointNear({10, 2}, 1e-2f), PointNear({0, 2}, 1e-2f)));
+}
+
+TEST(PartitionedMeshTest,
+     DecodePartitionedMeshRejectsNudgeOverflowWhenFillingMissingAttributes) {
+  // Include the four anti-aliasing attributes and omit `kOpacityShift` so
+  // `DecodePartitionedMesh` merges and repacks the meshes without recomputing
+  // outlines or derivatives.
+  absl::StatusOr<MeshFormat> format = MeshFormat::Create(
+      {{AttrType::kFloat2PackedInThreeUnsignedBytes_XY12, AttrId::kPosition},
+       {AttrType::kFloat2PackedInThreeUnsignedBytes_XY12,
+        AttrId::kSideDerivative},
+       {AttrType::kFloat1PackedInOneUnsignedByte, AttrId::kSideLabel},
+       {AttrType::kFloat2PackedInThreeUnsignedBytes_XY12,
+        AttrId::kForwardDerivative},
+       {AttrType::kFloat1PackedInOneUnsignedByte, AttrId::kForwardLabel}},
+      MeshFormat::IndexFormat::k32BitUnpacked16BitPacked);
+  ASSERT_THAT(format, IsOk());
+  const MeshFormat mesh_format = *std::move(format);
+
+  constexpr float kFltMax = std::numeric_limits<float>::max();
+  constexpr float kOffsetY = 0.1f * kFltMax;
+  constexpr float kScaleX = 1.f / 4095.f;
+  const float scale_y = (kFltMax - kOffsetY) / 4095.f;
+  const float y_m1 = kOffsetY + 4094.f * scale_y;
+  const float y_m2 = kOffsetY + 4093.f * scale_y;
+
+  const std::vector<float> kZeros = {0.f, 0.f, 0.f};
+  auto make_mesh = [&](const std::vector<float>& xs,
+                       const std::vector<float>& ys) {
+    return Mesh::Create(
+        mesh_format, {xs, ys, kZeros, kZeros, kZeros, kZeros, kZeros, kZeros},
+        {0, 1, 2});
+  };
+  absl::StatusOr<Mesh> flipped = make_mesh(
+      {kScaleX, 2.f * kScaleX, 0.f},
+      {y_m1 - 0.4f * scale_y, y_m2 + 0.4f * scale_y, y_m1 + 0.4f * scale_y});
+  absl::StatusOr<Mesh> low =
+      make_mesh({0.f, 0.5f, 1.f}, {kOffsetY, kOffsetY, kOffsetY});
+  absl::StatusOr<Mesh> high =
+      make_mesh({0.f, 0.5f, 1.f}, {kFltMax, kFltMax, kFltMax});
+  ASSERT_THAT(flipped, IsOk());
+  ASSERT_THAT(low, IsOk());
+  ASSERT_THAT(high, IsOk());
+
+  std::vector<Mesh> meshes = {*std::move(flipped), *std::move(low),
+                              *std::move(high)};
+  absl::StatusOr<PartitionedMesh> original =
+      PartitionedMesh::FromMeshes(meshes);
+  ASSERT_THAT(original, IsOk());
+
+  CodedModeledShape shape_proto;
+  EncodePartitionedMesh(*original, shape_proto);
+
+  // Each mesh is valid individually, while combining them gives y-bounds
+  // `[0.1f * FLT_MAX, FLT_MAX]` whose top quantized value overflows to `+inf`.
+  EXPECT_THAT(
+      DecodePartitionedMesh(shape_proto, /*fill_missing_attributes=*/true),
+      StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
 void DecodePartitionedMeshDoesNotCrashOnArbitraryInput(

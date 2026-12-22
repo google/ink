@@ -53,7 +53,7 @@ using AttrType = MeshFormat::AttributeType;
 using AttrId = MeshFormat::AttributeId;
 
 constexpr float kInf = std::numeric_limits<float>::infinity();
-const float kNaN = std::nanf("");
+constexpr float kNaN = std::numeric_limits<float>::quiet_NaN();
 
 constexpr uint32_t kMax6Bit = MaxValueForBits(6);
 constexpr uint32_t kMax8Bit = MaxValueForBits(8);
@@ -63,6 +63,7 @@ constexpr uint32_t kMax16Bit = MaxValueForBits(16);
 constexpr uint32_t kMax18Bit = MaxValueForBits(18);
 constexpr uint32_t kMax20Bit = MaxValueForBits(20);
 constexpr uint32_t kMax24Bit = MaxValueForBits(24);
+constexpr uint32_t kMax32Bit = MaxValueForBits(32);
 
 // This is a helper function that packs and unpacks a mesh attribute value to
 // make testing the effects of `PackAttribute` easier.
@@ -1976,6 +1977,31 @@ TEST(MeshPackingTest, ComputeCodingParamsRangeIsLargerThanFloatMax) {
                           {.minimum = {10, -3e38}, .maximum = {10, 3e38}}),
       StatusIs(absl::StatusCode::kInvalidArgument,
                HasSubstr("exceeds float precision")));
+}
+
+TEST(MeshPackingTest, IsUnpackedFloatRepresentableChecksBoundsAndFiniteness) {
+  const MeshAttributeCodingParams::ComponentCodingParams kUnit = {.offset = 0.f,
+                                                                  .scale = 1.f};
+  EXPECT_TRUE(IsUnpackedFloatRepresentable(kUnit, kMax12Bit, 0.f));
+  EXPECT_TRUE(IsUnpackedFloatRepresentable(kUnit, kMax12Bit, -0.49f));
+  EXPECT_TRUE(IsUnpackedFloatRepresentable(kUnit, kMax12Bit, 4095.49f));
+  EXPECT_FALSE(IsUnpackedFloatRepresentable(kUnit, kMax12Bit, -0.5f));
+  EXPECT_FALSE(IsUnpackedFloatRepresentable(kUnit, kMax12Bit, 4095.5f));
+  EXPECT_FALSE(IsUnpackedFloatRepresentable(kUnit, kMax12Bit, kInf));
+  EXPECT_FALSE(IsUnpackedFloatRepresentable(kUnit, kMax12Bit, -kInf));
+  EXPECT_FALSE(IsUnpackedFloatRepresentable(kUnit, kMax12Bit, kNaN));
+
+  // Overflow in `(value - offset) / scale` must be rejected.
+  EXPECT_FALSE(IsUnpackedFloatRepresentable(
+      {.offset = 0.f, .scale = std::numeric_limits<float>::min()}, kMax12Bit,
+      std::numeric_limits<float>::max()));
+
+  // `static_cast<float>(UINT32_MAX)` rounds up to `2^32`, which must be
+  // rejected when compared against `UINT32_MAX`.
+  EXPECT_FALSE(IsUnpackedFloatRepresentable(kUnit, kMax32Bit,
+                                            static_cast<float>(kMax32Bit)));
+  EXPECT_TRUE(IsUnpackedFloatRepresentable(
+      kUnit, kMax32Bit, std::nextafter(static_cast<float>(kMax32Bit), 0.f)));
 }
 
 TEST(MeshPackingTest, ComputeCodingParamsHandlesTinyRangeUnderflowingScale) {

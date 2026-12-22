@@ -2039,6 +2039,175 @@ TEST(MutableMeshTest, AsMeshesBoundsContainUnpackedVertices) {
   }
 }
 
+TEST(MutableMeshTest, AsMeshesDoesNotNudgeToInfinityWithDefaultPackingX12Y20) {
+  absl::StatusOr<MeshFormat> format = MeshFormat::Create(
+      {{MeshFormat::AttributeType::kFloat2PackedInFourUnsignedBytes_X12_Y20,
+        MeshFormat::AttributeId::kPosition}},
+      MeshFormat::IndexFormat::k32BitUnpacked16BitPacked);
+  ASSERT_THAT(format, IsOk());
+
+  constexpr float kFltMax = std::numeric_limits<float>::max();
+  constexpr float kScaleX = 1.f / 4095.f;
+  const float scale_y =
+      mesh_internal::ComputeCodingScale(kFltMax, (1u << 20) - 1);
+  ASSERT_FALSE(std::isfinite(((1u << 20) - 1) * scale_y));
+  const float y_m1 = ((1u << 20) - 2) * scale_y;
+  const float y_m2 = ((1u << 20) - 3) * scale_y;
+
+  // Positive-area triangle that flips negative on quantization; nudging vertex
+  // 2 upward by `scale_y` overflows to `+inf`.
+  MutableMesh mesh(*format);
+  mesh.AppendVertex({kScaleX, y_m1 - 0.4f * scale_y});
+  mesh.AppendVertex({2.f * kScaleX, y_m2 + 0.4f * scale_y});
+  mesh.AppendVertex({0.f, y_m1 + 0.4f * scale_y});
+  mesh.AppendTriangleIndices({0, 1, 2});
+  // Anchor triangles fixing y-bounds to [0, FLT_MAX] and x-bounds to [0, 1].
+  mesh.AppendVertex({0.f, 0.f});
+  mesh.AppendVertex({0.5f, 0.f});
+  mesh.AppendVertex({1.f, 0.f});
+  mesh.AppendTriangleIndices({3, 4, 5});
+  mesh.AppendVertex({0.f, kFltMax});
+  mesh.AppendVertex({0.5f, kFltMax});
+  mesh.AppendVertex({1.f, kFltMax});
+  mesh.AppendTriangleIndices({6, 7, 8});
+
+  // The `+inf` nudge candidate must be rejected rather than packed; packing
+  // still fails cleanly when unpacking the anchor vertex at `FLT_MAX`.
+  EXPECT_THAT(mesh.AsMeshes(), StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(MutableMeshTest, AsMeshesDoesNotNudgeToInfinityWithDefaultPackingXY12) {
+  absl::StatusOr<MeshFormat> format = MeshFormat::Create(
+      {{MeshFormat::AttributeType::kFloat2PackedInThreeUnsignedBytes_XY12,
+        MeshFormat::AttributeId::kPosition}},
+      MeshFormat::IndexFormat::k32BitUnpacked16BitPacked);
+  ASSERT_THAT(format, IsOk());
+
+  constexpr float kFltMax = std::numeric_limits<float>::max();
+  constexpr float kOffsetY = 0.1f * kFltMax;
+  constexpr float kScaleX = 1.f / 4095.f;
+  const float scale_y =
+      mesh_internal::ComputeCodingScale(kFltMax - kOffsetY, 4095);
+  ASSERT_FALSE(std::isfinite(kOffsetY + 4095.f * scale_y));
+  const float y_m1 = kOffsetY + 4094.f * scale_y;
+  const float y_m2 = kOffsetY + 4093.f * scale_y;
+
+  MutableMesh mesh(*format);
+  mesh.AppendVertex({kScaleX, y_m1 - 0.4f * scale_y});
+  mesh.AppendVertex({2.f * kScaleX, y_m2 + 0.4f * scale_y});
+  mesh.AppendVertex({0.f, y_m1 + 0.4f * scale_y});
+  mesh.AppendTriangleIndices({0, 1, 2});
+  mesh.AppendVertex({0.f, kOffsetY});
+  mesh.AppendVertex({0.5f, kOffsetY});
+  mesh.AppendVertex({1.f, kOffsetY});
+  mesh.AppendTriangleIndices({3, 4, 5});
+  mesh.AppendVertex({0.f, kFltMax});
+  mesh.AppendVertex({0.5f, kFltMax});
+  mesh.AppendVertex({1.f, kFltMax});
+  mesh.AppendTriangleIndices({6, 7, 8});
+
+  EXPECT_THAT(mesh.AsMeshes(), StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(MutableMeshTest, AsMeshesDoesNotNudgeToInfinityWithCustomPackingParams) {
+  absl::StatusOr<MeshFormat> format = MeshFormat::Create(
+      {{MeshFormat::AttributeType::kFloat2PackedInThreeUnsignedBytes_XY12,
+        MeshFormat::AttributeId::kPosition}},
+      MeshFormat::IndexFormat::k32BitUnpacked16BitPacked);
+  ASSERT_THAT(format, IsOk());
+
+  // All input vertices unpack finitely (y <= 3e38), while nudging vertex 2 from
+  // quantized y = 3 to y = 4 overflows to `+inf`.
+  const MeshAttributeCodingParams kParams = {
+      {{.offset = 0.f, .scale = 1.f}, {.offset = 0.f, .scale = 1e38f}}};
+  MutableMesh mesh(*format);
+  mesh.AppendVertex({1.f, 2.6e38f});
+  mesh.AppendVertex({2.f, 2.4e38f});
+  mesh.AppendVertex({0.f, 3.4e38f});
+  mesh.AppendTriangleIndices({0, 1, 2});
+
+  absl::StatusOr<absl::InlinedVector<Mesh, 1>> meshes =
+      mesh.AsMeshes({kParams});
+  ASSERT_THAT(meshes, IsOkAndHolds(SizeIs(1)));
+  for (uint32_t i = 0; i < (*meshes)[0].VertexCount(); ++i) {
+    Point p = (*meshes)[0].VertexPosition(i);
+    EXPECT_TRUE(std::isfinite(p.x));
+    EXPECT_TRUE(std::isfinite(p.y));
+    SmallArray<uint32_t, 4> packed =
+        (*meshes)[0].PackedIntegersForFloatVertexAttribute(i, 0);
+    EXPECT_LE(packed[0], 4095u);
+    EXPECT_LE(packed[1], 4095u);
+  }
+  EXPECT_THAT(*meshes, Each(MeshTrianglesHaveNonNegativeArea()));
+}
+
+TEST(MutableMeshTest,
+     AsMeshesDoesNotNudgePastMaxQuantizedValueFromFiniteRounding) {
+  absl::StatusOr<MeshFormat> format = MeshFormat::Create(
+      {{MeshFormat::AttributeType::kFloat2PackedInThreeUnsignedBytes_XY12,
+        MeshFormat::AttributeId::kPosition}},
+      MeshFormat::IndexFormat::k32BitUnpacked16BitPacked);
+  ASSERT_THAT(format, IsOk());
+
+  // `offset_y + 4095 * scale_y` stays finite, but rounds up so that its
+  // quantized integer value is 4096 (> 4095).
+  constexpr float kOffsetY = 1.f;
+  constexpr float kScaleY = 0.9f * std::numeric_limits<float>::epsilon();
+  const float upper_bound = kOffsetY + 4095.f * kScaleY;
+  ASSERT_TRUE(std::isfinite(upper_bound));
+  ASSERT_GT(std::round((upper_bound - kOffsetY) / kScaleY), 4095.f);
+  const float y_m1 = std::nextafter(upper_bound, 0.f);
+  const float y_m2 = std::nextafter(y_m1, 0.f);
+  const float y_m3 = std::nextafter(y_m2, 0.f);
+
+  const MeshAttributeCodingParams kParams = {
+      {{.offset = 0.f, .scale = 1.f}, {.offset = kOffsetY, .scale = kScaleY}}};
+  MutableMesh mesh(*format);
+  mesh.AppendVertex({1.6f, y_m2});
+  mesh.AppendVertex({3.f, y_m3});
+  mesh.AppendVertex({0.4f, y_m1});
+  mesh.AppendTriangleIndices({0, 1, 2});
+
+  absl::StatusOr<absl::InlinedVector<Mesh, 1>> meshes =
+      mesh.AsMeshes({kParams});
+  ASSERT_THAT(meshes, IsOkAndHolds(SizeIs(1)));
+  for (uint32_t i = 0; i < (*meshes)[0].VertexCount(); ++i) {
+    SmallArray<uint32_t, 4> packed =
+        (*meshes)[0].PackedIntegersForFloatVertexAttribute(i, 0);
+    EXPECT_LE(packed[0], 4095u);
+    EXPECT_LE(packed[1], 4095u);
+  }
+  EXPECT_THAT(*meshes, Each(MeshTrianglesHaveNonNegativeArea()));
+}
+
+TEST(MutableMeshTest, AsMeshesRejectsNudgeWithNanSignedArea) {
+  absl::StatusOr<MeshFormat> format = MeshFormat::Create(
+      {{MeshFormat::AttributeType::kFloat2PackedInThreeUnsignedBytes_XY12,
+        MeshFormat::AttributeId::kPosition}},
+      MeshFormat::IndexFormat::k32BitUnpacked16BitPacked);
+  ASSERT_THAT(format, IsOk());
+
+  // Quantizes to {(0, 0), (1e20, 1e20), (2e20, 1e20)} (signed area -inf).
+  // Nudging vertex 2 to (2e20, 2e20) yields `SignedArea() = inf - inf = NaN`,
+  // so correction must reject it and nudge vertex 1 to (1e20, 0) instead
+  // (signed area +inf).
+  const MeshAttributeCodingParams kParams = {
+      {{.offset = 0.f, .scale = 1e20f}, {.offset = 0.f, .scale = 1e20f}}};
+  MutableMesh mesh(*format);
+  mesh.AppendVertex({0.f, 0.f});
+  mesh.AppendVertex({1e20f, 0.6e20f});
+  mesh.AppendVertex({2e20f, 1.4e20f});
+  mesh.AppendTriangleIndices({0, 1, 2});
+
+  absl::StatusOr<absl::InlinedVector<Mesh, 1>> meshes =
+      mesh.AsMeshes({kParams});
+  ASSERT_THAT(meshes, IsOkAndHolds(SizeIs(1)));
+  EXPECT_EQ((*meshes)[0].VertexPosition(1), (Point{1e20f, 0.f}));
+  EXPECT_EQ((*meshes)[0].VertexPosition(2), (Point{2e20f, 1e20f}));
+  EXPECT_FALSE(std::isnan((*meshes)[0].GetTriangle(0).SignedArea()));
+  EXPECT_THAT(*meshes, Each(MeshTrianglesHaveNonNegativeArea()));
+}
+
 void AsMeshesDoesNotFailForValidMutableMesh(const MutableMesh& mesh) {
   // `AsMeshes` will now always succeed on a valid arbitrary MutableMesh, but
   // the result may contain flipped triangles.

@@ -485,8 +485,6 @@ cc_library(
     srcs = ["mutable_mesh.cc"],
     hdrs = ["mutable_mesh.h"],
     deps = [
-        ":box",
-        ":envelope",
         ":mesh",
         ":mesh_format",
         ":mesh_packing_types",

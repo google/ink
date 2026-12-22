@@ -39,8 +39,6 @@
 #include "absl/strings/str_join.h"
 #include "absl/strings/substitute.h"
 #include "absl/types/span.h"
-#include "ink/geometry/box.h"
-#include "ink/geometry/envelope.h"
 #include "ink/geometry/internal/mesh_constants.h"
 #include "ink/geometry/internal/mesh_packing.h"
 #include "ink/geometry/mesh.h"
@@ -280,8 +278,8 @@ struct FlippedTriangleCorrectionData {
   // The set of adjacent triangles for each triangle in the mesh, where
   // "adjacent" means that they share one or more vertices.
   std::vector<absl::flat_hash_set<uint32_t>> adjacent_triangles;
-  // The bounds of the representable quantized values.
-  Box quantization_bounds;
+  // The maximum representable quantized integer value for x and y.
+  std::array<uint32_t, 2> max_quantized_values;
   // The corrected vertices, in the mesh's coordinate space.
   absl::flat_hash_map<uint32_t, Point> corrected_vertices;
 };
@@ -349,19 +347,17 @@ void PopulateAdjacentTriangleMap(FlippedTriangleCorrectionData& data) {
   }
 }
 
-Box CalculateQuantizationBounds(const FlippedTriangleCorrectionData& data,
-                                SmallArray<uint8_t, 4> bits_per_component) {
-  ABSL_DCHECK_EQ(bits_per_component.Size(), 2);
-  float max_value_for_x_bits =
-      mesh_internal::MaxValueForBits(bits_per_component[0]);
-  float max_value_for_y_bits =
-      mesh_internal::MaxValueForBits(bits_per_component[1]);
-  auto x_component = data.packing_params->components[0];
-  auto y_component = data.packing_params->components[1];
-  return Box::FromTwoPoints(
-      {x_component.offset, y_component.offset},
-      {x_component.offset + max_value_for_x_bits * x_component.scale,
-       y_component.offset + max_value_for_y_bits * y_component.scale});
+// Returns true if both components of `point` are finite and quantize into
+// `[0, data.max_quantized_values[i]]` under `data.packing_params`, matching the
+// preconditions of `mesh_internal::PackAttribute`.
+bool IsPointRepresentable(const FlippedTriangleCorrectionData& data,
+                          Point point) {
+  return mesh_internal::IsUnpackedFloatRepresentable(
+             data.packing_params->components[0], data.max_quantized_values[0],
+             point.x) &&
+         mesh_internal::IsUnpackedFloatRepresentable(
+             data.packing_params->components[1], data.max_quantized_values[1],
+             point.y);
 }
 
 Triangle GetQuantizedTriangle(const FlippedTriangleCorrectionData& data,
@@ -489,12 +485,16 @@ std::optional<NudgeCandidate> MaybeMakeNudgeCandidate(
   }
   Triangle nudged_triangle = GetNudgedTriangle(
       quantized_triangle, nudge_vectors, nudge_bitmask, *data.packing_params);
-  if (nudged_triangle.SignedArea() < 0) {
-    // This nudge didn't fix it, the triangle is still flipped.
+  const float nudged_area = nudged_triangle.SignedArea();
+  if (std::isnan(nudged_area) || nudged_area < 0) {
+    // This nudge didn't fix it (the triangle is still flipped, or its area
+    // overflowed to NaN).
     return std::nullopt;
   }
-  if (!data.quantization_bounds.Contains(*Envelope(nudged_triangle).AsBox())) {
-    // This nudge take the triangle outside bounds of representable values.
+  if (!IsPointRepresentable(data, nudged_triangle.p0) ||
+      !IsPointRepresentable(data, nudged_triangle.p1) ||
+      !IsPointRepresentable(data, nudged_triangle.p2)) {
+    // This nudge takes the triangle outside bounds of representable values.
     return std::nullopt;
   }
 
@@ -534,11 +534,13 @@ std::optional<NudgeCandidate> MaybeMakeNudgeCandidate(
     // loop forever, we only allow triangles change from kNotFlipped to kFlipped
     // tp kFixed, and reject candidates that would re-flip an already fixed
     // triangle.
-    if (adj_tri.SignedArea() < 0) {
+    const float adj_area = adj_tri.SignedArea();
+    if (std::isnan(adj_area) || adj_area < 0) {
       if (state == TriFlipState::kNotFlipped) {
         candidate.newly_flipped_adjacent_tris.insert(adj_tri_idx);
       } else if (state == TriFlipState::kFixed) {
-        // Don't consider candidates that re-flip an already fixed triangle.
+        // Don't consider candidates that re-flip an already fixed triangle or
+        // leave its area NaN.
         return std::nullopt;
       }
     } else if (state == TriFlipState::kFlipped) {
@@ -622,8 +624,11 @@ absl::flat_hash_map<uint32_t, Point> GetCorrectedPackedVertexPositions(
   if (data.flipped_tri_queue.empty()) return {};
 
   PopulateAdjacentTriangleMap(data);
-  data.quantization_bounds =
-      CalculateQuantizationBounds(data, *bits_per_component);
+  ABSL_DCHECK_EQ(bits_per_component->Size(), 2);
+  data.max_quantized_values = {
+      mesh_internal::MaxValueForBits((*bits_per_component)[0]),
+      mesh_internal::MaxValueForBits((*bits_per_component)[1]),
+  };
 
   // Iterator through the flipped triangles, nudging the vertices to try to
   // un-flip them.
