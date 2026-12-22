@@ -103,7 +103,10 @@ class OpenGlRenderer {
   //
   // `texture_store`: Optional texture store used to resolve brush paint
   //   textures by client texture ID. If null, textured brushes render without
-  //   texture layers.
+  //   texture layers. Successfully resolved textures (both caller-owned GL
+  //   texture IDs and uploaded pixel buffers) are cached on the renderer until
+  //   `Destroy()`; `std::nullopt` responses and invalid payloads are not
+  //   cached.
   // `options`: Configuration options for anti-aliasing, stencil support,
   //   framebuffer color encoding, and GL symbol loading.
   static absl::StatusOr<OpenGlRenderer> Create(

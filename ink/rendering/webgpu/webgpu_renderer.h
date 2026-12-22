@@ -42,7 +42,8 @@
 
 namespace ink::rendering::webgpu {
 
-// Stores textures mapped by their client texture ID for use by WebGpuRenderer.
+// Stores pre-created `wgpu::Texture` objects mapped by their client texture ID
+// for use by `WebGpuRenderer`.
 class WebGpuTextureStore {
  public:
   // Alpha representation of caller-supplied sRGB RGBA8 pixel bytes.
@@ -70,7 +71,10 @@ class WebGpuTextureStore {
                                    absl::Span<const uint8_t> rgba8_pixels,
                                    AlphaType alpha_type = AlphaType::kStraight);
 
-  // Retrieves the texture for `id`, or a null `wgpu::Texture` if not found.
+  // Retrieves the pre-created texture for `id`, or a null `wgpu::Texture` if
+  // not found. `WebGpuRenderer` queries this map and creates a
+  // `wgpu::TextureView` on each draw call without maintaining a separate
+  // texture cache.
   wgpu::Texture GetTexture(absl::string_view id) const;
 
  private:
@@ -82,6 +86,11 @@ class WebGpuRenderer {
  public:
   // Creates and initializes a `WebGpuRenderer` on `device`.
   //
+  // `texture_store`: Optional store of pre-created `wgpu::Texture` objects
+  //   used to resolve brush paint textures by client texture ID. If null,
+  //   textured brushes render without texture layers. `WebGpuRenderer` queries
+  //   `texture_store->GetTexture(...)` on each draw call without maintaining a
+  //   separate texture cache.
   // `color_format`: Format of the target color attachment view. Defaults to
   //   `RGBA8UnormSrgb` so the GPU performs linear-to-sRGB encoding and blends
   //   between coats and strokes in linear sRGB. Non-sRGB 8-bit normalized

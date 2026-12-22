@@ -69,6 +69,10 @@ class OpenGlTextureStore {
   void SetTextureData(absl::string_view id, OpenGlTextureData data);
 
   // Returns texture data for `id`, or `std::nullopt` if not found.
+  // `OpenGlTextureStore` itself does not cache `TextureProvider` results,
+  // while `OpenGlRenderer` caches successfully resolved textures until
+  // `Destroy()` (and does not cache `std::nullopt` or invalid payloads), so
+  // providers should return deterministic results for a given `id`.
   std::optional<OpenGlTextureData> GetTexture(absl::string_view id) const;
 
  private:

@@ -26,7 +26,10 @@ NS_ASSUME_NONNULL_BEGIN
 /**
  * Retrieve a UIImage for the given texture ID. This may be called synchronously during drawing,
  * so preferably this should use pre-loaded UIImage objects (that is, initialized from CGImage
- * instead of CIImage).
+ * instead of CIImage). Successfully loaded textures are expected to be cached by consumers (for
+ * example, `MetalRenderer` caches uploaded `MTLTexture` objects for its lifetime), so this should
+ * return a deterministic result for a given ID; `nil` returns and images that fail to upload are
+ * not cached.
  *
  * Textures can be disabled by having load always return null. null should also be returned when a
  * texture can not be loaded. If null is returned, the texture layer in question should be

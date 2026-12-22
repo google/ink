@@ -49,7 +49,9 @@ class MetalRenderer {
   //   `std::nullopt` to enable shader-based anti-aliasing instead. Set to `1`
   //   to disable both MSAA and shader-based anti-aliasing.
   // `texture_bitmap_store`: Optional opaque pointer to
-  // `id<INKTextureImageSource>`.
+  //   `id<INKTextureImageSource>`. Successfully uploaded `MTLTexture` entries
+  //   are cached on the renderer for its lifetime; `nil` returns and failed
+  //   uploads are not cached.
   static absl::StatusOr<MetalRenderer> Create(
       void* device, uint64_t color_pixel_format, uint64_t stencil_pixel_format,
       std::optional<int> sample_count = std::nullopt,
