@@ -30,6 +30,7 @@ cc_binary(
         "-lembind",
         "-sMODULARIZE=1",
         "-sEXPORT_NAME=createInkKmpModule",
+        "-sENVIRONMENT=web,worker",
         "-sALLOW_MEMORY_GROWTH=1",
         "-sSINGLE_FILE=1",
         "-sWASM_ASYNC_COMPILATION=0",
