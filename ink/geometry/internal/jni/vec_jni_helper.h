@@ -17,6 +17,9 @@
 
 #include <jni.h>
 
+#include <bit>
+#include <cstdint>
+
 #include "ink/geometry/internal/jni/geometry_types_native.h"
 
 namespace ink::jni {
@@ -35,6 +38,17 @@ jobject CreateJImmutableVecOrThrow(JNIEnv* env, const GeometryNative_Vec& vec);
 void FillJMutableVecOrThrow(JNIEnv* env, float x, float y, jobject mutable_vec);
 void FillJMutableVecOrThrow(JNIEnv* env, const GeometryNative_Vec& vec,
                             jobject mutable_vec);
+
+// Packs `vec`'s IEEE-754 float bit patterns into a single `jlong` (high 32 bits
+// = `vec.x`, low 32 bits = `vec.y`) so 2D vector results can be returned across
+// JNI as a primitive without allocating or invoking JVM callbacks.
+inline jlong PackVecToJLong(const GeometryNative_Vec& vec) {
+  static_assert(sizeof(uint32_t) == sizeof(float));
+  const uint64_t x_bits = static_cast<uint64_t>(std::bit_cast<uint32_t>(vec.x))
+                          << 32;
+  const uint64_t y_bits = std::bit_cast<uint32_t>(vec.y);
+  return static_cast<jlong>(x_bits | y_bits);
+}
 
 }  // namespace ink::jni
 

@@ -14,47 +14,28 @@
 
 #include <jni.h>
 
-#include "ink/geometry/internal/jni/geometry_types_native.h"
 #include "ink/geometry/internal/jni/segment_native.h"
 #include "ink/geometry/internal/jni/vec_jni_helper.h"
 #include "ink/jni/internal/jni_defines.h"
 #include "ink/jni/internal/status_jni_helper.h"
 
-using ::ink::jni::CreateJImmutableVecOrThrow;
-using ::ink::jni::FillJMutableVecOrThrow;
+using ::ink::jni::PackVecToJLong;
 using ::ink::jni::ThrowExceptionFromStatusCallback;
 
 extern "C" {
 
-JNI_METHOD(geometry, SegmentNative, jobject, createMidpoint)
+JNI_METHOD(geometry, SegmentNative, jlong, packedMidpoint)
 (JNIEnv* env, jobject object, jfloat start_x, jfloat start_y, jfloat end_x,
  jfloat end_y) {
-  return CreateJImmutableVecOrThrow(
-      env, SegmentNative_computeMidpoint(start_x, start_y, end_x, end_y));
+  return PackVecToJLong(
+      SegmentNative_computeMidpoint(start_x, start_y, end_x, end_y));
 }
 
-JNI_METHOD(geometry, SegmentNative, void, populateMidpoint)
-(JNIEnv* env, jobject object, jfloat start_x, jfloat start_y, jfloat end_x,
- jfloat end_y, jobject out_mutable_vec) {
-  GeometryNative_Vec midpoint =
-      SegmentNative_computeMidpoint(start_x, start_y, end_x, end_y);
-  FillJMutableVecOrThrow(env, midpoint, out_mutable_vec);
-}
-
-JNI_METHOD(geometry, SegmentNative, jobject, createLerpPoint)
+JNI_METHOD(geometry, SegmentNative, jlong, packedLerpPoint)
 (JNIEnv* env, jobject object, jfloat start_x, jfloat start_y, jfloat end_x,
  jfloat end_y, jfloat ratio) {
-  return CreateJImmutableVecOrThrow(
-      env,
+  return PackVecToJLong(
       SegmentNative_computeLerpPoint(start_x, start_y, end_x, end_y, ratio));
-}
-
-JNI_METHOD(geometry, SegmentNative, void, populateLerpPoint)
-(JNIEnv* env, jobject object, jfloat start_x, jfloat start_y, jfloat end_x,
- jfloat end_y, jfloat ratio, jobject out_mutable_vec) {
-  GeometryNative_Vec point =
-      SegmentNative_computeLerpPoint(start_x, start_y, end_x, end_y, ratio);
-  FillJMutableVecOrThrow(env, point, out_mutable_vec);
 }
 
 JNI_METHOD(geometry, SegmentNative, jfloat, project)

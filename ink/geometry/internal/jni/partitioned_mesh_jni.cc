@@ -18,13 +18,12 @@
 #include <vector>
 
 #include "ink/geometry/internal/jni/box_jni_helper.h"
-#include "ink/geometry/internal/jni/geometry_types_native.h"
 #include "ink/geometry/internal/jni/partitioned_mesh_native.h"
 #include "ink/geometry/internal/jni/vec_jni_helper.h"
 #include "ink/jni/internal/jni_defines.h"
 
 using ::ink::jni::CreateJImmutableBoxOrThrow;
-using ::ink::jni::FillJMutableVecOrThrow;
+using ::ink::jni::PackVecToJLong;
 
 extern "C" {
 
@@ -64,13 +63,11 @@ JNI_METHOD(geometry, PartitionedMeshNative, jint, getOutlineVertexCount)
       native_pointer, group_index, outline_index);
 }
 
-JNI_METHOD(geometry, PartitionedMeshNative, void, populateOutlineVertexPosition)
+JNI_METHOD(geometry, PartitionedMeshNative, jlong, packedOutlineVertexPosition)
 (JNIEnv* env, jobject object, jlong native_pointer, jint group_index,
- jint outline_index, jint outline_vertex_index,
- jobject out_position_mutable_vec) {
-  GeometryNative_Vec position = PartitionedMeshNative_getOutlineVertexPosition(
-      native_pointer, group_index, outline_index, outline_vertex_index);
-  FillJMutableVecOrThrow(env, position, out_position_mutable_vec);
+ jint outline_index, jint outline_vertex_index) {
+  return PackVecToJLong(PartitionedMeshNative_getOutlineVertexPosition(
+      native_pointer, group_index, outline_index, outline_vertex_index));
 }
 
 JNI_METHOD(geometry, PartitionedMeshNative, jobject, createBounds)

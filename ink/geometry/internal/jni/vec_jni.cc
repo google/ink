@@ -14,27 +14,17 @@
 
 #include <jni.h>
 
-#include "ink/geometry/internal/jni/geometry_types_native.h"
 #include "ink/geometry/internal/jni/vec_jni_helper.h"
 #include "ink/geometry/internal/jni/vec_native.h"
 #include "ink/jni/internal/jni_defines.h"
 
-using ::ink::jni::CreateJImmutableVecOrThrow;
-using ::ink::jni::FillJMutableVecOrThrow;
+using ::ink::jni::PackVecToJLong;
 
 extern "C" {
 
-JNI_METHOD(geometry, VecNative, jobject, unitVec)
-(JNIEnv* env, jobject object, jfloat vec_X, jfloat vec_Y) {
-  GeometryNative_Vec unit_vec = VecNative_unitVec(vec_X, vec_Y);
-  return CreateJImmutableVecOrThrow(env, unit_vec);
-}
-
-JNI_METHOD(geometry, VecNative, void, populateUnitVec)
-(JNIEnv* env, jobject object, jfloat vec_X, jfloat vec_Y,
- jobject output_mutable_vec) {
-  FillJMutableVecOrThrow(env, VecNative_unitVec(vec_X, vec_Y),
-                         output_mutable_vec);
+JNI_METHOD(geometry, VecNative, jlong, packedUnitVec)
+(JNIEnv* env, jobject object, jfloat vec_x, jfloat vec_y) {
+  return PackVecToJLong(VecNative_unitVec(vec_x, vec_y));
 }
 
 JNI_METHOD(geometry, VecNative, jfloat, absoluteAngleBetweenInDegrees)

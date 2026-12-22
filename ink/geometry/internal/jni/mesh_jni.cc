@@ -32,7 +32,7 @@ namespace {
 using ::ink::Mesh;
 using ::ink::jni::ByteSpanToUnsafelyMutableDirectByteBuffer;
 using ::ink::jni::CreateJImmutableBoxOrThrow;
-using ::ink::jni::FillJMutableVecOrThrow;
+using ::ink::jni::PackVecToJLong;
 using ::ink::native::CastToObject;
 
 // The maximum supported number of attribute unpacking components.
@@ -140,12 +140,10 @@ JNI_METHOD(geometry, MeshNative, jlong, newCopyOfFormat)
   return MeshNative_newCopyOfFormat(native_pointer);
 }
 
-JNI_METHOD(geometry, MeshNative, void, fillPosition)
-(JNIEnv* env, jobject object, jlong native_pointer, jint vertex_index,
- jobject mutable_vec) {
-  FillJMutableVecOrThrow(
-      env, MeshNative_getVertexPosition(native_pointer, vertex_index),
-      mutable_vec);
+JNI_METHOD(geometry, MeshNative, jlong, packedPosition)
+(JNIEnv* env, jobject object, jlong native_pointer, jint vertex_index) {
+  return PackVecToJLong(
+      MeshNative_getVertexPosition(native_pointer, vertex_index));
 }
 
 }  // extern "C"

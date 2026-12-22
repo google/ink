@@ -27,7 +27,7 @@
 
 using ::ink::jni::ByteSpanToUnsafelyMutableDirectByteBuffer;
 using ::ink::jni::FillJBoxAccumulatorOrThrow;
-using ::ink::jni::FillJMutableVecOrThrow;
+using ::ink::jni::PackVecToJLong;
 using ::ink::jni::ThrowExceptionFromStatusCallback;
 using ::ink::jni::UpdateJStrokeInputOrThrow;
 using ::ink::native::CastToObject;
@@ -181,24 +181,18 @@ JNI_METHOD(strokes, InProgressStrokeNative, jint, getOutlineVertexCount)
       native_pointer, coat_index, outline_index);
 }
 
-JNI_METHOD(strokes, InProgressStrokeNative, void, fillOutlinePosition)
+JNI_METHOD(strokes, InProgressStrokeNative, jlong, packedOutlinePosition)
 (JNIEnv* env, jobject thiz, jlong native_pointer, jint coat_index,
- jint outline_index, jint outline_vertex_index, jobject out_position) {
-  FillJMutableVecOrThrow(
-      env,
-      InProgressStrokeNative_getOutlinePosition(
-          native_pointer, coat_index, outline_index, outline_vertex_index),
-      out_position);
+ jint outline_index, jint outline_vertex_index) {
+  return PackVecToJLong(InProgressStrokeNative_getOutlinePosition(
+      native_pointer, coat_index, outline_index, outline_vertex_index));
 }
 
-JNI_METHOD(strokes, InProgressStrokeNative, void, fillPosition)
+JNI_METHOD(strokes, InProgressStrokeNative, jlong, packedPosition)
 (JNIEnv* env, jobject thiz, jlong native_pointer, jint coat_index,
- jint partition_index, jint vertex_index, jobject out_position) {
-  FillJMutableVecOrThrow(
-      env,
-      InProgressStrokeNative_getPosition(native_pointer, coat_index,
-                                         partition_index, vertex_index),
-      out_position);
+ jint partition_index, jint vertex_index) {
+  return PackVecToJLong(InProgressStrokeNative_getPosition(
+      native_pointer, coat_index, partition_index, vertex_index));
 }
 
 JNI_METHOD(strokes, InProgressStrokeNative, jint, getMeshPartitionCount)

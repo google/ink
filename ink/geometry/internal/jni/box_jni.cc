@@ -15,28 +15,18 @@
 #include <jni.h>
 
 #include "ink/geometry/internal/jni/box_native.h"
-#include "ink/geometry/internal/jni/geometry_types_native.h"
 #include "ink/geometry/internal/jni/vec_jni_helper.h"
 #include "ink/jni/internal/jni_defines.h"
 
-using ::ink::jni::CreateJImmutableVecOrThrow;
-using ::ink::jni::FillJMutableVecOrThrow;
+using ::ink::jni::PackVecToJLong;
 
 extern "C" {
 
-JNI_METHOD(geometry, BoxNative, jobject, createCenter)
-(JNIEnv* env, jobject object, float box_x_min, jfloat box_y_min,
+JNI_METHOD(geometry, BoxNative, jlong, packedCenter)
+(JNIEnv* env, jobject object, jfloat box_x_min, jfloat box_y_min,
  jfloat box_x_max, jfloat box_y_max) {
-  return CreateJImmutableVecOrThrow(
-      env, BoxNative_createCenter(box_x_min, box_y_min, box_x_max, box_y_max));
-}
-
-JNI_METHOD(geometry, BoxNative, void, populateCenter)
-(JNIEnv* env, jobject object, float box_x_min, jfloat box_y_min,
- jfloat box_x_max, jfloat box_y_max, jobject mutable_vec) {
-  GeometryNative_Vec center =
-      BoxNative_createCenter(box_x_min, box_y_min, box_x_max, box_y_max);
-  FillJMutableVecOrThrow(env, center, mutable_vec);
+  return PackVecToJLong(
+      BoxNative_createCenter(box_x_min, box_y_min, box_x_max, box_y_max));
 }
 
 JNI_METHOD(geometry, BoxNative, jboolean, containsPoint)
