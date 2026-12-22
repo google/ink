@@ -44,6 +44,10 @@ class Stroke {
 
   // Creates a stroke using the given `brush` and `inputs` to generate the
   // shape.
+  //
+  // Treats `inputs` as finished and evaluates any time-based brush shape
+  // behaviors to completion. Uses `inputs.GetNoiseSeed()` to seed any noise
+  // generators.
   Stroke(const Brush& brush, const StrokeInputBatch& inputs);
 
   // Constructs with the given `brush`, `inputs`, and a pre-generated

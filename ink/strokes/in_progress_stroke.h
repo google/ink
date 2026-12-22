@@ -62,8 +62,9 @@ class InProgressStrokeWrapper;
 //   3. Calling `FinishInputs()` once there are no more inputs for this stroke
 //      (e.g. the user lifts the stylus from the screen).
 //   4. Continuing to call `UpdateShape()` and render after `FinishInputs()`
-//      until `NeedsUpdate()` returns false (to allow any lingering brush
-//      animations to complete).
+//      until `NeedsUpdate()` returns false (to apply `FinishInputs()` and
+//      any remaining queued inputs, clear predicted inputs, and allow any
+//      lingering brush animations to complete).
 //   5. Extracting the completed stroke by calling `CopyToStroke()`.
 //   6. Preferably, reusing the allocations in this object by persisting it and
 //      going back to step 1.
@@ -138,19 +139,24 @@ class InProgressStroke {
   absl::Status EnqueueInputs(const StrokeInputBatch& real_inputs,
                              const StrokeInputBatch& predicted_inputs);
 
-  // Indicates that the inputs for the current stroke are finished. After
-  // calling this, it is an error to call `EnqueueInputs()` until `Start()` is
-  // called again to start a new stroke. This method is idempotent; it has no
-  // effect if `Start()` was never called, or if this method has already been
-  // called since the last call to `Start()`.
+  // Indicates that the inputs for the current stroke are finished and discards
+  // any queued predicted inputs. After calling this, it is an error to call
+  // `EnqueueInputs()` until `Start()` is called again to start a new stroke.
+  // This method is idempotent; it has no effect if `Start()` was never called,
+  // or if this method has already been called since the last call to `Start()`.
+  //
+  // Like `EnqueueInputs()`, this does not immediately update stroke geometry or
+  // clear already-processed predicted inputs; the finished-input state will be
+  // applied on the next call to `UpdateShape()`.
   void FinishInputs();
 
   // Updates the stroke geometry up to the given duration since the start of the
   // stroke (relative to the same zero point as `StrokeInput::elapsed_time`).
-  // This will consume any inputs queued up by calls to `EnqueueInputs()`, and
-  // cause brush animations (if any) to progress up to the specified time. Any
-  // stroke geometry resulting from previously-predicted input from before the
-  // previous call to this method will be cleared.
+  // This will consume any inputs queued up by calls to `EnqueueInputs()` and
+  // any pending `FinishInputs()` call, and cause brush animations (if any) to
+  // progress up to the specified time. Any stroke geometry resulting from
+  // previously-predicted input from before the previous call to this method
+  // will be cleared.
   //
   // This method requires that:
   //   * `Start()` has been previously called to set the current `Brush`.
@@ -159,6 +165,13 @@ class InProgressStroke {
   //
   // If the above requirements are not satisfied, an error is returned and this
   // object is left in the state it had prior to the call.
+  //
+  // Generally, call this in sync with the animation clock so shape animations
+  // progress smoothly at their intended rate. To force time-based shape effects
+  // to finish immediately rather than animating smoothly (for example, when
+  // backgrounding the app or saving a document without waiting for lingering
+  // animations to complete), pass `Duration32::Infinite()`; doing so while the
+  // stroke is being rendered may look choppy.
   absl::Status UpdateShape(Duration32 current_elapsed_time);
 
   // Returns true if `FinishInputs()` has been called since the last call to
