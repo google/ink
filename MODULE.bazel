@@ -13,7 +13,7 @@
 # limitations under the License.
 
 # When this is updated, the lockfile should be regenerated with:
-# bazel-8.7.0 mod deps --lockfile_mode=update
+# bazelisk mod deps --lockfile_mode=update
 
 module(
     name = "ink",
