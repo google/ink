@@ -48,6 +48,8 @@ class DerivativeCalculator {
     ~AverageDerivative() = default;
 
     void Add(Vec v);
+    // Adds a vector given its precomputed unit vector and magnitude.
+    void AddUnitVector(Vec unit_vector, float magnitude);
     void Add(const AverageDerivative& other);
 
     // Returns the average value based the values added since construction.
