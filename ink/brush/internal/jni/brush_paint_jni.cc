@@ -312,6 +312,14 @@ JNI_METHOD(brush, ColorFunctionNative, jlong, computeTransformedColorLong)
       color_space, &ComposeColorLongFromComponentsCallback);
 }
 
+JNI_METHOD(brush, BrushPaintNative, jlong, computeTransformedColorLong)
+(JNIEnv* env, jobject object, jlong native_pointer, jfloat color_red,
+ jfloat color_green, jfloat color_blue, jfloat color_alpha, jint color_space) {
+  return BrushPaintNative_computeTransformedColorLong(
+      env, native_pointer, color_red, color_green, color_blue, color_alpha,
+      color_space, &ComposeColorLongFromComponentsCallback);
+}
+
 JNI_METHOD(brush, BrushPaintNative, jint, calculateMinimumRequiredVersion)
 (JNIEnv* env, jobject thiz, jlong native_pointer) {
   return BrushPaintNative_calculateMinimumRequiredVersion(native_pointer);

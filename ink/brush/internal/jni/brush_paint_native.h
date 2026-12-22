@@ -151,6 +151,12 @@ int64_t ColorFunctionNative_computeTransformedColorLong(
     ColorNativeComposeColorLongFromComponentsFn
         compose_color_long_from_components_callback);
 
+int64_t BrushPaintNative_computeTransformedColorLong(
+    void* compose_color_long_pass_through, int64_t native_ptr, float color_red,
+    float color_green, float color_blue, float color_alpha, int color_space_id,
+    ColorNativeComposeColorLongFromComponentsFn
+        compose_color_long_from_components_callback);
+
 int BrushPaintNative_calculateMinimumRequiredVersion(int64_t native_ptr);
 int BrushPaintNative_getBlendModeMinimumRequiredVersion(int blend_mode_int);
 int BrushPaintNative_getTextureWrapMinimumRequiredVersion(int wrap_int);

@@ -416,6 +416,20 @@ int64_t ColorFunctionNative_computeTransformedColorLong(
                           compose_color_long_from_components_callback);
 }
 
+int64_t BrushPaintNative_computeTransformedColorLong(
+    void* compose_color_long_pass_through, int64_t native_ptr, float color_red,
+    float color_green, float color_blue, float color_alpha, int color_space_id,
+    ColorNativeComposeColorLongFromComponentsFn
+        compose_color_long_from_components_callback) {
+  const Color input_color = Color::FromFloat(
+      color_red, color_green, color_blue, color_alpha,
+      Color::Format::kGammaEncoded, static_cast<ColorSpace>(color_space_id));
+  const Color output_color = ColorFunction::ApplyAll(
+      CastToObject<BrushPaint>(native_ptr).color_functions, input_color);
+  return ComputeColorLong(compose_color_long_pass_through, output_color,
+                          compose_color_long_from_components_callback);
+}
+
 int BrushPaintNative_calculateMinimumRequiredVersion(int64_t native_ptr) {
   return CalculateMinimumRequiredVersion(CastToObject<BrushPaint>(native_ptr))
       .value();
