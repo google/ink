@@ -17,6 +17,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -220,6 +221,7 @@ PartitionedMesh::Data::FromMeshGroups(absl::Span<const MeshGroup> groups) {
     total_outlines += groups[i].outlines.size();
   }
 
+  uint64_t total_triangles = 0;
   absl::InlinedVector<MeshFormat, 1> group_formats;
   group_formats.reserve(groups.size());
   for (const MeshGroup& group : groups) {
@@ -240,9 +242,17 @@ PartitionedMesh::Data::FromMeshGroups(absl::Span<const MeshGroup> groups) {
     }
 
     for (size_t i = 0; i < group.meshes.size(); ++i) {
-      if (group.meshes[i].TriangleCount() == 0) {
+      uint32_t triangle_count = group.meshes[i].TriangleCount();
+      if (triangle_count == 0) {
         return absl::InvalidArgumentError(
             absl::Substitute("Mesh at index $0 contains no triangles", i));
+      }
+      total_triangles += triangle_count;
+      if (total_triangles > std::numeric_limits<uint32_t>::max()) {
+        return absl::InvalidArgumentError(absl::Substitute(
+            "Too many triangles; PartitionedMesh supports a maximum of "
+            "2^32 - 1 (4294967295) triangles (at least $0 triangles given)",
+            total_triangles));
       }
     }
     for (uint32_t o_idx = 0; o_idx < group.outlines.size(); ++o_idx) {
@@ -584,25 +594,25 @@ const RTree& PartitionedMesh::Data::SpatialIndex() const {
   // result.
   if (rtree_ != nullptr) return *rtree_;
 
-  uint32_t n_tris = 0;
+  uint64_t n_tris = 0;
   for (const Mesh& mesh : meshes_) n_tris += mesh.TriangleCount();
+  ABSL_CHECK_LE(n_tris, std::numeric_limits<uint32_t>::max());
 
   // This generates each valid `TriangleIndexPair` for this `PartitionedMesh`,
   // in order of mesh index, then triangle index.
   //
-  // We want to start at mesh_index = 0, triangle_index = 0, but since they're
-  // `uint16_t`s, we have to make a copy of the current index, then increment
-  // the current value, then return the copy (analogous to the post-increment
-  // operator).
+  // We track `mesh_index` as `uint32_t` rather than `uint16_t` so advancing
+  // past the last mesh does not wrap `uint16_t` when `meshes_.size()` is 2^16.
   auto triangle_index_pair_generator =
-      [this, current_index = TriangleIndexPair{.mesh_index = 0,
-                                               .triangle_index = 0}]() mutable {
-        TriangleIndexPair value_before_increment = current_index;
-        ++current_index.triangle_index;
-        if (current_index.triangle_index >=
-            meshes_[current_index.mesh_index].TriangleCount()) {
-          ++current_index.mesh_index;
-          current_index.triangle_index = 0;
+      [this, mesh_index = uint32_t{0}, triangle_index = uint32_t{0}]() mutable {
+        TriangleIndexPair value_before_increment = {
+            .mesh_index = static_cast<uint16_t>(mesh_index),
+            .triangle_index = triangle_index,
+        };
+        ++triangle_index;
+        if (triangle_index >= meshes_[mesh_index].TriangleCount()) {
+          ++mesh_index;
+          triangle_index = 0;
         }
         return value_before_increment;
       };
@@ -612,8 +622,8 @@ const RTree& PartitionedMesh::Data::SpatialIndex() const {
     return *Envelope(meshes[idx.mesh_index].GetTriangle(idx.triangle_index))
                 .AsBox();
   };
-  rtree_ = std::make_unique<RTree>(n_tris, triangle_index_pair_generator,
-                                   bounds_func);
+  rtree_ = std::make_unique<RTree>(static_cast<uint32_t>(n_tris),
+                                   triangle_index_pair_generator, bounds_func);
 
   return *rtree_;
 }

@@ -77,6 +77,8 @@ class Mesh {
   //   std::numeric_limits<float>::max()
   // - More than 2^16 (65536) vertices are given
   // - `triangle_indices.size()` is not divisible by 3
+  // - More than std::numeric_limits<int32_t>::max() / 6 (357913941) triangles
+  //   are given
   // - `triangle_indices` contains any element >=
   //   `vertex_attributes[0].size`
   // - `triangle_indices` contains any element that cannot by

@@ -260,7 +260,7 @@ TriangleIndexPair MutableMultiMesh::GetPartitionTriangle(
     uint32_t partition_index = std::distance(partitions_.begin(), it);
     return TriangleIndexPair{
         static_cast<uint16_t>(partition_index),
-        static_cast<uint16_t>(triangle_index - it->previous_triangle_count),
+        triangle_index - it->previous_triangle_count,
     };
   }
   ABSL_CHECK(false) << "triangle_index out of bounds";

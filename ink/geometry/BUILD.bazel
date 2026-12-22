@@ -548,6 +548,7 @@ cc_library(
         ":mesh_packing_types",
         ":point",
         ":triangle",
+        "//ink/geometry/internal:mesh_constants",
         "//ink/geometry/internal:mesh_packing",
         "//ink/types:small_array",
         "//ink/types/internal:float",

@@ -757,6 +757,15 @@ absl::StatusOr<absl::InlinedVector<Mesh, 1>> MutableMesh::AsMeshes(
   absl::InlinedVector<mesh_internal::PartitionInfo, 1> partitions =
       mesh_internal::PartitionTriangles(index_data_, format_.GetIndexFormat(),
                                         kMaxVerticesPerPartition);
+  for (size_t i = 0; i < partitions.size(); ++i) {
+    if (partitions[i].triangles.size() > mesh_internal::kMaxTrianglesPerMesh) {
+      return absl::FailedPreconditionError(absl::Substitute(
+          "Failed to pack mesh: partition $0 has $1 triangles, exceeding the "
+          "maximum of $2 triangles per Mesh",
+          i, partitions[i].triangles.size(),
+          mesh_internal::kMaxTrianglesPerMesh));
+    }
+  }
   absl::InlinedVector<mesh_internal::AttributeBoundsArray, 1>
       partition_attribute_bounds(partitions.size());
   for (size_t i = 0; i < partitions.size(); ++i) {
