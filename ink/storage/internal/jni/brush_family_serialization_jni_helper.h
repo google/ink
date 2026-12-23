@@ -31,7 +31,8 @@ namespace ink::jni {
 
 class OnDecodeTextureCallback {
  public:
-  OnDecodeTextureCallback(JNIEnv* env, absl_nullable jobject callback);
+  OnDecodeTextureCallback(JNIEnv* absl_nonnull env,
+                          absl_nullable jobject callback);
 
   OnDecodeTextureCallback(const OnDecodeTextureCallback&) = delete;
   OnDecodeTextureCallback& operator=(const OnDecodeTextureCallback&) = delete;
@@ -51,16 +52,17 @@ class OnDecodeTextureCallback {
                                             int bitmap_size);
 
  private:
-  JNIEnv* env_;
+  JNIEnv* absl_nonnull env_;
   absl_nullable jobject callback_;
-  jclass callback_class_;
-  jmethodID on_decode_texture_method_;
+  absl_nullable jclass callback_class_ = nullptr;
+  absl_nullable jmethodID on_decode_texture_method_ = nullptr;
   std::string last_texture_string_;
 };
 
 class JniTextureMap {
  public:
-  JniTextureMap(JNIEnv* env, absl_nullable jobjectArray texture_map_keys,
+  JniTextureMap(JNIEnv* absl_nonnull env,
+                absl_nullable jobjectArray texture_map_keys,
                 absl_nullable jobjectArray texture_map_values);
 
   const char* absl_nonnull* absl_nonnull TextureIds() {
@@ -90,7 +92,7 @@ class JniTextureMap {
 // arrays, which remain valid for the lifetime of this object.
 class JniStringMap {
  public:
-  JniStringMap(JNIEnv* env, absl_nullable jobjectArray keys,
+  JniStringMap(JNIEnv* absl_nonnull env, absl_nullable jobjectArray keys,
                absl_nullable jobjectArray values);
 
   // Not copyable or movable, since the C string pointers point into the owned
@@ -112,7 +114,7 @@ class JniStringMap {
 };
 
 TextureBitmapProvider CreateTextureBitmapProvider(
-    JNIEnv* env, absl_nullable jobjectArray texture_map_keys,
+    JNIEnv* absl_nonnull env, absl_nullable jobjectArray texture_map_keys,
     absl_nullable jobjectArray texture_map_values);
 
 ClientTextureIdProviderAndBitmapReceiver OnDecodeTextureJniWrapper(

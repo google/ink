@@ -26,7 +26,7 @@ namespace ink::rendering::opengl {
 
 // Callback signature for resolving OpenGL ES 3.0 entry points by name
 // (matching `eglGetProcAddress` / `wglGetProcAddress` / `glXGetProcAddress`).
-using GlGetProcAddressFn = void* (*)(const char*);
+using GlGetProcAddressFn = void* absl_nullable (*)(const char* absl_nonnull);
 
 }  // namespace ink::rendering::opengl
 
@@ -171,105 +171,132 @@ inline constexpr GlEnum kGlNone = 0x0000;
 // Runtime-loaded table of OpenGL ES 3.0 entry points used by `OpenGlRenderer`.
 struct GlFunctions {
   // State / queries
-  GlEnum (*get_error)() = nullptr;
-  const GlUbyte* (*get_string)(GlEnum name) = nullptr;
-  void (*get_integerv)(GlEnum pname, GlInt* data) = nullptr;
-  void (*get_integeri_v)(GlEnum target, GlUint index, GlInt* data) = nullptr;
-  void (*get_integer64i_v)(GlEnum target, GlUint index,
-                           GlInt64* data) = nullptr;
-  void (*get_booleanv)(GlEnum pname, GlBoolean* data) = nullptr;
-  GlBoolean (*is_enabled)(GlEnum cap) = nullptr;
-  void (*enable)(GlEnum cap) = nullptr;
-  void (*disable)(GlEnum cap) = nullptr;
+  GlEnum (*absl_nullable get_error)() = nullptr;
+  const GlUbyte* absl_nullable (*absl_nullable get_string)(GlEnum name) =
+      nullptr;
+  void (*absl_nullable get_integerv)(GlEnum pname,
+                                     GlInt* absl_nonnull data) = nullptr;
+  void (*absl_nullable get_integeri_v)(GlEnum target, GlUint index,
+                                       GlInt* absl_nonnull data) = nullptr;
+  void (*absl_nullable get_integer64i_v)(GlEnum target, GlUint index,
+                                         GlInt64* absl_nonnull data) = nullptr;
+  void (*absl_nullable get_booleanv)(GlEnum pname,
+                                     GlBoolean* absl_nonnull data) = nullptr;
+  GlBoolean (*absl_nullable is_enabled)(GlEnum cap) = nullptr;
+  void (*absl_nullable enable)(GlEnum cap) = nullptr;
+  void (*absl_nullable disable)(GlEnum cap) = nullptr;
 
   // Shaders & programs
-  GlUint (*create_shader)(GlEnum type) = nullptr;
-  void (*shader_source)(GlUint shader, GlSizei count,
-                        const GlChar* const* string,
-                        const GlInt* length) = nullptr;
-  void (*compile_shader)(GlUint shader) = nullptr;
-  void (*get_shaderiv)(GlUint shader, GlEnum pname, GlInt* params) = nullptr;
-  void (*get_shader_info_log)(GlUint shader, GlSizei buf_size, GlSizei* length,
-                              GlChar* info_log) = nullptr;
-  void (*delete_shader)(GlUint shader) = nullptr;
-  GlUint (*create_program)() = nullptr;
-  void (*attach_shader)(GlUint program, GlUint shader) = nullptr;
-  void (*link_program)(GlUint program) = nullptr;
-  void (*get_programiv)(GlUint program, GlEnum pname, GlInt* params) = nullptr;
-  void (*get_program_info_log)(GlUint program, GlSizei buf_size,
-                               GlSizei* length, GlChar* info_log) = nullptr;
-  void (*delete_program)(GlUint program) = nullptr;
-  void (*use_program)(GlUint program) = nullptr;
-  GlInt (*get_uniform_location)(GlUint program, const GlChar* name) = nullptr;
-  void (*uniform1i)(GlInt location, GlInt v0) = nullptr;
-  GlUint (*get_uniform_block_index)(GlUint program,
-                                    const GlChar* uniform_block_name) = nullptr;
-  void (*uniform_block_binding)(GlUint program, GlUint uniform_block_index,
-                                GlUint uniform_block_binding) = nullptr;
+  GlUint (*absl_nullable create_shader)(GlEnum type) = nullptr;
+  void (*absl_nullable shader_source)(
+      GlUint shader, GlSizei count,
+      const GlChar* absl_nonnull const* absl_nonnull string,
+      const GlInt* absl_nullable length) = nullptr;
+  void (*absl_nullable compile_shader)(GlUint shader) = nullptr;
+  void (*absl_nullable get_shaderiv)(GlUint shader, GlEnum pname,
+                                     GlInt* absl_nonnull params) = nullptr;
+  void (*absl_nullable get_shader_info_log)(
+      GlUint shader, GlSizei buf_size, GlSizei* absl_nullable length,
+      GlChar* absl_nonnull info_log) = nullptr;
+  void (*absl_nullable delete_shader)(GlUint shader) = nullptr;
+  GlUint (*absl_nullable create_program)() = nullptr;
+  void (*absl_nullable attach_shader)(GlUint program, GlUint shader) = nullptr;
+  void (*absl_nullable link_program)(GlUint program) = nullptr;
+  void (*absl_nullable get_programiv)(GlUint program, GlEnum pname,
+                                      GlInt* absl_nonnull params) = nullptr;
+  void (*absl_nullable get_program_info_log)(
+      GlUint program, GlSizei buf_size, GlSizei* absl_nullable length,
+      GlChar* absl_nonnull info_log) = nullptr;
+  void (*absl_nullable delete_program)(GlUint program) = nullptr;
+  void (*absl_nullable use_program)(GlUint program) = nullptr;
+  GlInt (*absl_nullable get_uniform_location)(
+      GlUint program, const GlChar* absl_nonnull name) = nullptr;
+  void (*absl_nullable uniform1i)(GlInt location, GlInt v0) = nullptr;
+  GlUint (*absl_nullable get_uniform_block_index)(
+      GlUint program, const GlChar* absl_nonnull uniform_block_name) = nullptr;
+  void (*absl_nullable uniform_block_binding)(
+      GlUint program, GlUint uniform_block_index,
+      GlUint uniform_block_binding) = nullptr;
 
   // Buffers & VAOs
-  void (*gen_buffers)(GlSizei n, GlUint* buffers) = nullptr;
-  void (*delete_buffers)(GlSizei n, const GlUint* buffers) = nullptr;
-  void (*bind_buffer)(GlEnum target, GlUint buffer) = nullptr;
-  void (*buffer_data)(GlEnum target, GlSizeiptr size, const void* data,
-                      GlEnum usage) = nullptr;
-  void (*buffer_sub_data)(GlEnum target, GlIntptr offset, GlSizeiptr size,
-                          const void* data) = nullptr;
-  void (*bind_buffer_base)(GlEnum target, GlUint index,
-                           GlUint buffer) = nullptr;
-  void (*bind_buffer_range)(GlEnum target, GlUint index, GlUint buffer,
-                            GlIntptr offset, GlSizeiptr size) = nullptr;
-  void (*gen_vertex_arrays)(GlSizei n, GlUint* arrays) = nullptr;
-  void (*delete_vertex_arrays)(GlSizei n, const GlUint* arrays) = nullptr;
-  void (*bind_vertex_array)(GlUint array) = nullptr;
-  void (*enable_vertex_attrib_array)(GlUint index) = nullptr;
-  void (*disable_vertex_attrib_array)(GlUint index) = nullptr;
-  void (*vertex_attrib_pointer)(GlUint index, GlInt size, GlEnum type,
-                                GlBoolean normalized, GlSizei stride,
-                                const void* pointer) = nullptr;
-  void (*vertex_attrib4f)(GlUint index, GlFloat x, GlFloat y, GlFloat z,
-                          GlFloat w) = nullptr;
+  void (*absl_nullable gen_buffers)(GlSizei n,
+                                    GlUint* absl_nonnull buffers) = nullptr;
+  void (*absl_nullable delete_buffers)(
+      GlSizei n, const GlUint* absl_nonnull buffers) = nullptr;
+  void (*absl_nullable bind_buffer)(GlEnum target, GlUint buffer) = nullptr;
+  void (*absl_nullable buffer_data)(GlEnum target, GlSizeiptr size,
+                                    const void* absl_nullable data,
+                                    GlEnum usage) = nullptr;
+  void (*absl_nullable buffer_sub_data)(
+      GlEnum target, GlIntptr offset, GlSizeiptr size,
+      const void* absl_nonnull data) = nullptr;
+  void (*absl_nullable bind_buffer_base)(GlEnum target, GlUint index,
+                                         GlUint buffer) = nullptr;
+  void (*absl_nullable bind_buffer_range)(GlEnum target, GlUint index,
+                                          GlUint buffer, GlIntptr offset,
+                                          GlSizeiptr size) = nullptr;
+  void (*absl_nullable gen_vertex_arrays)(
+      GlSizei n, GlUint* absl_nonnull arrays) = nullptr;
+  void (*absl_nullable delete_vertex_arrays)(
+      GlSizei n, const GlUint* absl_nonnull arrays) = nullptr;
+  void (*absl_nullable bind_vertex_array)(GlUint array) = nullptr;
+  void (*absl_nullable enable_vertex_attrib_array)(GlUint index) = nullptr;
+  void (*absl_nullable disable_vertex_attrib_array)(GlUint index) = nullptr;
+  void (*absl_nullable vertex_attrib_pointer)(
+      GlUint index, GlInt size, GlEnum type, GlBoolean normalized,
+      GlSizei stride, const void* absl_nullable pointer) = nullptr;
+  void (*absl_nullable vertex_attrib4f)(GlUint index, GlFloat x, GlFloat y,
+                                        GlFloat z, GlFloat w) = nullptr;
 
   // Textures & samplers
-  void (*active_texture)(GlEnum texture) = nullptr;
-  void (*gen_textures)(GlSizei n, GlUint* textures) = nullptr;
-  void (*delete_textures)(GlSizei n, const GlUint* textures) = nullptr;
-  void (*bind_texture)(GlEnum target, GlUint texture) = nullptr;
-  void (*tex_image_2d)(GlEnum target, GlInt level, GlInt internalformat,
-                       GlSizei width, GlSizei height, GlInt border,
-                       GlEnum format, GlEnum type,
-                       const void* pixels) = nullptr;
-  void (*tex_parameteri)(GlEnum target, GlEnum pname, GlInt param) = nullptr;
-  void (*pixel_storei)(GlEnum pname, GlInt param) = nullptr;
-  void (*gen_samplers)(GlSizei count, GlUint* samplers) = nullptr;
-  void (*delete_samplers)(GlSizei count, const GlUint* samplers) = nullptr;
-  void (*bind_sampler)(GlUint unit, GlUint sampler) = nullptr;
-  void (*sampler_parameteri)(GlUint sampler, GlEnum pname,
-                             GlInt param) = nullptr;
+  void (*absl_nullable active_texture)(GlEnum texture) = nullptr;
+  void (*absl_nullable gen_textures)(GlSizei n,
+                                     GlUint* absl_nonnull textures) = nullptr;
+  void (*absl_nullable delete_textures)(
+      GlSizei n, const GlUint* absl_nonnull textures) = nullptr;
+  void (*absl_nullable bind_texture)(GlEnum target, GlUint texture) = nullptr;
+  void (*absl_nullable tex_image_2d)(
+      GlEnum target, GlInt level, GlInt internalformat, GlSizei width,
+      GlSizei height, GlInt border, GlEnum format, GlEnum type,
+      const void* absl_nullable pixels) = nullptr;
+  void (*absl_nullable tex_parameteri)(GlEnum target, GlEnum pname,
+                                       GlInt param) = nullptr;
+  void (*absl_nullable pixel_storei)(GlEnum pname, GlInt param) = nullptr;
+  void (*absl_nullable gen_samplers)(GlSizei count,
+                                     GlUint* absl_nonnull samplers) = nullptr;
+  void (*absl_nullable delete_samplers)(
+      GlSizei count, const GlUint* absl_nonnull samplers) = nullptr;
+  void (*absl_nullable bind_sampler)(GlUint unit, GlUint sampler) = nullptr;
+  void (*absl_nullable sampler_parameteri)(GlUint sampler, GlEnum pname,
+                                           GlInt param) = nullptr;
 
   // Blend, stencil, depth, color mask, framebuffer
-  void (*blend_func_separate)(GlEnum sfactor_rgb, GlEnum dfactor_rgb,
-                              GlEnum sfactor_alpha,
-                              GlEnum dfactor_alpha) = nullptr;
-  void (*blend_equation_separate)(GlEnum mode_rgb, GlEnum mode_alpha) = nullptr;
-  void (*stencil_func_separate)(GlEnum face, GlEnum func, GlInt ref,
-                                GlUint mask) = nullptr;
-  void (*stencil_op_separate)(GlEnum face, GlEnum sfail, GlEnum dpfail,
-                              GlEnum dppass) = nullptr;
-  void (*stencil_mask_separate)(GlEnum face, GlUint mask) = nullptr;
-  void (*clear_stencil)(GlInt s) = nullptr;
-  void (*clear)(GlBitfield mask) = nullptr;
-  void (*depth_mask)(GlBoolean flag) = nullptr;
-  void (*color_mask)(GlBoolean r, GlBoolean g, GlBoolean b,
-                     GlBoolean a) = nullptr;
-  void (*get_framebuffer_attachment_parameteriv)(GlEnum target,
-                                                 GlEnum attachment,
-                                                 GlEnum pname,
-                                                 GlInt* params) = nullptr;
+  void (*absl_nullable blend_func_separate)(GlEnum sfactor_rgb,
+                                            GlEnum dfactor_rgb,
+                                            GlEnum sfactor_alpha,
+                                            GlEnum dfactor_alpha) = nullptr;
+  void (*absl_nullable blend_equation_separate)(GlEnum mode_rgb,
+                                                GlEnum mode_alpha) = nullptr;
+  void (*absl_nullable stencil_func_separate)(GlEnum face, GlEnum func,
+                                              GlInt ref, GlUint mask) = nullptr;
+  void (*absl_nullable stencil_op_separate)(GlEnum face, GlEnum sfail,
+                                            GlEnum dpfail,
+                                            GlEnum dppass) = nullptr;
+  void (*absl_nullable stencil_mask_separate)(GlEnum face,
+                                              GlUint mask) = nullptr;
+  void (*absl_nullable clear_stencil)(GlInt s) = nullptr;
+  void (*absl_nullable clear)(GlBitfield mask) = nullptr;
+  void (*absl_nullable depth_mask)(GlBoolean flag) = nullptr;
+  void (*absl_nullable color_mask)(GlBoolean r, GlBoolean g, GlBoolean b,
+                                   GlBoolean a) = nullptr;
+  void (*absl_nullable get_framebuffer_attachment_parameteriv)(
+      GlEnum target, GlEnum attachment, GlEnum pname,
+      GlInt* absl_nonnull params) = nullptr;
 
   // Drawing
-  void (*draw_elements)(GlEnum mode, GlSizei count, GlEnum type,
-                        const void* indices) = nullptr;
+  void (*absl_nullable draw_elements)(GlEnum mode, GlSizei count, GlEnum type,
+                                      const void* absl_nullable indices) =
+      nullptr;
 };
 
 // Registers a fallback proc resolver used when `LoadGlFunctions(nullptr)` is

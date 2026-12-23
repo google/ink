@@ -31,10 +31,13 @@ namespace ink::jni {
 // of scope.
 class JvmBytes {
  public:
-  static JvmBytes FromDirectByteBuffer(JNIEnv* env, jobject direct_byte_buffer);
-  static JvmBytes FromByteArray(JNIEnv* env, jbyteArray byte_array);
-  static JvmBytes FromEither(JNIEnv* env, jobject direct_byte_buffer,
-                             jbyteArray byte_array);
+  static JvmBytes FromDirectByteBuffer(JNIEnv* absl_nonnull env,
+                                       absl_nonnull jobject direct_byte_buffer);
+  static JvmBytes FromByteArray(JNIEnv* absl_nonnull env,
+                                absl_nonnull jbyteArray byte_array);
+  static JvmBytes FromEither(JNIEnv* absl_nonnull env,
+                             absl_nullable jobject direct_byte_buffer,
+                             absl_nullable jbyteArray byte_array);
   ~JvmBytes();
 
   // Not copyable or movable, meant to handle access and cleanup in a single
@@ -44,18 +47,18 @@ class JvmBytes {
   JvmBytes(JvmBytes&&) = delete;
   JvmBytes& operator=(JvmBytes&&) = delete;
 
-  const int8_t* NativeBytes() const {
+  const int8_t* absl_nonnull NativeBytes() const {
     return reinterpret_cast<int8_t*>(bytes_);
   }
 
  private:
-  JvmBytes(JNIEnv* env, absl_nullable jobject direct_byte_buffer,
+  JvmBytes(JNIEnv* absl_nonnull env, absl_nullable jobject direct_byte_buffer,
            absl_nullable jbyteArray byte_array);
 
-  JNIEnv* env_;
-  jobject direct_byte_buffer_;
-  jbyteArray byte_array_;
-  jbyte* bytes_;
+  JNIEnv* absl_nonnull env_;
+  absl_nullable jobject direct_byte_buffer_;
+  absl_nullable jbyteArray byte_array_;
+  jbyte* absl_nonnull bytes_;
 };
 
 // A helper class for allocating JVM byte arrays in the middle of KMP-compatible
@@ -63,40 +66,44 @@ class JvmBytes {
 // back of the elements and cleanup when the object goes out of scope.
 class JvmByteArrayNativeAlloc {
  public:
-  explicit JvmByteArrayNativeAlloc(JNIEnv* env);
+  explicit JvmByteArrayNativeAlloc(JNIEnv* absl_nonnull env);
   ~JvmByteArrayNativeAlloc();
 
-  int8_t* Allocate(int size);
-  jbyteArray Release(int8_t* native_bytes);
+  int8_t* absl_nonnull Allocate(int size);
+  absl_nonnull jbyteArray Release(int8_t* absl_nonnull native_bytes);
 
  private:
-  JNIEnv* env_;
-  absl::flat_hash_map<int8_t*, jbyteArray> byte_arrays_;
+  JNIEnv* absl_nonnull env_;
+  absl::flat_hash_map<int8_t* absl_nonnull, absl_nonnull jbyteArray>
+      byte_arrays_;
 };
 
-int8_t* JvmByteArrayNativeAllocCallback(void* allocator_pass_through, int size);
+int8_t* absl_nonnull JvmByteArrayNativeAllocCallback(
+    void* absl_nonnull allocator_pass_through, int size);
 
 // Attempts to parse a serialized proto from either a direct java.nio.ByteBuffer
 // or a jbyteArray, one of which must be non-null. If the proto doesn't parse,
 // returns a non-OK absl::Status. `offset` is the starting point of the data
 // within the `serialized_proto` array, and `size` is how far beyond `offset`
 // the data continues.
-absl::Status ParseProtoFromEither(JNIEnv* env,
-                                  jobject serialized_proto_direct_buffer,
-                                  jbyteArray serialized_proto_array,
-                                  jint offset, jint size,
-                                  google::protobuf::MessageLite& dest);
+absl::Status ParseProtoFromEither(
+    JNIEnv* absl_nonnull env,
+    absl_nullable jobject serialized_proto_direct_buffer,
+    absl_nullable jbyteArray serialized_proto_array, jint offset, jint size,
+    google::protobuf::MessageLite& dest);
 
 // Attempts to parse a serialized proto. If the proto doesn't parse, returns
 // a non-OK absl::Status.
-absl::Status ParseProtoFromByteArray(JNIEnv* env, jbyteArray serialized_proto,
+absl::Status ParseProtoFromByteArray(JNIEnv* absl_nonnull env,
+                                     absl_nonnull jbyteArray serialized_proto,
                                      google::protobuf::MessageLite& dest);
 
 // Attempts to parse a serialized proto. If the proto doesn't parse, returns
 // a non-OK absl::Status. `offset` is the starting point of the data within the
 // `serialized_proto` array, and `size` is how far beyond `offset` the data
 // continues.
-absl::Status ParseProtoFromByteArray(JNIEnv* env, jbyteArray serialized_proto,
+absl::Status ParseProtoFromByteArray(JNIEnv* absl_nonnull env,
+                                     absl_nonnull jbyteArray serialized_proto,
                                      jint offset, jint size,
                                      google::protobuf::MessageLite& dest);
 
@@ -106,14 +113,14 @@ absl::Status ParseProtoFromByteArray(JNIEnv* env, jbyteArray serialized_proto,
 // is how far beyond `offset` the data continues.
 // Note: This has a different name than `ParseProto`, as jbyteArray is a type of
 // jobject so the two definitions would clash rather than serve as overloads.
-absl::Status ParseProtoFromBuffer(JNIEnv* env,
-                                  jobject serialized_proto_direct_buffer,
-                                  jint offset, jint size,
-                                  google::protobuf::MessageLite& dest);
+absl::Status ParseProtoFromBuffer(
+    JNIEnv* absl_nonnull env,
+    absl_nonnull jobject serialized_proto_direct_buffer, jint offset, jint size,
+    google::protobuf::MessageLite& dest);
 
 // Serializes a proto into a newly-allocated Java byte array.
-[[nodiscard]] jbyteArray SerializeProto(JNIEnv* env,
-                                        const google::protobuf::MessageLite& src);
+[[nodiscard]] absl_nonnull jbyteArray
+SerializeProto(JNIEnv* absl_nonnull env, const google::protobuf::MessageLite& src);
 
 }  // namespace ink::jni
 

@@ -30,7 +30,7 @@ namespace ink::jni {
 // pointer may be nullptr, which NewDirectByteBuffer does not permit even with
 // size 0.)
 absl_nullable jobject ByteSpanToUnsafelyMutableDirectByteBuffer(
-    JNIEnv* env, absl::Span<const std::byte> span);
+    JNIEnv* absl_nonnull env, absl::Span<const std::byte> span);
 
 }  // namespace ink::jni
 

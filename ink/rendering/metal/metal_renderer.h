@@ -53,7 +53,8 @@ class MetalRenderer {
   //   are cached on the renderer for its lifetime; `nil` returns and failed
   //   uploads are not cached.
   static absl::StatusOr<MetalRenderer> Create(
-      void* device, uint64_t color_pixel_format, uint64_t stencil_pixel_format,
+      void* absl_nonnull device, uint64_t color_pixel_format,
+      uint64_t stencil_pixel_format,
       std::optional<int> sample_count = std::nullopt,
       void* absl_nullable texture_bitmap_store = nullptr);
 
@@ -81,7 +82,8 @@ class MetalRenderer {
   //   used to calculate the animation phase for animated brush paints.
   void Draw(const InProgressStroke& in_progress_stroke,
             simd_float4x4 object_to_canvas_transform,
-            simd_float4x4 projection_transform, void* render_encoder,
+            simd_float4x4 projection_transform,
+            void* absl_nonnull render_encoder,
             absl::Duration animator_clock_state = absl::ZeroDuration());
 
   // Draws the given `stroke` to the given `render_encoder`.
@@ -101,25 +103,28 @@ class MetalRenderer {
   // `animator_clock_state`: The current state of the paint animation clock,
   //   used to calculate the animation phase for animated brush paints.
   void Draw(const Stroke& stroke, simd_float4x4 object_to_canvas_transform,
-            simd_float4x4 projection_transform, void* render_encoder,
+            simd_float4x4 projection_transform,
+            void* absl_nonnull render_encoder,
             absl::Duration animator_clock_state = absl::ZeroDuration());
 
  private:
   // Constructs a `MetalRenderer` with initialized Metal pipeline objects.
-  MetalRenderer(
-      std::unique_ptr<void, std::function<void(void*)>> objc_renderer_state,
-      bool request_shader_based_anti_aliasing, bool encode_output_as_srgb);
+  MetalRenderer(std::unique_ptr<void, std::function<void(void* absl_nonnull)>>
+                    objc_renderer_state,
+                bool request_shader_based_anti_aliasing,
+                bool encode_output_as_srgb);
 
   // Configures the encoder's depth-stencil state for a coat draw, clearing the
   // stencil buffer first when `use_discard_stencil` is true.
   //
   // `render_encoder`: Opaque pointer to `id<MTLRenderCommandEncoder>`.
-  void PrepareCoatStencilState(bool use_discard_stencil, void* render_encoder);
+  void PrepareCoatStencilState(bool use_discard_stencil,
+                               void* absl_nonnull render_encoder);
 
   // Clears the stencil buffer using `clear_stencil_mesh_`.
   //
   // `render_encoder`: Opaque pointer to `id<MTLRenderCommandEncoder>`.
-  void ClearStencilBuffer(void* render_encoder);
+  void ClearStencilBuffer(void* absl_nonnull render_encoder);
 
   // Creates the `ShaderTextureLayer`s for the given `BrushPaint` and sets the
   // fragment textures and samplers on the given render encoder.
@@ -129,12 +134,14 @@ class MetalRenderer {
   // `layer_count`: Pointer to `Uniforms.texture_layer_count`.
   void FillTextureLayers(const BrushPaint& paint, float brush_size,
                          Point first_input_pos, Point last_input_pos,
-                         void* render_encoder, ShaderTextureLayer* layers,
-                         uint32_t* layer_count);
+                         void* absl_nonnull render_encoder,
+                         ShaderTextureLayer* absl_nonnull layers,
+                         uint32_t* absl_nonnull layer_count);
 
   // Opaque pointer to `INKMetalRendererState` which handles cleanup of ObjC
   // state when the renderer is destroyed.
-  std::unique_ptr<void, std::function<void(void*)>> objc_renderer_state_;
+  std::unique_ptr<void, std::function<void(void* absl_nonnull)>>
+      objc_renderer_state_;
 
   // Whether the client has requested shader-based anti-aliasing.
   //

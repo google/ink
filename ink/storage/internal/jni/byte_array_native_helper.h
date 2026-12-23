@@ -33,7 +33,7 @@ namespace ink::native {
 // callback (e.g. in Kotlin-Native this will point to
 // StableRef<androidx.ink.storage.ByteArrayAlloc>, in JNI it will point
 // to ink::jni::JvmByteArrayNativeAlloc).
-int8_t* NewNativeByteArrayFromProto(
+int8_t* absl_nullable NewNativeByteArrayFromProto(
     void* absl_nonnull alloc_native_array_pass_through,
     const google::protobuf::MessageLite& src,
     StorageNativeAllocByteArrayFn absl_nonnull alloc_native_array_callback);

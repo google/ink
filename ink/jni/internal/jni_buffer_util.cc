@@ -25,7 +25,7 @@
 namespace ink::jni {
 
 absl_nullable jobject ByteSpanToUnsafelyMutableDirectByteBuffer(
-    JNIEnv* env, absl::Span<const std::byte> span) {
+    JNIEnv* absl_nonnull env, absl::Span<const std::byte> span) {
   // span.data() may be nullptr if empty, which NewDirectByteBuffer does not
   // permit.
   if (span.empty()) return nullptr;

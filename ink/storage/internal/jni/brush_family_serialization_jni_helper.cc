@@ -24,8 +24,6 @@
 #include "ink/jni/internal/jni_string_util.h"
 #include "ink/storage/brush.h"
 #include "ink/storage/internal/jni/brush_family_serialization_native_helper.h"
-#include "ink/storage/proto/brush.pb.h"
-#include "ink/storage/proto/brush_family.pb.h"
 
 namespace ink::jni {
 
@@ -36,7 +34,7 @@ using ::ink::jni::JStringToStdString;
 using ::ink::native::ClientTextureIdProviderAndBitmapReceiverFromNativeCallback;
 using ::ink::native::TextureBitmapProviderFromNativeArrays;
 
-OnDecodeTextureCallback::OnDecodeTextureCallback(JNIEnv* env,
+OnDecodeTextureCallback::OnDecodeTextureCallback(JNIEnv* absl_nonnull env,
                                                  absl_nullable jobject callback)
     : env_(env), callback_(callback) {
   if (callback != nullptr) {
@@ -75,8 +73,9 @@ const char* absl_nullable OnDecodeTextureCallback::OnDecodeTexture(
   return last_texture_string_.c_str();
 }
 
-JniTextureMap::JniTextureMap(JNIEnv* env, jobjectArray texture_map_keys,
-                             jobjectArray texture_map_values) {
+JniTextureMap::JniTextureMap(JNIEnv* absl_nonnull env,
+                             absl_nullable jobjectArray texture_map_keys,
+                             absl_nullable jobjectArray texture_map_values) {
   if (texture_map_keys == nullptr) {
     ABSL_CHECK_EQ(texture_map_values, nullptr);
     return;
@@ -117,7 +116,8 @@ JniTextureMap::JniTextureMap(JNIEnv* env, jobjectArray texture_map_keys,
   }
 }
 
-JniStringMap::JniStringMap(JNIEnv* env, absl_nullable jobjectArray keys,
+JniStringMap::JniStringMap(JNIEnv* absl_nonnull env,
+                           absl_nullable jobjectArray keys,
                            absl_nullable jobjectArray values) {
   if (keys == nullptr) {
     ABSL_CHECK_EQ(values, nullptr);
@@ -150,7 +150,7 @@ JniStringMap::JniStringMap(JNIEnv* env, absl_nullable jobjectArray keys,
 }
 
 TextureBitmapProvider CreateTextureBitmapProvider(
-    JNIEnv* env, absl_nullable jobjectArray texture_map_keys,
+    JNIEnv* absl_nonnull env, absl_nullable jobjectArray texture_map_keys,
     absl_nullable jobjectArray texture_map_values) {
   JniTextureMap texture_map(env, texture_map_keys, texture_map_values);
   return TextureBitmapProviderFromNativeArrays(

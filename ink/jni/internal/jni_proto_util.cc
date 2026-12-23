@@ -28,17 +28,19 @@
 
 namespace ink::jni {
 
-JvmBytes JvmBytes::FromDirectByteBuffer(JNIEnv* env,
-                                        jobject direct_byte_buffer) {
+JvmBytes JvmBytes::FromDirectByteBuffer(
+    JNIEnv* absl_nonnull env, absl_nonnull jobject direct_byte_buffer) {
   return JvmBytes(env, direct_byte_buffer, nullptr);
 }
 
-JvmBytes JvmBytes::FromByteArray(JNIEnv* env, jbyteArray byte_array) {
+JvmBytes JvmBytes::FromByteArray(JNIEnv* absl_nonnull env,
+                                 absl_nonnull jbyteArray byte_array) {
   return JvmBytes(env, nullptr, byte_array);
 }
 
-JvmBytes JvmBytes::FromEither(JNIEnv* env, jobject direct_byte_buffer,
-                              jbyteArray byte_array) {
+JvmBytes JvmBytes::FromEither(JNIEnv* absl_nonnull env,
+                              absl_nullable jobject direct_byte_buffer,
+                              absl_nullable jbyteArray byte_array) {
   return JvmBytes(env, direct_byte_buffer, byte_array);
 }
 
@@ -48,7 +50,8 @@ JvmBytes::~JvmBytes() {
   }
 }
 
-JvmBytes::JvmBytes(JNIEnv* env, absl_nullable jobject direct_byte_buffer,
+JvmBytes::JvmBytes(JNIEnv* absl_nonnull env,
+                   absl_nullable jobject direct_byte_buffer,
                    absl_nullable jbyteArray byte_array)
     : env_(env),
       direct_byte_buffer_(direct_byte_buffer),
@@ -65,9 +68,10 @@ JvmBytes::JvmBytes(JNIEnv* env, absl_nullable jobject direct_byte_buffer,
     bytes_ = reinterpret_cast<jbyte*>(
         env_->GetDirectBufferAddress(direct_byte_buffer_));
   }
+  ABSL_CHECK_NE(bytes_, nullptr);
 }
 
-int8_t* JvmByteArrayNativeAlloc::Allocate(int size) {
+int8_t* absl_nonnull JvmByteArrayNativeAlloc::Allocate(int size) {
   jbyteArray byte_array = env_->NewByteArray(size);
   ABSL_CHECK(byte_array != nullptr);
   int8_t* native_bytes = env_->GetByteArrayElements(byte_array, nullptr);
@@ -76,7 +80,8 @@ int8_t* JvmByteArrayNativeAlloc::Allocate(int size) {
   return native_bytes;
 }
 
-jbyteArray JvmByteArrayNativeAlloc::Release(int8_t* native_bytes) {
+absl_nonnull jbyteArray
+JvmByteArrayNativeAlloc::Release(int8_t* absl_nonnull native_bytes) {
   auto it = byte_arrays_.find(native_bytes);
   ABSL_CHECK(it != byte_arrays_.end())
       << "Native bytes not allocated by this allocator.";
@@ -86,15 +91,16 @@ jbyteArray JvmByteArrayNativeAlloc::Release(int8_t* native_bytes) {
   return byte_array;
 }
 
-JvmByteArrayNativeAlloc::JvmByteArrayNativeAlloc(JNIEnv* env) : env_(env) {}
+JvmByteArrayNativeAlloc::JvmByteArrayNativeAlloc(JNIEnv* absl_nonnull env)
+    : env_(env) {}
 
 JvmByteArrayNativeAlloc::~JvmByteArrayNativeAlloc() {
   ABSL_CHECK_EQ(byte_arrays_.size(), 0)
       << "JvmByteArrayNativeAlloc destroyed with un-released byte arrays.";
 }
 
-int8_t* JvmByteArrayNativeAllocCallback(void* allocator_pass_through,
-                                        int size) {
+int8_t* absl_nonnull JvmByteArrayNativeAllocCallback(
+    void* absl_nonnull allocator_pass_through, int size) {
   return reinterpret_cast<JvmByteArrayNativeAlloc*>(allocator_pass_through)
       ->Allocate(size);
 }
@@ -113,40 +119,43 @@ absl::Status ParseProtoFromBytes(const JvmBytes& jvm_bytes, jint offset,
 
 }  // namespace
 
-absl::Status ParseProtoFromByteArray(JNIEnv* env, jbyteArray serialized_proto,
+absl::Status ParseProtoFromByteArray(JNIEnv* absl_nonnull env,
+                                     absl_nonnull jbyteArray serialized_proto,
                                      google::protobuf::MessageLite& dest) {
   return ParseProtoFromByteArray(env, serialized_proto, 0,
                                  env->GetArrayLength(serialized_proto), dest);
 }
 
-absl::Status ParseProtoFromByteArray(JNIEnv* env, jbyteArray serialized_proto,
+absl::Status ParseProtoFromByteArray(JNIEnv* absl_nonnull env,
+                                     absl_nonnull jbyteArray serialized_proto,
                                      jint offset, jint size,
                                      google::protobuf::MessageLite& dest) {
   return ParseProtoFromBytes(JvmBytes::FromByteArray(env, serialized_proto),
                              offset, size, dest);
 }
 
-absl::Status ParseProtoFromBuffer(JNIEnv* env,
-                                  jobject serialized_proto_direct_buffer,
-                                  jint offset, jint size,
-                                  google::protobuf::MessageLite& dest) {
+absl::Status ParseProtoFromBuffer(
+    JNIEnv* absl_nonnull env,
+    absl_nonnull jobject serialized_proto_direct_buffer, jint offset, jint size,
+    google::protobuf::MessageLite& dest) {
   return ParseProtoFromBytes(
       JvmBytes::FromDirectByteBuffer(env, serialized_proto_direct_buffer),
       offset, size, dest);
 }
 
-absl::Status ParseProtoFromEither(JNIEnv* env,
-                                  jobject serialized_proto_direct_buffer,
-                                  jbyteArray serialized_proto_array,
-                                  jint offset, jint size,
-                                  google::protobuf::MessageLite& dest) {
+absl::Status ParseProtoFromEither(
+    JNIEnv* absl_nonnull env,
+    absl_nullable jobject serialized_proto_direct_buffer,
+    absl_nullable jbyteArray serialized_proto_array, jint offset, jint size,
+    google::protobuf::MessageLite& dest) {
   return ParseProtoFromBytes(
       JvmBytes::FromEither(env, serialized_proto_direct_buffer,
                            serialized_proto_array),
       offset, size, dest);
 }
 
-jbyteArray SerializeProto(JNIEnv* env, const google::protobuf::MessageLite& src) {
+absl_nonnull jbyteArray SerializeProto(JNIEnv* absl_nonnull env,
+                                       const google::protobuf::MessageLite& src) {
   size_t size = src.ByteSizeLong();
   ABSL_CHECK_LE(size, std::numeric_limits<jsize>::max());
   jbyteArray serialized_proto = env->NewByteArray(size);

@@ -12,6 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+load("@bazel_skylib//lib:selects.bzl", "selects")
+load("@bazel_skylib//rules:build_test.bzl", "build_test")
+load("@rules_apple//apple:ios.bzl", "ios_unit_test")
 load("@rules_apple//apple:resources.bzl", "apple_metal_library")
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "objc_library")
 
@@ -43,6 +46,7 @@ _METAL_SHADER_COPTS = ["-std=ios-metal2.3"]
 apple_metal_library(
     name = "INKMetalVertexShader",
     srcs = ["//ink/rendering/webgpu:StrokeShader_vertex.metal"],
+    out = "INKMetalVertexShader.metallib",
     copts = _METAL_SHADER_COPTS,
     target_compatible_with = ["@platforms//os:ios"],
     visibility = ["//visibility:private"],
@@ -51,6 +55,7 @@ apple_metal_library(
 apple_metal_library(
     name = "INKMetalFragmentShader",
     srcs = ["//ink/rendering/webgpu:StrokeShader_fragment.metal"],
+    out = "INKMetalFragmentShader.metallib",
     copts = _METAL_SHADER_COPTS,
     target_compatible_with = ["@platforms//os:ios"],
     visibility = ["//visibility:private"],
@@ -93,10 +98,12 @@ objc_library(
     name = "texture_image_source",
     hdrs = ["INKTextureImageSource.h"],
     module_name = "INKTextureImageSource",
-    sdk_frameworks = ["Foundation"],
+    sdk_frameworks = [
+        "Foundation",
+        "UIKit",
+    ],
     target_compatible_with = ["@platforms//os:ios"],
     visibility = ["//visibility:public"],
-    deps = ["//third_party/apple_frameworks:UIKit"],
 )
 
 objc_library(
@@ -106,8 +113,10 @@ objc_library(
     sdk_frameworks = [
         "CoreFoundation",
         "CoreGraphics",
+        "CoreImage",
         "Foundation",
         "Metal",
+        "UIKit",
     ],
     target_compatible_with = ["@platforms//os:ios"],
     visibility = ["//visibility:private"],
@@ -117,8 +126,6 @@ objc_library(
         "//ink/brush:brush_paint",
         "//ink/geometry:mesh",
         "//ink/rendering/common:srgb_texture_helpers",
-        "//third_party/apple_frameworks:CoreImage",
-        "//third_party/apple_frameworks:UIKit",
         "@abseil-cpp//absl/base:nullability",
         "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:status_macros",
@@ -178,4 +185,47 @@ cc_library(
         "@abseil-cpp//absl/status:statusor",
         "@abseil-cpp//absl/time",
     ],
+)
+
+objc_library(
+    name = "metal_renderer_objc_helper_test_lib",
+    testonly = True,
+    srcs = ["metal_renderer_objc_helper_test.mm"],
+    sdk_frameworks = [
+        "Foundation",
+        "Metal",
+        "UIKit",
+        "XCTest",
+    ],
+    target_compatible_with = ["@platforms//os:ios"],
+    deps = [
+        ":metal_renderer_objc_helper",
+        ":texture_image_source",
+        "@abseil-cpp//absl/base:nullability",
+        "@abseil-cpp//absl/status:statusor",
+    ],
+)
+
+_COMPATIBLE_WITH_IOS_OR_MACOS = selects.with_or({
+    (
+        "@platforms//os:ios",
+        "@platforms//os:macos",
+    ): [],
+    "//conditions:default": ["@platforms//:incompatible"],
+})
+
+ios_unit_test(
+    name = "metal_renderer_objc_helper_test",
+    minimum_os_version = "15.0",
+    # TODO: b/600117715 - Enable running this test in GitHub Actions macos-latest
+    # CI once iOS simulator boot works reliably there.
+    tags = ["manual"],
+    target_compatible_with = _COMPATIBLE_WITH_IOS_OR_MACOS,
+    deps = [":metal_renderer_objc_helper_test_lib"],
+)
+
+build_test(
+    name = "metal_renderer_objc_helper_test_build_test",
+    target_compatible_with = _COMPATIBLE_WITH_IOS_OR_MACOS,
+    targets = [":metal_renderer_objc_helper_test"],
 )

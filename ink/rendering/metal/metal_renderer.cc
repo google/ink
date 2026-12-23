@@ -106,8 +106,9 @@ Mesh MakeClearStencilMesh() {
 }  // namespace
 
 absl::StatusOr<MetalRenderer> MetalRenderer::Create(
-    void* device, uint64_t color_pixel_format, uint64_t stencil_pixel_format,
-    std::optional<int> sample_count, void* absl_nullable texture_bitmap_store) {
+    void* absl_nonnull device, uint64_t color_pixel_format,
+    uint64_t stencil_pixel_format, std::optional<int> sample_count,
+    void* absl_nullable texture_bitmap_store) {
   ABSL_ASSIGN_OR_RETURN(auto objc_renderer_state,
                         metal_objc::CreateINKMetalRendererState(
                             device, color_pixel_format, stencil_pixel_format,
@@ -120,7 +121,8 @@ absl::StatusOr<MetalRenderer> MetalRenderer::Create(
 }
 
 MetalRenderer::MetalRenderer(
-    std::unique_ptr<void, std::function<void(void*)>> objc_renderer_state,
+    std::unique_ptr<void, std::function<void(void* absl_nonnull)>>
+        objc_renderer_state,
     bool request_shader_based_anti_aliasing, bool encode_output_as_srgb)
     : objc_renderer_state_(std::move(objc_renderer_state)),
       request_shader_based_anti_aliasing_(request_shader_based_anti_aliasing),
@@ -130,7 +132,7 @@ MetalRenderer::MetalRenderer(
 void MetalRenderer::Draw(const InProgressStroke& in_progress_stroke,
                          simd_float4x4 object_to_canvas_transform,
                          simd_float4x4 projection_transform,
-                         void* render_encoder,
+                         void* absl_nonnull render_encoder,
                          absl::Duration animator_clock_state) {
   const Brush* brush = in_progress_stroke.GetBrush();
   if (!brush || in_progress_stroke.InputCount() <= 0) return;
@@ -209,7 +211,7 @@ void MetalRenderer::Draw(const InProgressStroke& in_progress_stroke,
 void MetalRenderer::Draw(const Stroke& stroke,
                          simd_float4x4 object_to_canvas_transform,
                          simd_float4x4 projection_transform,
-                         void* render_encoder,
+                         void* absl_nonnull render_encoder,
                          absl::Duration animator_clock_state) {
   const StrokeInputBatch& inputs = stroke.GetInputs();
   if (inputs.Size() <= 0) return;
@@ -296,7 +298,7 @@ void MetalRenderer::Draw(const Stroke& stroke,
 }
 
 void MetalRenderer::PrepareCoatStencilState(bool use_discard_stencil,
-                                            void* render_encoder) {
+                                            void* absl_nonnull render_encoder) {
   if (use_discard_stencil) {
     ClearStencilBuffer(render_encoder);
     metal_objc::SetDiscardSelfOverlapStencilState(render_encoder,
@@ -308,7 +310,7 @@ void MetalRenderer::PrepareCoatStencilState(bool use_discard_stencil,
   }
 }
 
-void MetalRenderer::ClearStencilBuffer(void* render_encoder) {
+void MetalRenderer::ClearStencilBuffer(void* absl_nonnull render_encoder) {
   metal_objc::SetClearStencilBufferStencilState(render_encoder,
                                                 objc_renderer_state_.get());
   const MeshFormat& format = clear_stencil_mesh_.Format();
@@ -346,9 +348,9 @@ void MetalRenderer::ClearStencilBuffer(void* render_encoder) {
 void MetalRenderer::FillTextureLayers(const BrushPaint& paint, float brush_size,
                                       Point first_input_pos,
                                       Point last_input_pos,
-                                      void* render_encoder,
-                                      ShaderTextureLayer* layers,
-                                      uint32_t* layer_count) {
+                                      void* absl_nonnull render_encoder,
+                                      ShaderTextureLayer* absl_nonnull layers,
+                                      uint32_t* absl_nonnull layer_count) {
   *layer_count = 0;
   if (!metal_objc::SupportsTextureLookup(objc_renderer_state_.get())) {
     return;

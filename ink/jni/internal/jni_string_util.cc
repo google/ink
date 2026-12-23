@@ -26,7 +26,8 @@
 namespace ink {
 namespace jni {
 
-std::string JStringToStdString(JNIEnv* env, absl_nullable jstring j_string) {
+std::string JStringToStdString(JNIEnv* absl_nonnull env,
+                               absl_nullable jstring j_string) {
   if (j_string == nullptr) {
     return "";
   }
@@ -58,14 +59,15 @@ std::string JStringToStdString(JNIEnv* env, absl_nullable jstring j_string) {
   return utf8_str;
 }
 
-jstring StdStringToJString(JNIEnv* env, absl::string_view str) {
+absl_nonnull jstring StdStringToJString(JNIEnv* absl_nonnull env,
+                                        absl::string_view str) {
   icu::UnicodeString utf16_str = icu::UnicodeString::fromUTF8(str);
   return env->NewString(reinterpret_cast<const jchar*>(utf16_str.getBuffer()),
                         utf16_str.length());
 }
 
-absl_nullable jbyteArray
-AbslStringViewToOptionalJByteArray(JNIEnv* env, absl::string_view str) {
+absl_nullable jbyteArray AbslStringViewToOptionalJByteArray(
+    JNIEnv* absl_nonnull env, absl::string_view str) {
   if (str.empty()) {
     return nullptr;
   }
@@ -75,7 +77,7 @@ AbslStringViewToOptionalJByteArray(JNIEnv* env, absl::string_view str) {
   return array;
 }
 
-std::string JByteArrayToStdString(JNIEnv* env,
+std::string JByteArrayToStdString(JNIEnv* absl_nonnull env,
                                   absl_nonnull jbyteArray byteArray) {
   ABSL_CHECK_NE(byteArray, nullptr);
   jsize length = env->GetArrayLength(byteArray);

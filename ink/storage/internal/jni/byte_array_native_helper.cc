@@ -23,7 +23,7 @@
 
 namespace ink::native {
 
-int8_t* NewNativeByteArrayFromProto(
+int8_t* absl_nullable NewNativeByteArrayFromProto(
     void* absl_nonnull alloc_native_array_pass_through,
     const google::protobuf::MessageLite& src,
     StorageNativeAllocByteArrayFn absl_nonnull alloc_native_array_callback) {

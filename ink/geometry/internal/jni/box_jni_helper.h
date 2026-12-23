@@ -27,7 +27,7 @@ namespace ink::jni {
 // (non-null, length >= 4) without invoking JVM callbacks. If `out_bounds` is
 // shorter than 4, JNI raises `ArrayIndexOutOfBoundsException`; callers must
 // return to the JVM or check `env->ExceptionCheck()` before further JNI calls.
-inline void FillJFloatArrayFromBoxOrThrow(JNIEnv* env,
+inline void FillJFloatArrayFromBoxOrThrow(JNIEnv* absl_nonnull env,
                                           const GeometryNative_Box& box,
                                           absl_nonnull jfloatArray out_bounds) {
   ABSL_CHECK_NE(out_bounds, nullptr);

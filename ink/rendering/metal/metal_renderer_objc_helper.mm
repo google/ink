@@ -28,6 +28,7 @@
 #include <memory>
 #include <vector>
 
+#include "absl/base/nullability.h"
 #include "absl/status/status.h"
 #include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
@@ -78,10 +79,9 @@ __attribute__((objc_subclassing_restricted))
 //   wrapper.
 // @return The initialized wrapper.
 - (instancetype)initWithPassThrough:(void* absl_nullable)passThrough
-               textureForIdCallback:
-                   (void* absl_nullable (*absl_nonnull)(void* absl_nullable,
-                                                        const char*))textureForIdCallback
-    NS_DESIGNATED_INITIALIZER;
+               textureForIdCallback:(void* absl_nullable (*absl_nonnull)(void* absl_nullable,
+                                                                         const char* absl_nonnull))
+                                        textureForIdCallback NS_DESIGNATED_INITIALIZER;
 
 - (instancetype)init NS_UNAVAILABLE;
 
@@ -89,13 +89,14 @@ __attribute__((objc_subclassing_restricted))
 
 @implementation KotlinTextureStoreWrapper {
   void* absl_nullable _passThrough;
-  void* absl_nullable (*_textureForIdCallback)(void* absl_nullable, const char*);
+  void* absl_nullable (*absl_nonnull _textureForIdCallback)(void* absl_nullable,
+                                                            const char* absl_nonnull);
 }
 
 - (instancetype)initWithPassThrough:(void* absl_nullable)passThrough
-               textureForIdCallback:
-                   (void* absl_nullable (*absl_nonnull)(void* absl_nullable,
-                                                        const char*))textureForIdCallback {
+               textureForIdCallback:(void* absl_nullable (*absl_nonnull)(void* absl_nullable,
+                                                                         const char* absl_nonnull))
+                                        textureForIdCallback {
   self = [super init];
   if (self) {
     _passThrough = passThrough;
@@ -107,6 +108,7 @@ __attribute__((objc_subclassing_restricted))
 - (UIImage*)textureForID:(NSString*)textureId {
   if (_textureForIdCallback == nullptr) return nullptr;
   const char* c_texture_id = [textureId UTF8String];
+  if (c_texture_id == nullptr) return nil;
   return (__bridge_transfer UIImage*)(*_textureForIdCallback)(_passThrough, c_texture_id);
 }
 
@@ -442,6 +444,7 @@ id<MTLTexture> GetOrLoadMTLTexture(INKMetalRendererState* state, const char* cli
   NSMutableDictionary<NSString*, id<MTLTexture>>* texture_cache = state.textureCache;
 
   NSString* ns_texture_id = [NSString stringWithUTF8String:client_texture_id];
+  if (ns_texture_id == nil) return nil;
   id<MTLTexture> texture = texture_cache[ns_texture_id];
   if (!texture && texture_bitmap_store) {
     UIImage* ui_image = [texture_bitmap_store textureForID:ns_texture_id];
@@ -513,9 +516,10 @@ bool SupportsTextureLookup(INKMetalRendererState* state) { return state.textureB
 
 }  // namespace
 
-absl::StatusOr<std::unique_ptr<void, std::function<void(void*)>>> CreateINKMetalRendererState(
-    void* device_ptr, uint64_t color_pixel_format_val, uint64_t stencil_pixel_format_val,
-    std::optional<int> sample_count, void* absl_nullable texture_bitmap_store_ptr) {
+absl::StatusOr<std::unique_ptr<void, std::function<void(void* absl_nonnull)>>>
+CreateINKMetalRendererState(void* absl_nonnull device_ptr, uint64_t color_pixel_format_val,
+                            uint64_t stencil_pixel_format_val, std::optional<int> sample_count,
+                            void* absl_nullable texture_bitmap_store_ptr) {
   return CreateINKMetalRendererState(
       (__bridge id<MTLDevice>)device_ptr, static_cast<MTLPixelFormat>(color_pixel_format_val),
       static_cast<MTLPixelFormat>(stencil_pixel_format_val), sample_count,
@@ -524,74 +528,82 @@ absl::StatusOr<std::unique_ptr<void, std::function<void(void*)>>> CreateINKMetal
 
 std::shared_ptr<void> CreateKotlinTextureStoreWrapper(
     void* absl_nullable pass_through,
-    void* absl_nullable (*absl_nonnull texture_for_id_callback)(void* absl_nullable pass_through,
-                                                                const char* texture_id)) {
+    void* absl_nullable (*absl_nonnull texture_for_id_callback)(
+        void* absl_nullable pass_through, const char* absl_nonnull texture_id)) {
   KotlinTextureStoreWrapper* wrapper =
       [[KotlinTextureStoreWrapper alloc] initWithPassThrough:pass_through
                                         textureForIdCallback:texture_for_id_callback];
   return std::shared_ptr<void>((__bridge_retained void*)wrapper, &CFRelease);
 }
 
-absl_nullable std::shared_ptr<void> CreateINKMeshBuffers(void* renderer_state_ptr,
-                                                         const void* vertex_data,
+absl_nullable std::shared_ptr<void> CreateINKMeshBuffers(void* absl_nonnull renderer_state_ptr,
+                                                         const void* absl_nonnull vertex_data,
                                                          size_t vertex_data_bytes,
-                                                         const void* index_data,
+                                                         const void* absl_nonnull index_data,
                                                          size_t index_data_bytes) {
   return CreateINKMeshBuffers((__bridge INKMetalRendererState*)renderer_state_ptr, vertex_data,
                               vertex_data_bytes, index_data, index_data_bytes);
 }
 
-void SetRenderPipelineState(void* render_encoder_ptr, void* renderer_state_ptr) {
+void SetRenderPipelineState(void* absl_nonnull render_encoder_ptr,
+                            void* absl_nonnull renderer_state_ptr) {
   SetRenderPipelineState((__bridge id<MTLRenderCommandEncoder>)render_encoder_ptr,
                          (__bridge INKMetalRendererState*)renderer_state_ptr);
 }
 
-void SetClearStencilBufferStencilState(void* render_encoder_ptr, void* renderer_state_ptr) {
+void SetClearStencilBufferStencilState(void* absl_nonnull render_encoder_ptr,
+                                       void* absl_nonnull renderer_state_ptr) {
   SetClearStencilBufferStencilState((__bridge id<MTLRenderCommandEncoder>)render_encoder_ptr,
                                     (__bridge INKMetalRendererState*)renderer_state_ptr);
 }
 
-void SetDiscardSelfOverlapStencilState(void* render_encoder_ptr, void* renderer_state_ptr) {
+void SetDiscardSelfOverlapStencilState(void* absl_nonnull render_encoder_ptr,
+                                       void* absl_nonnull renderer_state_ptr) {
   SetDiscardSelfOverlapStencilState((__bridge id<MTLRenderCommandEncoder>)render_encoder_ptr,
                                     (__bridge INKMetalRendererState*)renderer_state_ptr);
 }
 
-void SetNoOpStencilState(void* render_encoder_ptr, void* renderer_state_ptr) {
+void SetNoOpStencilState(void* absl_nonnull render_encoder_ptr,
+                         void* absl_nonnull renderer_state_ptr) {
   SetNoOpStencilState((__bridge id<MTLRenderCommandEncoder>)render_encoder_ptr,
                       (__bridge INKMetalRendererState*)renderer_state_ptr);
 }
 
-void SetFragmentTextureAndSampler(void* render_encoder_ptr, void* texture_ptr, void* sampler_ptr,
+void SetFragmentTextureAndSampler(void* absl_nonnull render_encoder_ptr,
+                                  void* absl_nonnull texture_ptr, void* absl_nonnull sampler_ptr,
                                   uint32_t index) {
   SetFragmentTextureAndSampler((__bridge id<MTLRenderCommandEncoder>)render_encoder_ptr,
                                (__bridge id<MTLTexture>)texture_ptr,
                                (__bridge id<MTLSamplerState>)sampler_ptr, index);
 }
 
-void DrawIndexedTriangles(void* render_encoder_ptr, const void* uniforms_data,
-                          size_t uniforms_data_bytes, uint32_t triangle_count, size_t index_stride,
-                          void* mesh_buffers_ptr) {
+void DrawIndexedTriangles(void* absl_nonnull render_encoder_ptr,
+                          const void* absl_nonnull uniforms_data, size_t uniforms_data_bytes,
+                          uint32_t triangle_count, size_t index_stride,
+                          void* absl_nullable mesh_buffers_ptr) {
   DrawIndexedTriangles((__bridge id<MTLRenderCommandEncoder>)render_encoder_ptr, uniforms_data,
                        uniforms_data_bytes, triangle_count, index_stride,
                        (__bridge INKMeshBuffers*)mesh_buffers_ptr);
 }
 
-void* GetOrLoadMTLTexture(void* renderer_state_ptr, const char* client_texture_id) {
+void* absl_nullable GetOrLoadMTLTexture(void* absl_nonnull renderer_state_ptr,
+                                        const char* absl_nonnull client_texture_id) {
   return (__bridge void*)GetOrLoadMTLTexture((__bridge INKMetalRendererState*)renderer_state_ptr,
                                              client_texture_id);
 }
 
-void* GetOrCreateMTLSamplerState(void* renderer_state_ptr, BrushPaint::TextureWrap wrap_x,
-                                 BrushPaint::TextureWrap wrap_y) {
+void* absl_nullable GetOrCreateMTLSamplerState(void* absl_nonnull renderer_state_ptr,
+                                               BrushPaint::TextureWrap wrap_x,
+                                               BrushPaint::TextureWrap wrap_y) {
   return (__bridge void*)GetOrCreateMTLSamplerState(
       (__bridge INKMetalRendererState*)renderer_state_ptr, wrap_x, wrap_y);
 }
 
-bool SupportsSelfOverlapDiscard(void* renderer_state_ptr) {
+bool SupportsSelfOverlapDiscard(void* absl_nonnull renderer_state_ptr) {
   return SupportsSelfOverlapDiscard((__bridge INKMetalRendererState*)renderer_state_ptr);
 }
 
-bool SupportsTextureLookup(void* renderer_state_ptr) {
+bool SupportsTextureLookup(void* absl_nonnull renderer_state_ptr) {
   return SupportsTextureLookup((__bridge INKMetalRendererState*)renderer_state_ptr);
 }
 

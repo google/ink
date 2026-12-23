@@ -47,7 +47,7 @@ namespace ink::rendering::opengl {
 
 // Callback signature for resolving OpenGL ES 3.0 entry points by name
 // (matching `eglGetProcAddress` / `wglGetProcAddress` / `glXGetProcAddress`).
-using GlGetProcAddressFn = void* (*)(const char*);
+using GlGetProcAddressFn = void* absl_nullable (*)(const char* absl_nonnull);
 
 // OpenGL ES 3.0 C++ renderer for Ink strokes.
 //
@@ -92,7 +92,7 @@ class OpenGlRenderer {
     // Optional GL function loader callback. When null, `OpenGlRenderer`
     // resolves GLES 3.0 entry points dynamically via `dlsym` /
     // `eglGetProcAddress`.
-    GlGetProcAddressFn get_proc_address = nullptr;
+    absl_nullable GlGetProcAddressFn get_proc_address = nullptr;
   };
 
   // Returns the default `Options` used by `Create()` when none are specified.

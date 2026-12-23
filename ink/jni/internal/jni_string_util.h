@@ -27,18 +27,20 @@ namespace jni {
 
 // Gets the contents of a JVM `String` object as a UTF8-encoded `std::string`.
 // Returns an empty `std::string` if the JVM `String` object is null.
-std::string JStringToStdString(JNIEnv* env, absl_nullable jstring j_string);
+std::string JStringToStdString(JNIEnv* absl_nonnull env,
+                               absl_nullable jstring j_string);
 
 // Creates a new JVM `String` object from a UTF8-encoded `std::string`.
-jstring StdStringToJString(JNIEnv* env, absl::string_view str);
+absl_nonnull jstring StdStringToJString(JNIEnv* absl_nonnull env,
+                                        absl::string_view str);
 
 // Converts an `absl::string_view to a JVM `jbyteArray`. Returns `nullptr` if
 // the input string view is empty.
-absl_nullable jbyteArray
-AbslStringViewToOptionalJByteArray(JNIEnv* env, absl::string_view str);
+absl_nullable jbyteArray AbslStringViewToOptionalJByteArray(
+    JNIEnv* absl_nonnull env, absl::string_view str);
 
 // Converts a JVM `jbyteArray` to a `std::string`.
-std::string JByteArrayToStdString(JNIEnv* env,
+std::string JByteArrayToStdString(JNIEnv* absl_nonnull env,
                                   absl_nonnull jbyteArray byteArray);
 
 }  // namespace jni

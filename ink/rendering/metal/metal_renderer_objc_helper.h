@@ -42,9 +42,9 @@ namespace ink::rendering::metal_objc {
 // `texture_bitmap_store`: Optional opaque pointer to
 // `id<INKTextureImageSource>` used for
 //   texture lookup.
-absl::StatusOr<std::unique_ptr<void, std::function<void(void*)>>>
+absl::StatusOr<std::unique_ptr<void, std::function<void(void* absl_nonnull)>>>
 CreateINKMetalRendererState(
-    void* device_ptr, uint64_t color_pixel_format_val,
+    void* absl_nonnull device_ptr, uint64_t color_pixel_format_val,
     uint64_t stencil_pixel_format_val, std::optional<int> sample_count,
     void* absl_nullable texture_bitmap_store_ptr = nullptr);
 
@@ -59,7 +59,7 @@ CreateINKMetalRendererState(
 std::shared_ptr<void> CreateKotlinTextureStoreWrapper(
     void* absl_nullable pass_through,
     void* absl_nullable (*absl_nonnull texture_for_id_callback)(
-        void* absl_nullable pass_through, const char* texture_id));
+        void* absl_nullable pass_through, const char* absl_nonnull texture_id));
 
 // The functions below take opaque pointers to ObjC objects:
 // - `renderer_state_ptr` is an opaque pointer to `INKMetalRendererState`.
@@ -78,48 +78,55 @@ std::shared_ptr<void> CreateKotlinTextureStoreWrapper(
 // `index_data`: Pointer to the index data to be stored in the buffers.
 // `index_data_bytes`: Size of the index data in bytes.
 absl_nullable std::shared_ptr<void> CreateINKMeshBuffers(
-    void* renderer_state_ptr, const void* vertex_data, size_t vertex_data_bytes,
-    const void* index_data, size_t index_data_bytes);
+    void* absl_nonnull renderer_state_ptr, const void* absl_nonnull vertex_data,
+    size_t vertex_data_bytes, const void* absl_nonnull index_data,
+    size_t index_data_bytes);
 
 // Sets render pipeline state on encoder.
-void SetRenderPipelineState(void* render_encoder_ptr, void* renderer_state_ptr);
+void SetRenderPipelineState(void* absl_nonnull render_encoder_ptr,
+                            void* absl_nonnull renderer_state_ptr);
 
 // Sets discard self-overlap stencil state on encoder.
-void SetDiscardSelfOverlapStencilState(void* render_encoder_ptr,
-                                       void* renderer_state_ptr);
+void SetDiscardSelfOverlapStencilState(void* absl_nonnull render_encoder_ptr,
+                                       void* absl_nonnull renderer_state_ptr);
 
 // Sets clear stencil buffer stencil state on encoder.
-void SetClearStencilBufferStencilState(void* render_encoder_ptr,
-                                       void* renderer_state_ptr);
+void SetClearStencilBufferStencilState(void* absl_nonnull render_encoder_ptr,
+                                       void* absl_nonnull renderer_state_ptr);
 
 // Sets no-op stencil state on encoder.
-void SetNoOpStencilState(void* render_encoder_ptr, void* renderer_state_ptr);
+void SetNoOpStencilState(void* absl_nonnull render_encoder_ptr,
+                         void* absl_nonnull renderer_state_ptr);
 
 // Binds fragment texture and sampler state to encoder.
-void SetFragmentTextureAndSampler(void* render_encoder_ptr, void* texture_ptr,
-                                  void* sampler_ptr, uint32_t index);
+void SetFragmentTextureAndSampler(void* absl_nonnull render_encoder_ptr,
+                                  void* absl_nonnull texture_ptr,
+                                  void* absl_nonnull sampler_ptr,
+                                  uint32_t index);
 
 // Allocates Metal buffers and issues indexed triangle draw calls.
-void DrawIndexedTriangles(void* render_encoder_ptr, const void* uniforms_data,
+void DrawIndexedTriangles(void* absl_nonnull render_encoder_ptr,
+                          const void* absl_nonnull uniforms_data,
                           size_t uniforms_data_bytes, uint32_t triangle_count,
                           size_t index_stride,
                           void* absl_nullable mesh_buffers_ptr);
 
 // Retrieves or loads a Metal texture by texture ID.
-void* GetOrLoadMTLTexture(void* renderer_state_ptr,
-                          const char* client_texture_id);
+void* absl_nullable GetOrLoadMTLTexture(
+    void* absl_nonnull renderer_state_ptr,
+    const char* absl_nonnull client_texture_id);
 
 // Retrieves or creates a Metal sampler state.
-void* GetOrCreateMTLSamplerState(void* renderer_state_ptr,
-                                 BrushPaint::TextureWrap wrap_x,
-                                 BrushPaint::TextureWrap wrap_y);
+void* absl_nullable GetOrCreateMTLSamplerState(
+    void* absl_nonnull renderer_state_ptr, BrushPaint::TextureWrap wrap_x,
+    BrushPaint::TextureWrap wrap_y);
 
 // Whether the renderer has the stencil states required for discarding
 // self-overlap.
-bool SupportsSelfOverlapDiscard(void* renderer_state_ptr);
+bool SupportsSelfOverlapDiscard(void* absl_nonnull renderer_state_ptr);
 
 // Whether the renderer has a texture bitmap store for texture lookup.
-bool SupportsTextureLookup(void* renderer_state_ptr);
+bool SupportsTextureLookup(void* absl_nonnull renderer_state_ptr);
 
 // Whether `color_pixel_format_val` (`MTLPixelFormat` cast to `uint64_t`) is a
 // non-sRGB 8-bit normalized RGBA/BGRA format that requires shader-side
