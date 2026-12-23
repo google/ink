@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <optional>
 #include <utility>
@@ -38,11 +39,27 @@ using ::ink::geometry_internal::UniqueLineIntersectionRatio;
 using ::ink::geometry_internal::VectorFromPointToSegmentProjection;
 using ::ink::strokes_internal::StrokeVertex;
 
+namespace {
+
+float FastMagnitude(Vec v) {
+  if (v == Vec{0, 0}) return 0;
+  float mag_sq = v.MagnitudeSquared();
+  return std::isnormal(mag_sq) ? std::sqrt(mag_sq) : v.Magnitude();
+}
+
+}  // namespace
+
 void DerivativeCalculator::AverageDerivative::Add(Vec v) {
-  float m = v.Magnitude();
-  if (m == 0) return;
-  magnitude_sum_ += m;
-  unit_vector_sum_ += v / m;
+  float magnitude = FastMagnitude(v);
+  if (magnitude == 0) return;
+  AddUnitVector(v / magnitude, magnitude);
+}
+
+void DerivativeCalculator::AverageDerivative::AddUnitVector(Vec unit_vector,
+                                                            float magnitude) {
+  if (magnitude == 0) return;
+  magnitude_sum_ += magnitude;
+  unit_vector_sum_ += unit_vector;
   ++count_;
 }
 
@@ -55,8 +72,12 @@ void DerivativeCalculator::AverageDerivative::Add(
 
 Vec DerivativeCalculator::AverageDerivative::Value() const {
   if (count_ == 0) return {0, 0};
-  return Vec::FromDirectionAndMagnitude(unit_vector_sum_.Direction(),
-                                        magnitude_sum_ / count_);
+  float avg_mag = magnitude_sum_ / count_;
+  float mag_sq = unit_vector_sum_.MagnitudeSquared();
+  if (std::isnormal(mag_sq)) {
+    return (unit_vector_sum_ / std::sqrt(mag_sq)) * avg_mag;
+  }
+  return unit_vector_sum_.AsUnitVec() * avg_mag;
 }
 
 void DerivativeCalculator::UpdateMesh(
@@ -105,19 +126,25 @@ void DerivativeCalculator::ResetTrackedValues(
 
 void DerivativeCalculator::SaveSideDerivative(
     const std::array<uint32_t, 3>& indices, Vec derivative) {
+  float magnitude = FastMagnitude(derivative);
+  if (magnitude == 0) return;
+  Vec unit_vector = derivative / magnitude;
   for (uint32_t index : indices) {
     if (index < minimum_tracked_index_) continue;
-    tracked_average_derivatives_[index - minimum_tracked_index_].side.Add(
-        derivative);
+    tracked_average_derivatives_[index - minimum_tracked_index_]
+        .side.AddUnitVector(unit_vector, magnitude);
   }
 }
 
 void DerivativeCalculator::SaveForwardDerivative(
     const std::array<uint32_t, 3>& indices, Vec derivative) {
+  float magnitude = FastMagnitude(derivative);
+  if (magnitude == 0) return;
+  Vec unit_vector = derivative / magnitude;
   for (uint32_t index : indices) {
     if (index < minimum_tracked_index_) continue;
-    tracked_average_derivatives_[index - minimum_tracked_index_].forward.Add(
-        derivative);
+    tracked_average_derivatives_[index - minimum_tracked_index_]
+        .forward.AddUnitVector(unit_vector, magnitude);
   }
 }
 
