@@ -125,7 +125,7 @@ cc_library(
         ":in_progress_stroke_native",
         ":in_progress_stroke_native_helper",
         ":stroke_input_jni_helper",
-        "//ink/geometry/internal/jni:box_accumulator_jni_helper",
+        "//ink/geometry/internal/jni:box_jni_helper",
         "//ink/geometry/internal/jni:vec_jni_helper",
         "//ink/jni/internal:jni_buffer_util",
         "//ink/jni/internal:jni_defines",

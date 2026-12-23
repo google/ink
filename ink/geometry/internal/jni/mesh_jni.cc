@@ -31,7 +31,7 @@ namespace {
 
 using ::ink::Mesh;
 using ::ink::jni::ByteSpanToUnsafelyMutableDirectByteBuffer;
-using ::ink::jni::CreateJImmutableBoxOrThrow;
+using ::ink::jni::FillJFloatArrayFromBoxOrThrow;
 using ::ink::jni::PackVecToJLong;
 using ::ink::native::CastToObject;
 
@@ -114,12 +114,14 @@ JNI_METHOD(geometry, MeshNative, jint, getAttributeCount)
   return MeshNative_getAttributeCount(native_pointer);
 }
 
-JNI_METHOD(geometry, MeshNative, jobject, createBounds)
-(JNIEnv* env, jobject object, jlong native_pointer, jobject mutable_box) {
+JNI_METHOD(geometry, MeshNative, jboolean, fillBoundsValues)
+(JNIEnv* env, jobject object, jlong native_pointer, jfloatArray out_bounds) {
   if (MeshNative_isEmpty(native_pointer)) {
-    return nullptr;
+    return false;
   }
-  return CreateJImmutableBoxOrThrow(env, MeshNative_getBounds(native_pointer));
+  FillJFloatArrayFromBoxOrThrow(env, MeshNative_getBounds(native_pointer),
+                                out_bounds);
+  return true;
 }
 
 JNI_METHOD(geometry, MeshNative, jint, fillAttributeUnpackingParams)

@@ -34,33 +34,6 @@ namespace ink::jni {
 jclass ClassNativeExceptionHandling(JNIEnv* env);
 jmethodID MethodNativeExceptionHandlingThrowForNonOkStatus(JNIEnv* env);
 
-jclass ClassImmutableVec(JNIEnv* env);
-jmethodID MethodImmutableVecInitXY(JNIEnv* env);
-
-jclass ClassMutableVec(JNIEnv* env);
-jmethodID MethodMutableVecSetX(JNIEnv* env);
-jmethodID MethodMutableVecSetY(JNIEnv* env);
-
-jclass ClassImmutableBox(JNIEnv* env);
-jmethodID MethodImmutableBoxFromTwoPoints(JNIEnv* env);
-
-jclass ClassMutableBox(JNIEnv* env);
-jmethodID MethodMutableBoxSetXBounds(JNIEnv* env);
-jmethodID MethodMutableBoxSetYBounds(JNIEnv* env);
-
-jclass ClassBoxAccumulator(JNIEnv* env);
-jmethodID MethodBoxAccumulatorReset(JNIEnv* env);
-jmethodID MethodBoxAccumulatorPopulateFrom(JNIEnv* env);
-
-jclass ClassImmutableParallelogram(JNIEnv* env);
-jmethodID
-MethodImmutableParallelogramFromCenterDimensionsRotationInDegreesAndSkew(
-    JNIEnv* env);
-
-jclass ClassMutableParallelogram(JNIEnv* env);
-jmethodID MethodMutableParallelogramSetCenterDimensionsRotationInDegreesAndSkew(
-    JNIEnv* env);
-
 jclass ClassColorCallbacks(JNIEnv* env);
 jmethodID MethodColorCallbacksComposeColorLongFromComponents(JNIEnv* env);
 

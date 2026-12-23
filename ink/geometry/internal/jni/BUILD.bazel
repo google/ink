@@ -163,7 +163,6 @@ cc_library(
     tags = ["keep_dep"],
     deps = [
         ":box_jni_helper",
-        ":geometry_types_native",
         ":partitioned_mesh_native",
         ":vec_jni_helper",
         "//ink/jni/internal:jni_defines",
@@ -270,29 +269,11 @@ cc_library(
 )
 
 cc_library(
-    name = "box_accumulator_jni_helper",
-    srcs = ["box_accumulator_jni_helper.cc"],
-    hdrs = ["box_accumulator_jni_helper.h"],
-    visibility = ["//ink:__subpackages__"],
-    deps = [
-        "//ink/geometry:box",
-        "//ink/geometry:box_accumulator",
-        "//ink/jni/internal:jni_jvm_interface",
-    ] + select({
-        "@platforms//os:android": [],
-        "//conditions:default": [
-            "@rules_jni//jni",
-        ],
-    }),
-)
-
-cc_library(
     name = "box_jni",
     srcs = ["box_jni.cc"],
     tags = ["keep_dep"],
     deps = [
         ":box_native",
-        ":geometry_types_native",
         ":vec_jni_helper",
         "//ink/jni/internal:jni_defines",
     ] + select({
@@ -317,14 +298,12 @@ cc_library(
 
 cc_library(
     name = "box_jni_helper",
-    srcs = ["box_jni_helper.cc"],
     hdrs = ["box_jni_helper.h"],
-    # Temporarily limited visibility while new APIs are being developed.
-    visibility = ["//visibility:private"],
+    visibility = ["//ink:__subpackages__"],
     deps = [
         ":geometry_types_native",
-        ":vec_jni_helper",
-        "//ink/jni/internal:jni_jvm_interface",
+        "@abseil-cpp//absl/base:nullability",
+        "@abseil-cpp//absl/log:absl_check",
     ] + select({
         "@platforms//os:android": [],
         "//conditions:default": [
@@ -339,8 +318,9 @@ cc_library(
     tags = ["keep_dep"],
     deps = [
         ":affine_transform_native",
-        ":parallelogram_jni_helper",
         "//ink/jni/internal:jni_defines",
+        "@abseil-cpp//absl/base:nullability",
+        "@abseil-cpp//absl/log:absl_check",
     ] + select({
         "@platforms//os:android": [],
         "//conditions:default": [
@@ -370,9 +350,9 @@ cc_library(
     deps = [
         ":box_jni_helper",
         ":parallelogram_native",
-        ":vec_jni_helper",
         "//ink/jni/internal:jni_defines",
-        "//ink/jni/internal:jni_jvm_interface",
+        "@abseil-cpp//absl/base:nullability",
+        "@abseil-cpp//absl/log:absl_check",
     ] + select({
         "@platforms//os:android": [],
         "//conditions:default": [
@@ -398,28 +378,10 @@ cc_library(
 )
 
 cc_library(
-    name = "parallelogram_jni_helper",
-    srcs = ["parallelogram_jni_helper.cc"],
-    hdrs = ["parallelogram_jni_helper.h"],
-    deps = [
-        ":affine_transform_native",
-        ":vec_jni_helper",
-        "//ink/jni/internal:jni_jvm_interface",
-    ] + select({
-        "@platforms//os:android": [],
-        "//conditions:default": [
-            "@rules_jni//jni",
-        ],
-    }),
-    alwayslink = 1,
-)
-
-cc_library(
     name = "vec_jni",
     srcs = ["vec_jni.cc"],
     tags = ["keep_dep"],
     deps = [
-        ":geometry_types_native",
         ":vec_jni_helper",
         ":vec_native",
         "//ink/jni/internal:jni_defines",
@@ -445,12 +407,10 @@ cc_library(
 
 cc_library(
     name = "vec_jni_helper",
-    srcs = ["vec_jni_helper.cc"],
     hdrs = ["vec_jni_helper.h"],
     visibility = ["//ink:__subpackages__"],
     deps = [
         ":geometry_types_native",
-        "//ink/jni/internal:jni_jvm_interface",
     ] + select({
         "@platforms//os:android": [],
         "//conditions:default": [
@@ -464,7 +424,6 @@ cc_library(
     srcs = ["segment_jni.cc"],
     tags = ["keep_dep"],
     deps = [
-        ":geometry_types_native",
         ":segment_native",
         ":vec_jni_helper",
         "//ink/jni/internal:jni_defines",

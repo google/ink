@@ -22,7 +22,7 @@
 #include "ink/geometry/internal/jni/vec_jni_helper.h"
 #include "ink/jni/internal/jni_defines.h"
 
-using ::ink::jni::CreateJImmutableBoxOrThrow;
+using ::ink::jni::FillJFloatArrayFromBoxOrThrow;
 using ::ink::jni::PackVecToJLong;
 
 extern "C" {
@@ -70,13 +70,14 @@ JNI_METHOD(geometry, PartitionedMeshNative, jlong, packedOutlineVertexPosition)
       native_pointer, group_index, outline_index, outline_vertex_index));
 }
 
-JNI_METHOD(geometry, PartitionedMeshNative, jobject, createBounds)
-(JNIEnv* env, jobject object, jlong native_pointer, jobject mutable_box) {
+JNI_METHOD(geometry, PartitionedMeshNative, jboolean, fillBoundsValues)
+(JNIEnv* env, jobject object, jlong native_pointer, jfloatArray out_bounds) {
   if (PartitionedMeshNative_isEmpty(native_pointer)) {
-    return nullptr;
+    return false;
   }
-  return CreateJImmutableBoxOrThrow(
-      env, PartitionedMeshNative_getBounds(native_pointer));
+  FillJFloatArrayFromBoxOrThrow(
+      env, PartitionedMeshNative_getBounds(native_pointer), out_bounds);
+  return true;
 }
 
 // Allocate an empty `PartitionedMesh` and return a pointer to it.

@@ -14,55 +14,40 @@
 
 #include <jni.h>
 
+#include "absl/base/nullability.h"
+#include "absl/log/absl_check.h"
 #include "ink/geometry/internal/jni/affine_transform_native.h"
-#include "ink/geometry/internal/jni/parallelogram_jni_helper.h"
 #include "ink/jni/internal/jni_defines.h"
-
-namespace {
-
-using ::ink::jni::CreateJImmutableParallelogramOrThrow;
-using ::ink::jni::FillJMutableParallelogramOrThrow;
-
-}  // namespace
 
 extern "C" {
 
-JNI_METHOD(geometry, AffineTransformNative, jobject,
-           createTransformedParallelogram)
-(JNIEnv* env, jobject object, jfloat affine_transform_A,
- jfloat affine_transform_B, jfloat affine_transform_C,
- jfloat affine_transform_D, jfloat affine_transform_E,
- jfloat affine_transform_F, jfloat parallelogram_center_x,
- jfloat parallelogram_center_y, jfloat parallelogram_width,
- jfloat parallelogram_height, jfloat parallelogram_rotation_degrees,
- jfloat parallelogram_shear_factor) {
-  return CreateJImmutableParallelogramOrThrow(
-      env, AffineTransformNative_apply(
-               affine_transform_A, affine_transform_B, affine_transform_C,
-               affine_transform_D, affine_transform_E, affine_transform_F,
-               parallelogram_center_x, parallelogram_center_y,
-               parallelogram_width, parallelogram_height,
-               parallelogram_rotation_degrees, parallelogram_shear_factor));
-}
-
 JNI_METHOD(geometry, AffineTransformNative, void,
-           populateTransformedParallelogram)
+           fillTransformedParallelogramValues)
 (JNIEnv* env, jobject object, jfloat affine_transform_A,
  jfloat affine_transform_B, jfloat affine_transform_C,
  jfloat affine_transform_D, jfloat affine_transform_E,
  jfloat affine_transform_F, jfloat parallelogram_center_x,
  jfloat parallelogram_center_y, jfloat parallelogram_width,
  jfloat parallelogram_height, jfloat parallelogram_rotation_degrees,
- jfloat parallelogram_shear_factor, jobject mutable_parallelogram) {
-  FillJMutableParallelogramOrThrow(
-      env,
+ jfloat parallelogram_shear_factor,
+ absl_nonnull jfloatArray out_parallelogram) {
+  ABSL_CHECK_NE(out_parallelogram, nullptr);
+  AffineTransformNative_Parallelogram parallelogram =
       AffineTransformNative_apply(
           affine_transform_A, affine_transform_B, affine_transform_C,
           affine_transform_D, affine_transform_E, affine_transform_F,
           parallelogram_center_x, parallelogram_center_y, parallelogram_width,
           parallelogram_height, parallelogram_rotation_degrees,
-          parallelogram_shear_factor),
-      mutable_parallelogram);
+          parallelogram_shear_factor);
+  const jfloat values[6] = {
+      parallelogram.center.x,
+      parallelogram.center.y,
+      parallelogram.width,
+      parallelogram.height,
+      parallelogram.rotation_degrees,
+      parallelogram.skew,
+  };
+  env->SetFloatArrayRegion(out_parallelogram, 0, 6, values);
 }
 
 }  // extern "C"

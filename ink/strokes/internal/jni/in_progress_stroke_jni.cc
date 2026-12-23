@@ -15,7 +15,7 @@
 #include <jni.h>
 
 #include "absl/base/nullability.h"
-#include "ink/geometry/internal/jni/box_accumulator_jni_helper.h"
+#include "ink/geometry/internal/jni/box_jni_helper.h"
 #include "ink/geometry/internal/jni/vec_jni_helper.h"
 #include "ink/jni/internal/jni_buffer_util.h"
 #include "ink/jni/internal/jni_defines.h"
@@ -26,7 +26,7 @@
 #include "ink/strokes/internal/jni/stroke_input_jni_helper.h"
 
 using ::ink::jni::ByteSpanToUnsafelyMutableDirectByteBuffer;
-using ::ink::jni::FillJBoxAccumulatorOrThrow;
+using ::ink::jni::FillJFloatArrayFromBoxOrThrow;
 using ::ink::jni::PackVecToJLong;
 using ::ink::jni::ThrowExceptionFromStatusCallback;
 using ::ink::jni::UpdateJStrokeInputOrThrow;
@@ -142,26 +142,26 @@ JNI_METHOD(strokes, InProgressStrokeNative, jint, getBrushCoatCount)
   return InProgressStrokeNative_getBrushCoatCount(native_pointer);
 }
 
-JNI_METHOD(strokes, InProgressStrokeNative, void, fillMeshBounds)
+JNI_METHOD(strokes, InProgressStrokeNative, jboolean, fillMeshBoundsValues)
 (JNIEnv* env, jobject thiz, jlong native_pointer, jint coat_index,
- jobject j_out_box_accumulator) {
-  FillJBoxAccumulatorOrThrow(
-      env,
-      CastToObject<InProgressStrokeWrapper>(native_pointer)
-          .Stroke()
-          .GetMeshBounds(coat_index),
-      j_out_box_accumulator);
+ jfloatArray out_bounds) {
+  if (!InProgressStrokeNative_hasMeshBounds(native_pointer, coat_index)) {
+    return false;
+  }
+  FillJFloatArrayFromBoxOrThrow(
+      env, InProgressStrokeNative_getMeshBounds(native_pointer, coat_index),
+      out_bounds);
+  return true;
 }
 
-JNI_METHOD(strokes, InProgressStrokeNative, void, fillUpdatedRegion)
-(JNIEnv* env, jobject thiz, jlong native_pointer,
- jobject j_out_box_accumulator) {
-  FillJBoxAccumulatorOrThrow(
-      env,
-      CastToObject<InProgressStrokeWrapper>(native_pointer)
-          .Stroke()
-          .GetUpdatedRegion(),
-      j_out_box_accumulator);
+JNI_METHOD(strokes, InProgressStrokeNative, jboolean, fillUpdatedRegionValues)
+(JNIEnv* env, jobject thiz, jlong native_pointer, jfloatArray out_bounds) {
+  if (!InProgressStrokeNative_hasUpdatedRegion(native_pointer)) {
+    return false;
+  }
+  FillJFloatArrayFromBoxOrThrow(
+      env, InProgressStrokeNative_getUpdatedRegion(native_pointer), out_bounds);
+  return true;
 }
 
 JNI_METHOD(strokes, InProgressStrokeNative, void, resetUpdatedRegion)

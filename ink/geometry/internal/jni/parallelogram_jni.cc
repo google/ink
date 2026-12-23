@@ -14,101 +14,51 @@
 
 #include <jni.h>
 
+#include "absl/base/nullability.h"
+#include "absl/log/absl_check.h"
 #include "ink/geometry/internal/jni/box_jni_helper.h"
 #include "ink/geometry/internal/jni/parallelogram_native.h"
-#include "ink/geometry/internal/jni/vec_jni_helper.h"
 #include "ink/jni/internal/jni_defines.h"
-#include "ink/jni/internal/jni_jvm_interface.h"
 
-using ::ink::jni::ClassImmutableVec;
-using ::ink::jni::CreateJImmutableBoxOrThrow;
-using ::ink::jni::CreateJImmutableVecOrThrow;
-using ::ink::jni::FillJMutableBoxOrThrow;
-using ::ink::jni::FillJMutableVecOrThrow;
+using ::ink::jni::FillJFloatArrayFromBoxOrThrow;
 
 extern "C" {
 
-JNI_METHOD(geometry, ParallelogramNative, jobject, createBoundingBox)
+JNI_METHOD(geometry, ParallelogramNative, void, fillBoundingBoxValues)
 (JNIEnv* env, jobject object, jfloat center_x, jfloat center_y, jfloat width,
- jfloat height, jfloat rotation_degrees, jfloat skew) {
-  return CreateJImmutableBoxOrThrow(
-      env, ParallelogramNative_computeBoundingBox(
-               center_x, center_y, width, height, rotation_degrees, skew));
-}
-
-JNI_METHOD(geometry, ParallelogramNative, void, populateBoundingBox)
-(JNIEnv* env, jobject object, jfloat center_x, jfloat center_y, jfloat width,
- jfloat height, jfloat rotation_degrees, jfloat skew, jobject mutable_box) {
-  FillJMutableBoxOrThrow(
+ jfloat height, jfloat rotation_degrees, jfloat skew, jfloatArray out_bounds) {
+  FillJFloatArrayFromBoxOrThrow(
       env,
       ParallelogramNative_computeBoundingBox(center_x, center_y, width, height,
                                              rotation_degrees, skew),
-      mutable_box);
+      out_bounds);
 }
 
-JNI_METHOD(geometry, ParallelogramNative, jobjectArray, createSemiAxes)
+JNI_METHOD(geometry, ParallelogramNative, void, fillSemiAxesValues)
 (JNIEnv* env, jobject object, jfloat center_x, jfloat center_y, jfloat width,
  jfloat height, jfloat rotation_degrees, jfloat skew,
- jclass immutable_vec_class) {
+ absl_nonnull jfloatArray out_semi_axes) {
+  ABSL_CHECK_NE(out_semi_axes, nullptr);
   ParallelogramNative_SemiAxes axes = ParallelogramNative_computeSemiAxes(
       center_x, center_y, width, height, rotation_degrees, skew);
-  jobjectArray vector_array =
-      env->NewObjectArray(2, ClassImmutableVec(env), nullptr);
-  jobject axis1_vec = CreateJImmutableVecOrThrow(env, axes.first);
-  if (env->ExceptionCheck()) return nullptr;
-  env->SetObjectArrayElement(vector_array, 0, axis1_vec);
-  jobject axis2_vec = CreateJImmutableVecOrThrow(env, axes.second);
-  if (env->ExceptionCheck()) return nullptr;
-  env->SetObjectArrayElement(vector_array, 1, axis2_vec);
-  return vector_array;
+  const jfloat values[4] = {axes.first.x, axes.first.y, axes.second.x,
+                            axes.second.y};
+  env->SetFloatArrayRegion(out_semi_axes, 0, 4, values);
 }
 
-JNI_METHOD(geometry, ParallelogramNative, void, populateSemiAxes)
+JNI_METHOD(geometry, ParallelogramNative, void, fillCornersValues)
 (JNIEnv* env, jobject object, jfloat center_x, jfloat center_y, jfloat width,
- jfloat height, jfloat rotation_degrees, jfloat skew, jobject out_axis1,
- jobject out_axis2) {
-  ParallelogramNative_SemiAxes axes = ParallelogramNative_computeSemiAxes(
-      center_x, center_y, width, height, rotation_degrees, skew);
-  FillJMutableVecOrThrow(env, axes.first, out_axis1);
-  if (env->ExceptionCheck()) return;
-  FillJMutableVecOrThrow(env, axes.second, out_axis2);
-}
-
-JNI_METHOD(geometry, ParallelogramNative, jobjectArray, createCorners)
-(JNIEnv* env, jobject object, jfloat center_x, jfloat center_y, jfloat width,
- jfloat height, jfloat rotation_degrees, jfloat skew) {
+ jfloat height, jfloat rotation_degrees, jfloat skew,
+ absl_nonnull jfloatArray out_corners) {
+  ABSL_CHECK_NE(out_corners, nullptr);
   ParallelogramNative_Corners corners = ParallelogramNative_computeCorners(
       center_x, center_y, width, height, rotation_degrees, skew);
-  jobjectArray vector_array =
-      env->NewObjectArray(4, ClassImmutableVec(env), nullptr);
-  jobject corner1 = CreateJImmutableVecOrThrow(env, corners.corner1);
-  if (env->ExceptionCheck()) return nullptr;
-  env->SetObjectArrayElement(vector_array, 0, corner1);
-  jobject corner2 = CreateJImmutableVecOrThrow(env, corners.corner2);
-  if (env->ExceptionCheck()) return nullptr;
-  env->SetObjectArrayElement(vector_array, 1, corner2);
-  jobject corner3 = CreateJImmutableVecOrThrow(env, corners.corner3);
-  if (env->ExceptionCheck()) return nullptr;
-  env->SetObjectArrayElement(vector_array, 2, corner3);
-  jobject corner4 = CreateJImmutableVecOrThrow(env, corners.corner4);
-  if (env->ExceptionCheck()) return nullptr;
-  env->SetObjectArrayElement(vector_array, 3, corner4);
-  return vector_array;
-}
-
-JNI_METHOD(geometry, ParallelogramNative, void, populateCorners)
-(JNIEnv* env, jobject object, jfloat center_x, jfloat center_y, jfloat width,
- jfloat height, jfloat rotation_degrees, jfloat skew, jobject out_corner1,
- jobject out_corner2, jobject out_corner3, jobject out_corner4) {
-  ParallelogramNative_Corners corners = ParallelogramNative_computeCorners(
-      center_x, center_y, width, height, rotation_degrees, skew);
-  FillJMutableVecOrThrow(env, corners.corner1, out_corner1);
-  if (env->ExceptionCheck()) return;
-  FillJMutableVecOrThrow(env, corners.corner2, out_corner2);
-  if (env->ExceptionCheck()) return;
-  FillJMutableVecOrThrow(env, corners.corner3, out_corner3);
-  if (env->ExceptionCheck()) return;
-  FillJMutableVecOrThrow(env, corners.corner4, out_corner4);
+  const jfloat values[8] = {
+      corners.corner1.x, corners.corner1.y, corners.corner2.x,
+      corners.corner2.y, corners.corner3.x, corners.corner3.y,
+      corners.corner4.x, corners.corner4.y,
+  };
+  env->SetFloatArrayRegion(out_corners, 0, 8, values);
 }
 
 JNI_METHOD(geometry, ParallelogramNative, jboolean, contains)

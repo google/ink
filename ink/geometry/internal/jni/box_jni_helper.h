@@ -17,22 +17,23 @@
 
 #include <jni.h>
 
+#include "absl/base/nullability.h"
+#include "absl/log/absl_check.h"
 #include "ink/geometry/internal/jni/geometry_types_native.h"
 
 namespace ink::jni {
 
-// Calls back into the JVM to create a new ImmutableBox object from the provided
-// input. The caller must check if an exception was thrown by this call, e.g.
-// with env->ExceptionCheck(). If an exception was thrown, the caller must bail
-// out early instead of continuing execution.
-jobject CreateJImmutableBoxOrThrow(JNIEnv* env, const GeometryNative_Box& box);
-
-// Calls back into the JVM to populate an existing MutableBox object with the
-// provided input. The caller must check if an exception was thrown by this
-// call, e.g. with env->ExceptionCheck(). If an exception was thrown, the caller
-// must bail out instead of continuing execution.
-void FillJMutableBoxOrThrow(JNIEnv* env, const GeometryNative_Box& box,
-                            jobject mutable_box);
+// Writes `[box.x_min, box.y_min, box.x_max, box.y_max]` into `out_bounds`
+// (non-null, length >= 4) without invoking JVM callbacks. If `out_bounds` is
+// shorter than 4, JNI raises `ArrayIndexOutOfBoundsException`; callers must
+// return to the JVM or check `env->ExceptionCheck()` before further JNI calls.
+inline void FillJFloatArrayFromBoxOrThrow(JNIEnv* env,
+                                          const GeometryNative_Box& box,
+                                          absl_nonnull jfloatArray out_bounds) {
+  ABSL_CHECK_NE(out_bounds, nullptr);
+  const jfloat values[4] = {box.x_min, box.y_min, box.x_max, box.y_max};
+  env->SetFloatArrayRegion(out_bounds, 0, 4, values);
+}
 
 }  // namespace ink::jni
 

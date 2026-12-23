@@ -15,7 +15,7 @@
 #ifndef INK_GEOMETRY_INTERNAL_JNI_VEC_JNI_HELPER_H_
 #define INK_GEOMETRY_INTERNAL_JNI_VEC_JNI_HELPER_H_
 
-#include <jni.h>
+#include <jni.h>  // IWYU pragma: keep
 
 #include <bit>
 #include <cstdint>
@@ -23,21 +23,6 @@
 #include "ink/geometry/internal/jni/geometry_types_native.h"
 
 namespace ink::jni {
-
-// Calls back into the JVM to create a new ImmutableVec object
-// with the provided input. The caller must check if an exception was thrown by
-// this call, e.g. with env->ExceptionCheck(). If an exception was thrown, the
-// caller must bail out instead of continuing execution.
-jobject CreateJImmutableVecOrThrow(JNIEnv* env, float x, float y);
-jobject CreateJImmutableVecOrThrow(JNIEnv* env, const GeometryNative_Vec& vec);
-
-// Calls back into the JVM to populate an existing MutableVec object
-// with the provided input. The caller must check if an exception was thrown by
-// this call, e.g. with env->ExceptionCheck(). If an exception was thrown, the
-// caller must bail out instead of continuing execution.
-void FillJMutableVecOrThrow(JNIEnv* env, float x, float y, jobject mutable_vec);
-void FillJMutableVecOrThrow(JNIEnv* env, const GeometryNative_Vec& vec,
-                            jobject mutable_vec);
 
 // Packs `vec`'s IEEE-754 float bit patterns into a single `jlong` (high 32 bits
 // = `vec.x`, low 32 bits = `vec.y`) so 2D vector results can be returned across
