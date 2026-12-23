@@ -316,10 +316,6 @@ absl::StatusOr<Mesh> DecodeMesh(const ink::proto::CodedMesh& coded_mesh) {
         decoded_format,
         DecodeMeshFormat(coded_mesh.format(),
                          MeshFormat::IndexFormat::k32BitUnpacked16BitPacked));
-
-    if (IsPackedMeshFormat(decoded_format.format)) {
-      return DecodePackedMesh(decoded_format, coded_mesh);
-    }
   }
 
   return DecodeMeshUsingFormat(decoded_format, coded_mesh);
@@ -334,6 +330,9 @@ absl::StatusOr<Mesh> DecodeMeshUsingFormat(
         "decoded_format.attribute_offsets size ($0) does not match "
         "decoded_format.format.Attributes() size ($1).",
         decoded_format.attribute_offsets.size(), format.Attributes().size()));
+  }
+  if (IsPackedMeshFormat(format)) {
+    return DecodePackedMesh(decoded_format, coded_mesh);
   }
   int total_component_count = format.TotalComponentCount();
   std::vector<std::vector<float>> component_vectors;

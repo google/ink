@@ -14,6 +14,7 @@
 
 #include "ink/storage/partitioned_mesh.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <utility>
@@ -29,12 +30,14 @@
 #include "ink/geometry/mesh.h"
 #include "ink/geometry/mesh_format.h"
 #include "ink/geometry/mesh_index_types.h"
+#include "ink/geometry/mesh_packing_types.h"
 #include "ink/geometry/partitioned_mesh.h"
 #include "ink/geometry/point.h"
 #include "ink/geometry/type_matchers.h"
 #include "ink/storage/mesh_format.h"
 #include "ink/storage/numeric_run.h"
 #include "ink/storage/proto/mesh.pb.h"
+#include "ink/strokes/internal/stroke_vertex.h"
 #include "ink/types/iterator_range.h"
 #include "google/protobuf/text_format.h"
 
@@ -44,6 +47,7 @@ namespace {
 using ::absl_testing::IsOk;
 using ::absl_testing::StatusIs;
 using ::ink::proto::CodedModeledShape;
+using ::ink::strokes_internal::StrokeVertex;
 using ::google::protobuf::TextFormat;
 using ::testing::ElementsAre;
 using ::testing::FloatNear;
@@ -564,6 +568,88 @@ TEST(PartitionedMeshTest,
   EXPECT_THAT(
       DecodePartitionedMesh(shape_proto, /*fill_missing_attributes=*/true),
       StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+absl::StatusOr<Mesh> MakePackedStrokeMeshWithConstantZeroShifts() {
+  const MeshFormat format = StrokeVertex::FullMeshFormat();
+  const StrokeVertex::CustomPackingArray packing_params =
+      StrokeVertex::MakeCustomPackingArray(format);
+  const std::vector<float> zeros = {0.f, 0.f, 0.f};
+  return Mesh::Create(format,
+                      {
+                          /*position_x=*/{0.f, 10.f, 5.f},
+                          /*position_y=*/{0.f, 0.f, 10.f},
+                          /*opacity_shift=*/zeros,
+                          /*hcl_h=*/zeros,
+                          /*hcl_c=*/zeros,
+                          /*hcl_l=*/zeros,
+                          /*side_derivative_x=*/{0.f, 1.f, -1.f},
+                          /*side_derivative_y=*/{1.f, 0.f, -1.f},
+                          /*side_label=*/{0.f, 127.f, -127.f},
+                          /*forward_derivative_x=*/{1.f, 0.f, 0.f},
+                          /*forward_derivative_y=*/{0.f, 1.f, 0.f},
+                          /*forward_label=*/{-127.f, 0.f, 127.f},
+                          /*surface_u=*/{0.f, 0.5f, 1.f},
+                          /*surface_v=*/{0.f, 0.5f, 1.f},
+                          /*paint_animation_offset=*/zeros,
+                      },
+                      /*triangle_indices=*/{0, 1, 2}, packing_params.Values());
+}
+
+void ExpectPreservedStrokeMesh(const PartitionedMesh& decoded,
+                               const Mesh& expected_mesh) {
+  ASSERT_EQ(decoded.RenderGroupCount(), 1u);
+  EXPECT_TRUE(MeshFormat::IsPackedEquivalent(decoded.RenderGroupFormat(0),
+                                             expected_mesh.Format()));
+  ASSERT_THAT(decoded.RenderGroupMeshes(0), SizeIs(1));
+  const Mesh& decoded_mesh = decoded.RenderGroupMeshes(0)[0];
+  ASSERT_EQ(decoded_mesh.Format().Attributes().size(),
+            expected_mesh.Format().Attributes().size());
+  for (size_t i = 0; i < expected_mesh.Format().Attributes().size(); ++i) {
+    EXPECT_THAT(decoded_mesh.VertexAttributeUnpackingParams(i),
+                MeshAttributeCodingParamsEq(
+                    expected_mesh.VertexAttributeUnpackingParams(i)))
+        << "attribute index " << i;
+  }
+  EXPECT_THAT(decoded_mesh.VertexAttributeUnpackingParams(
+                  StrokeVertex::kFullFormatAttributeIndices.opacity_shift),
+              MeshAttributeCodingParamsEq(MeshAttributeCodingParams{
+                  .components = {{.offset = -1.f, .scale = 2.f / 254.f}}}));
+  EXPECT_THAT(decoded_mesh.VertexAttributeUnpackingParams(
+                  StrokeVertex::kFullFormatAttributeIndices.hcl_shift),
+              MeshAttributeCodingParamsEq(MeshAttributeCodingParams{
+                  .components = {{.offset = -1.f, .scale = 2.f / 1022.f},
+                                 {.offset = -1.f, .scale = 2.f / 1022.f},
+                                 {.offset = -1.f, .scale = 2.f / 1022.f}}}));
+  EXPECT_EQ(decoded_mesh.RawVertexData(), expected_mesh.RawVertexData());
+  EXPECT_EQ(decoded_mesh.RawIndexData(), expected_mesh.RawIndexData());
+  ASSERT_EQ(decoded.OutlineCount(0), 1u);
+  EXPECT_THAT(decoded.Outline(0, 0),
+              ElementsAre(VertexIndexPairEq({0, 0}), VertexIndexPairEq({0, 1}),
+                          VertexIndexPairEq({0, 2})));
+}
+
+TEST(PartitionedMeshTest,
+     EncodeAndDecodePartitionedMeshPreservesCustomPackingParams) {
+  absl::StatusOr<Mesh> mesh = MakePackedStrokeMeshWithConstantZeroShifts();
+  ASSERT_THAT(mesh, IsOk());
+
+  std::vector<VertexIndexPair> outline = {{0, 0}, {0, 1}, {0, 2}};
+  absl::StatusOr<PartitionedMesh> original =
+      PartitionedMesh::FromMeshes(absl::MakeSpan(&*mesh, 1), {outline});
+  ASSERT_THAT(original, IsOk());
+
+  CodedModeledShape shape_proto;
+  EncodePartitionedMesh(*original, shape_proto);
+
+  for (bool fill_missing_attributes : {true, false}) {
+    SCOPED_TRACE(fill_missing_attributes ? "fill_missing_attributes=true"
+                                         : "fill_missing_attributes=false");
+    absl::StatusOr<PartitionedMesh> decoded =
+        DecodePartitionedMesh(shape_proto, fill_missing_attributes);
+    ASSERT_THAT(decoded, IsOk());
+    ExpectPreservedStrokeMesh(*decoded, *mesh);
+  }
 }
 
 void DecodePartitionedMeshDoesNotCrashOnArbitraryInput(

@@ -18,6 +18,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <vector>
 
 #include "gmock/gmock.h"
@@ -31,8 +32,10 @@
 #include "ink/geometry/fuzz_domains.h"
 #include "ink/geometry/mesh.h"
 #include "ink/geometry/mesh_format.h"
+#include "ink/geometry/mesh_packing_types.h"
 #include "ink/geometry/point.h"
 #include "ink/geometry/type_matchers.h"
+#include "ink/storage/mesh_format.h"
 #include "ink/storage/numeric_run.h"
 #include "ink/storage/proto/mesh.pb.h"
 #include "ink/types/small_array.h"
@@ -486,6 +489,111 @@ TEST(MeshTest, DecodePackedMeshWithInvalidCodingParamsReturnsError) {
   EXPECT_THAT(DecodeMesh(make_packed_coded_mesh(
                   std::numeric_limits<float>::max(), 1e36f, 4095)),
               StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(MeshTest, DecodeMeshUsingFormatPreservesCustomPackingParams) {
+  absl::StatusOr<MeshFormat> format = MeshFormat::Create(
+      {{AttrType::kFloat2PackedInThreeUnsignedBytes_XY12, AttrId::kPosition},
+       {AttrType::kFloat1PackedInOneUnsignedByte, AttrId::kOpacityShift}},
+      MeshFormat::IndexFormat::k16BitUnpacked16BitPacked);
+  ASSERT_THAT(format, IsOk());
+
+  const MeshAttributeCodingParams kOpacityShiftParams = {
+      .components = {{.offset = -1.f, .scale = 2.f / 254.f}}};
+  absl::StatusOr<Mesh> mesh = Mesh::Create(
+      *format, {{0.f, 10.f, 5.f}, {0.f, 0.f, 10.f}, {0.f, 0.f, 0.f}}, {0, 1, 2},
+      {std::nullopt, kOpacityShiftParams});
+  ASSERT_THAT(mesh, IsOk());
+  ASSERT_THAT(mesh->VertexAttributeUnpackingParams(1),
+              MeshAttributeCodingParamsEq(kOpacityShiftParams));
+  for (uint32_t v = 0; v < mesh->VertexCount(); ++v) {
+    ASSERT_THAT(mesh->PackedIntegersForFloatVertexAttribute(v, 1).Values(),
+                ElementsAre(127u));
+  }
+
+  proto::MeshFormat format_proto;
+  EncodeMeshFormat(*format, format_proto);
+  absl::StatusOr<DecodedMeshFormat> decoded_format = DecodeMeshFormat(
+      format_proto, MeshFormat::IndexFormat::k16BitUnpacked16BitPacked);
+  ASSERT_THAT(decoded_format, IsOk());
+
+  CodedMesh coded_mesh;
+  EncodeMeshOmittingFormat(*mesh, coded_mesh);
+
+  absl::StatusOr<Mesh> decoded =
+      DecodeMeshUsingFormat(*decoded_format, coded_mesh);
+  ASSERT_THAT(decoded, IsOk());
+  EXPECT_THAT(*decoded, MeshEq(*mesh));
+  EXPECT_THAT(decoded->VertexAttributeUnpackingParams(1),
+              MeshAttributeCodingParamsEq(kOpacityShiftParams));
+  for (uint32_t v = 0; v < decoded->VertexCount(); ++v) {
+    EXPECT_THAT(decoded->PackedIntegersForFloatVertexAttribute(v, 1).Values(),
+                ElementsAre(127u));
+  }
+}
+
+TEST(MeshTest,
+     DecodeMeshUsingFormatRejectsMismatchedAttributeOffsetsForPackedFormat) {
+  absl::StatusOr<MeshFormat> format = MeshFormat::Create(
+      {{AttrType::kFloat2PackedInOneFloat, AttrId::kPosition},
+       {AttrType::kFloat1PackedInOneUnsignedByte, AttrId::kOpacityShift}},
+      MeshFormat::IndexFormat::k16BitUnpacked16BitPacked);
+  ASSERT_THAT(format, IsOk());
+
+  const DecodedMeshFormat decoded_format = {
+      .format = *format,
+      .attribute_offsets = {0},
+  };
+  CodedMesh coded_mesh;
+  EXPECT_THAT(DecodeMeshUsingFormat(decoded_format, coded_mesh),
+              StatusIs(absl::StatusCode::kInvalidArgument));
+}
+
+TEST(MeshTest, DecodeMeshUsingFormatRejectsInvalidCodingParamsForPackedFormat) {
+  absl::StatusOr<MeshFormat> format = MeshFormat::Create(
+      {{AttrType::kFloat2PackedInOneFloat, AttrId::kPosition}},
+      MeshFormat::IndexFormat::k16BitUnpacked16BitPacked);
+  ASSERT_THAT(format, IsOk());
+
+  const DecodedMeshFormat decoded_format = {
+      .format = *format,
+      .attribute_offsets = {0},
+  };
+  auto make_coded_mesh = [](float offset, float scale, int32_t delta) {
+    CodedMesh coded_mesh;
+    coded_mesh.mutable_x_stroke_space()->set_offset(offset);
+    coded_mesh.mutable_x_stroke_space()->set_scale(scale);
+    coded_mesh.mutable_x_stroke_space()->add_deltas(delta);
+    coded_mesh.mutable_y_stroke_space()->set_offset(0.0f);
+    coded_mesh.mutable_y_stroke_space()->set_scale(1.0f);
+    coded_mesh.mutable_y_stroke_space()->add_deltas(0);
+    return coded_mesh;
+  };
+
+  EXPECT_THAT(
+      DecodeMeshUsingFormat(decoded_format, make_coded_mesh(0.0f, 0.0f, 1)),
+      StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_THAT(
+      DecodeMeshUsingFormat(decoded_format, make_coded_mesh(0.0f, -1.0f, 1)),
+      StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_THAT(
+      DecodeMeshUsingFormat(
+          decoded_format,
+          make_coded_mesh(std::numeric_limits<float>::quiet_NaN(), 1.0f, 1)),
+      StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_THAT(
+      DecodeMeshUsingFormat(
+          decoded_format,
+          make_coded_mesh(0.0f, std::numeric_limits<float>::infinity(), 1)),
+      StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_THAT(
+      DecodeMeshUsingFormat(
+          decoded_format,
+          make_coded_mesh(std::numeric_limits<float>::max(), 1e36f, 4095)),
+      StatusIs(absl::StatusCode::kInvalidArgument));
+  EXPECT_THAT(
+      DecodeMeshUsingFormat(decoded_format, make_coded_mesh(0.0f, 1.0f, 4096)),
+      StatusIs(absl::StatusCode::kInvalidArgument));
 }
 
 void DecodeMeshDoesNotCrashOnArbitraryInput(const CodedMesh& coded_mesh) {
