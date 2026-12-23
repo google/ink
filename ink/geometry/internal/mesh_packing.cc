@@ -948,30 +948,44 @@ ComputeAttributeBoundsFromPackedData(const MeshFormat& format,
   constexpr float kInf = std::numeric_limits<float>::infinity();
 
   AttributeBoundsArray bounds(attributes.size());
+  // We go through the vertices once per attribute, so that we look up what
+  // depends only on the attribute's type once, rather than once per vertex.
   for (size_t attr_idx = 0; attr_idx < attributes.size(); ++attr_idx) {
-    uint8_t n_components =
-        MeshFormat::ComponentCount(attributes[attr_idx].type);
-    bounds[attr_idx].minimum = SmallArray<float, 4>(n_components, kInf);
-    bounds[attr_idx].maximum = SmallArray<float, 4>(n_components, -kInf);
-  }
+    const MeshFormat::Attribute& attr = attributes[attr_idx];
+    const SmallArray<ComponentCodingParams, 4>& components =
+        unpacking_params[attr_idx].components;
+    ABSL_DCHECK(IsValidCodingParams(attr.type, unpacking_params[attr_idx]))
+        << "Invalid unpacking params";
+    const bool is_unpacked_type = MeshFormat::IsUnpackedType(attr.type);
+    const uint8_t n_components = MeshFormat::ComponentCount(attr.type);
+    MeshAttributeBounds& attr_bounds = bounds[attr_idx];
+    attr_bounds.minimum = SmallArray<float, 4>(n_components, kInf);
+    attr_bounds.maximum = SmallArray<float, 4>(n_components, -kInf);
 
-  for (size_t v = 0; v < n_vertices; ++v) {
-    const std::byte* vertex_start = &vertex_data[v * stride];
-    for (size_t attr_idx = 0; attr_idx < attributes.size(); ++attr_idx) {
-      const MeshFormat::Attribute& attr = attributes[attr_idx];
-      SmallArray<float, 4> value =
-          UnpackAttribute(attr.type, unpacking_params[attr_idx],
-                          absl::MakeConstSpan(vertex_start + attr.packed_offset,
-                                              attr.packed_width));
-      for (uint8_t c = 0; c < value.Size(); ++c) {
+    for (size_t v = 0; v < n_vertices; ++v) {
+      const std::byte* packed_value =
+          &vertex_data[v * stride + attr.packed_offset];
+      std::array<float, 4> value;
+      if (is_unpacked_type) {
+        for (uint8_t c = 0; c < n_components; ++c) {
+          value[c] = UnalignedLoadFloat(packed_value + c * sizeof(float));
+        }
+      } else {
+        const SmallArray<uint32_t, 4> packed_integers =
+            UnpackIntegersFromPackedAttribute(
+                attr.type,
+                absl::MakeConstSpan(packed_value, attr.packed_width));
+        for (uint8_t c = 0; c < n_components; ++c) {
+          value[c] = UnpackSingleFloat(components[c], packed_integers[c]);
+        }
+      }
+      for (uint8_t c = 0; c < n_components; ++c) {
         if (!ink_internal::IsFinite(value[c])) {
           return absl::InvalidArgumentError(absl::Substitute(
               "Non-finite unpacked value found in attribute $0", attr_idx));
         }
-        bounds[attr_idx].minimum[c] =
-            std::min(bounds[attr_idx].minimum[c], value[c]);
-        bounds[attr_idx].maximum[c] =
-            std::max(bounds[attr_idx].maximum[c], value[c]);
+        attr_bounds.minimum[c] = std::min(attr_bounds.minimum[c], value[c]);
+        attr_bounds.maximum[c] = std::max(attr_bounds.maximum[c], value[c]);
       }
     }
   }
@@ -983,6 +997,7 @@ namespace {
 struct KeptAttribute {
   uint8_t original_index;
   MeshFormat::AttributeType type;
+  uint16_t unpacked_offset;
   uint16_t packed_offset;
   uint8_t packed_width;
 };
@@ -1018,6 +1033,7 @@ std::vector<std::byte> CopyAndPackPartitionVertices(
     kept_attrs.push_back({
         .original_index = original_attr_idx,
         .type = original_attr.type,
+        .unpacked_offset = original_attr.unpacked_offset,
         .packed_offset = current_packed_offset,
         .packed_width = original_attr.packed_width,
     });
@@ -1036,43 +1052,59 @@ std::vector<std::byte> CopyAndPackPartitionVertices(
 
   const bool has_overrides = !override_vertex_positions.empty();
   const uint8_t position_attr_index = original_format.PositionAttributeIndex();
-
-  // Returns the unpacked attribute value read from `unpacked_vertex_data` or
-  // the override position, if applicable.
-  auto get_unpacked_attribute_value =
-      [&](uint32_t original_vertex_index,
-          uint8_t original_attribute_index) -> SmallArray<float, 4> {
-    if (has_overrides && original_attribute_index == position_attr_index) {
-      auto override_it = override_vertex_positions.find(original_vertex_index);
-      if (override_it != override_vertex_positions.end()) {
-        return {override_it->second.x, override_it->second.y};
-      }
-    }
-    return ReadUnpackedFloatAttributeFromByteArray(
-        original_vertex_index, original_attribute_index, unpacked_vertex_data,
-        original_format);
-  };
+  const size_t unpacked_vertex_stride = original_format.UnpackedVertexStride();
 
   std::vector<std::byte> partition_vertex_data(partition_vertex_indices.size() *
                                                packed_vertex_stride);
-  for (uint32_t partition_vertex_idx = 0;
-       partition_vertex_idx < partition_vertex_indices.size();
-       ++partition_vertex_idx) {
-    uint32_t original_vertex_idx =
-        partition_vertex_indices[partition_vertex_idx];
-    std::byte* packed_vertex_start =
-        &partition_vertex_data[partition_vertex_idx * packed_vertex_stride];
-    for (size_t packed_attr_idx = 0; packed_attr_idx < kept_attrs.size();
-         ++packed_attr_idx) {
-      const KeptAttribute& kept_attr = kept_attrs[packed_attr_idx];
-      absl::Span<std::byte> packed_value =
-          absl::MakeSpan(packed_vertex_start + kept_attr.packed_offset,
-                         kept_attr.packed_width);
-      mesh_internal::PackAttribute(
-          kept_attr.type, packing_params_array[packed_attr_idx],
-          get_unpacked_attribute_value(original_vertex_idx,
-                                       kept_attr.original_index),
-          packed_value);
+  // We go through the vertices once per attribute, so that we look up what
+  // depends only on the attribute's type once, rather than once per vertex.
+  for (size_t packed_attr_idx = 0; packed_attr_idx < kept_attrs.size();
+       ++packed_attr_idx) {
+    const KeptAttribute& kept_attr = kept_attrs[packed_attr_idx];
+    const MeshAttributeCodingParams& packing_params =
+        packing_params_array[packed_attr_idx];
+    ABSL_DCHECK(IsValidCodingParams(kept_attr.type, packing_params))
+        << "Invalid packing params";
+    const bool is_unpacked_type = MeshFormat::IsUnpackedType(kept_attr.type);
+    const uint8_t n_components = MeshFormat::ComponentCount(kept_attr.type);
+    const bool is_overridable_position =
+        has_overrides && kept_attr.original_index == position_attr_index;
+    SmallArray<uint32_t, 4> quantized_value(n_components);
+
+    for (uint32_t partition_vertex_idx = 0;
+         partition_vertex_idx < partition_vertex_indices.size();
+         ++partition_vertex_idx) {
+      uint32_t original_vertex_idx =
+          partition_vertex_indices[partition_vertex_idx];
+      const std::byte* unpacked_value =
+          &unpacked_vertex_data[original_vertex_idx * unpacked_vertex_stride +
+                                kept_attr.unpacked_offset];
+      absl::Span<std::byte> packed_value = absl::MakeSpan(
+          &partition_vertex_data[partition_vertex_idx * packed_vertex_stride +
+                                 kept_attr.packed_offset],
+          kept_attr.packed_width);
+
+      if (is_overridable_position) {
+        auto override_it = override_vertex_positions.find(original_vertex_idx);
+        if (override_it != override_vertex_positions.end()) {
+          PackAttribute(kept_attr.type, packing_params,
+                        {override_it->second.x, override_it->second.y},
+                        packed_value);
+          continue;
+        }
+      }
+
+      if (is_unpacked_type) {
+        std::memcpy(packed_value.data(), unpacked_value, packed_value.size());
+        continue;
+      }
+
+      for (uint8_t c = 0; c < n_components; ++c) {
+        quantized_value[c] = PackSingleFloat(
+            packing_params.components[c],
+            UnalignedLoadFloat(unpacked_value + c * sizeof(float)));
+      }
+      PackQuantizedAttribute(kept_attr.type, quantized_value, packed_value);
     }
   }
 
