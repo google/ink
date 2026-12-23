@@ -1,0 +1,41 @@
+--- a/MODULE.bazel
++++ b/MODULE.bazel
+@@ -38,7 +38,7 @@
+ 
+ # Get all the direct and indirect dependencies specified in go.mod.
+ # We only need to label the direct ones.
+-go_deps = use_extension("@gazelle//:extensions.bzl", "go_deps")
++go_deps = use_extension("@gazelle//:extensions.bzl", "go_deps", dev_dependency = True)
+ go_deps.from_file(go_mod = "//:go.mod")
+ go_deps.gazelle_override(
+     build_file_generation = "on",  # overwrite existing Bazel files (for go code)
+@@ -209,6 +209,7 @@
+     version = "=1.0.69",
+ )
+ crate.from_specs(
++    name = "skia_crates",
+     # by default, intel macs are not included in this list, but we have CI hardware
+     # that still uses them, so we add them to the list.
+     # https://bazelbuild.github.io/rules_rust/crate_universe_bzlmod.html#crate.from_specs-supported_platform_triples
+@@ -222,11 +223,11 @@
+         "x86_64-unknown-linux-gnu",
+     ],
+ )
+-use_repo(crate, "crates")
++use_repo(crate, crates = "skia_crates")
+ 
+ # cxxbridge-cmd is a binary only Rust crate, so we follow these instructions for it
+ # https://bazelbuild.github.io/rules_rust/crate_universe_bzlmod.html#binary-dependencies
+-cargo_bindeps = use_extension("@rules_rust//crate_universe:extension.bzl", "crate")
++cargo_bindeps = use_extension("@rules_rust//crate_universe:extensions.bzl", "crate", dev_dependency = True)
+ cargo_bindeps.spec(
+     artifact = "bin",
+     package = "cxxbridge-cmd",
+@@ -238,7 +239,6 @@
+ )
+ cargo_bindeps.from_specs(
+     name = "cargo_bindeps",
+-    host_tools_repo = "rust_host_tools_nightly",
+     supported_platform_triples = [
+         "aarch64-apple-darwin",
+         "aarch64-unknown-linux-gnu",
