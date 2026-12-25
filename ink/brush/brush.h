@@ -12,8 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#ifndef INK_STROKES_BRUSH_BRUSH_H_
-#define INK_STROKES_BRUSH_BRUSH_H_
+#ifndef INK_BRUSH_BRUSH_H_
+#define INK_BRUSH_BRUSH_H_
 
 #include <cstdint>
 #include <string>
@@ -131,4 +131,4 @@ inline float Brush::GetEpsilon() const { return epsilon_; }
 
 }  // namespace ink
 
-#endif  // INK_STROKES_BRUSH_BRUSH_H_
+#endif  // INK_BRUSH_BRUSH_H_
