@@ -97,7 +97,7 @@ class PhysicalDistance {
 // ---------------------------------------------------------------------------
 //                     Implementation details below
 
-inline constexpr PhysicalDistance PhysicalDistance::Zero() {
+constexpr PhysicalDistance PhysicalDistance::Zero() {
   return PhysicalDistance();
 }
 
