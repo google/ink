@@ -103,9 +103,7 @@ class SkiaRenderer {
 
     // Returns the complete transform from "object" coordinates to canvas
     // coordinates.
-    inline const AffineTransform& ObjectToCanvas() const {
-      return object_to_canvas_;
-    }
+    const AffineTransform& ObjectToCanvas() const { return object_to_canvas_; }
 
     // Sets the value of the complete transform from object coordinates to
     // canvas coordinates.
