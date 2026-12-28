@@ -12,8 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#ifndef INK_STORAGE_INTERNAL_JNI_BRUSH_FAMILY_NATIVE_HELPERS_H_
-#define INK_STORAGE_INTERNAL_JNI_BRUSH_FAMILY_NATIVE_HELPERS_H_
+#ifndef INK_STORAGE_INTERNAL_JNI_BRUSH_FAMILY_SERIALIZATION_NATIVE_HELPER_H_
+#define INK_STORAGE_INTERNAL_JNI_BRUSH_FAMILY_SERIALIZATION_NATIVE_HELPER_H_
 
 #include <cstdint>
 #include <memory>
@@ -48,4 +48,4 @@ EncodedTextureIdProvider EncodedTextureIdProviderFromNativeArrays(
 
 }  // namespace ink::native
 
-#endif  // INK_STORAGE_INTERNAL_JNI_BRUSH_FAMILY_NATIVE_HELPERS_H_
+#endif  // INK_STORAGE_INTERNAL_JNI_BRUSH_FAMILY_SERIALIZATION_NATIVE_HELPER_H_
