@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -649,24 +650,42 @@ void ComputeDerivativesAndMargins(MutableMesh& mesh,
     }
 
     float two_area = 2.0f * area;
-    auto rescale = [two_area](Vec grad) -> Vec {
-      float mag_sq = grad.MagnitudeSquared();
-      return (mag_sq > two_area * kFloatTolerance)
-                 ? ((two_area / mag_sq) * grad)
-                 : Vec{0, 0};
+    struct UnitDerivative {
+      Vec unit_vector;
+      float magnitude = 0;
     };
-    Vec deriv_left = rescale(grad_uf_left);
-    Vec deriv_right = rescale(grad_uf_right);
-    Vec deriv_front = rescale(grad_uf_front);
-    Vec deriv_back = rescale(grad_uf_back);
+    auto to_unit_derivative = [two_area](Vec grad) -> UnitDerivative {
+      float mag_sq = grad.MagnitudeSquared();
+      if (!(mag_sq > two_area * kFloatTolerance)) return {};
+      float grad_mag =
+          std::isnormal(mag_sq) ? std::sqrt(mag_sq) : grad.Magnitude();
+      if (grad_mag == 0) return {};
+      return {.unit_vector = grad / grad_mag, .magnitude = two_area / grad_mag};
+    };
+    UnitDerivative deriv_left = to_unit_derivative(grad_uf_left);
+    UnitDerivative deriv_right = to_unit_derivative(grad_uf_right);
+    UnitDerivative deriv_front = to_unit_derivative(grad_uf_front);
+    UnitDerivative deriv_back = to_unit_derivative(grad_uf_back);
 
     // Add the derivatives onto the vertices.
     for (int i = 0; i < 3; ++i) {
       uint32_t v = indices[i];
-      if (side_cat[i] != kExteriorLeft) side_derivative[v].Add(-deriv_right);
-      if (side_cat[i] != kExteriorRight) side_derivative[v].Add(deriv_left);
-      if (fwd_cat[i] != kExteriorFront) forward_derivative[v].Add(-deriv_back);
-      if (fwd_cat[i] != kExteriorBack) forward_derivative[v].Add(deriv_front);
+      if (side_cat[i] != kExteriorLeft) {
+        side_derivative[v].AddUnitVector(-deriv_right.unit_vector,
+                                         deriv_right.magnitude);
+      }
+      if (side_cat[i] != kExteriorRight) {
+        side_derivative[v].AddUnitVector(deriv_left.unit_vector,
+                                         deriv_left.magnitude);
+      }
+      if (fwd_cat[i] != kExteriorFront) {
+        forward_derivative[v].AddUnitVector(-deriv_back.unit_vector,
+                                            deriv_back.magnitude);
+      }
+      if (fwd_cat[i] != kExteriorBack) {
+        forward_derivative[v].AddUnitVector(deriv_front.unit_vector,
+                                            deriv_front.magnitude);
+      }
     }
   }
 
