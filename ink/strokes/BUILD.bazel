@@ -101,6 +101,8 @@ cc_test(
         "//ink/brush:stock_brushes",
         "//ink/brush:stock_brushes_test_params",
         "//ink/color",
+        "//ink/geometry:affine_transform",
+        "//ink/geometry:partitioned_mesh",
         "//ink/strokes/input:recorded_test_inputs",
         "//ink/strokes/input:stroke_input",
         "//ink/strokes/input:stroke_input_batch",

@@ -15,6 +15,7 @@
 #ifndef INK_STROKES_INPUT_RECORDED_TEST_INPUTS_H_
 #define INK_STROKES_INPUT_RECORDED_TEST_INPUTS_H_
 
+#include <array>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -42,6 +43,13 @@ constexpr std::array<absl::string_view, 4> kAllRecordedTestInputFiles = {
     "very_long.binarypb",
     "extremely_long.binarypb",
 };
+
+// Pairs of (target, mask) recorded test input files in a shared coordinate
+// space for subtraction/split benchmarks.
+constexpr std::array<std::pair<absl::string_view, absl::string_view>, 1>
+    kRecordedSubtractionTestInputFiles = {{
+        {"cursive_hello.binarypb", "squiggle.binarypb"},
+    }};
 
 // The typical brush epsilon used by Stylus Showcase to render the inputs.
 constexpr float kTestBrushEpsilon = 0.1;

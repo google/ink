@@ -28,6 +28,8 @@
 #include "ink/brush/stock_brushes.h"
 #include "ink/brush/stock_brushes_test_params.h"
 #include "ink/color/color.h"
+#include "ink/geometry/affine_transform.h"
+#include "ink/geometry/partitioned_mesh.h"
 #include "ink/strokes/in_progress_stroke.h"
 #include "ink/strokes/input/recorded_test_inputs.h"
 #include "ink/strokes/input/stroke_input.h"
@@ -257,6 +259,69 @@ void BM_InProgressStrokeCopyToStrokePruned(benchmark::State& state) {
       state);
 }
 
+void BM_StrokeSubtract(benchmark::State& state) {
+  constexpr float kStrokeBrushSize = 10.0f;
+  constexpr float kEraserBrushSize = 16.0f;
+  const auto& [target_file, mask_file] =
+      kRecordedSubtractionTestInputFiles[state.range(0)];
+
+  absl::StatusOr<StrokeInputBatch> target_inputs =
+      LoadCompleteStrokeInputs(target_file);
+  ABSL_CHECK_OK(target_inputs);
+  absl::StatusOr<StrokeInputBatch> mask_inputs =
+      LoadCompleteStrokeInputs(mask_file);
+  ABSL_CHECK_OK(mask_inputs);
+
+  BrushFamily marker = stock_brushes::Marker(stock_brushes::MarkerVersion::kV1);
+  Stroke target_stroke(MakeBrush(marker, kStrokeBrushSize, kTestBrushEpsilon),
+                       *target_inputs);
+  Stroke mask_stroke(MakeBrush(marker, kEraserBrushSize, kTestBrushEpsilon),
+                     *mask_inputs);
+  const PartitionedMesh& mask_shape = mask_stroke.GetShape();
+  const AffineTransform identity = AffineTransform::Identity();
+
+  state.SetLabel(absl::StrFormat("target: %s, mask: %s, brush: marker_1",
+                                 target_file, mask_file));
+
+  for (auto s : state) {
+    Stroke result = target_stroke.Subtract(mask_shape, identity, identity);
+    benchmark::DoNotOptimize(result);
+  }
+}
+
+void BM_StrokeSplit(benchmark::State& state) {
+  constexpr float kStrokeBrushSize = 10.0f;
+  constexpr float kEraserBrushSize = 16.0f;
+  constexpr float kTolerance = 1.0f;
+  const auto& [target_file, mask_file] =
+      kRecordedSubtractionTestInputFiles[state.range(0)];
+
+  absl::StatusOr<StrokeInputBatch> target_inputs =
+      LoadCompleteStrokeInputs(target_file);
+  ABSL_CHECK_OK(target_inputs);
+  absl::StatusOr<StrokeInputBatch> mask_inputs =
+      LoadCompleteStrokeInputs(mask_file);
+  ABSL_CHECK_OK(mask_inputs);
+
+  BrushFamily marker = stock_brushes::Marker(stock_brushes::MarkerVersion::kV1);
+  Stroke target_stroke(MakeBrush(marker, kStrokeBrushSize, kTestBrushEpsilon),
+                       *target_inputs);
+  Stroke mask_stroke(MakeBrush(marker, kEraserBrushSize, kTestBrushEpsilon),
+                     *mask_inputs);
+  const AffineTransform identity = AffineTransform::Identity();
+  Stroke subtracted =
+      target_stroke.Subtract(mask_stroke.GetShape(), identity, identity);
+
+  state.SetLabel(
+      absl::StrFormat("target: %s, mask: %s, brush: marker_1, tol: %.1f",
+                      target_file, mask_file, kTolerance));
+
+  for (auto s : state) {
+    std::vector<Stroke> result = subtracted.Split(identity, kTolerance);
+    benchmark::DoNotOptimize(result);
+  }
+}
+
 BENCHMARK(BM_StrokeScale)->DenseRange(0, kScaleInputCases.size() - 1);
 BENCHMARK(BM_InProgressStrokeScale)
     ->DenseRange(0, kMaxIncrementalScaleInputIndex);
@@ -266,6 +331,10 @@ BENCHMARK(BM_InProgressStrokeCopyToStroke)
     ->DenseRange(0, kScaleInputCases.size() - 1);
 BENCHMARK(BM_InProgressStrokeCopyToStrokePruned)
     ->DenseRange(0, kScaleInputCases.size() - 1);
+BENCHMARK(BM_StrokeSubtract)
+    ->DenseRange(0, kRecordedSubtractionTestInputFiles.size() - 1);
+BENCHMARK(BM_StrokeSplit)
+    ->DenseRange(0, kRecordedSubtractionTestInputFiles.size() - 1);
 
 }  // namespace
 }  // namespace ink

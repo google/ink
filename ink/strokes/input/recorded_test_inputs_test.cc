@@ -102,5 +102,12 @@ TEST(RecordedTestInputsTest, CompleteInputsRespectsBounds) {
   }
 }
 
+TEST(RecordedTestInputsTest, SubtractionInputsLoad) {
+  for (const auto& [target, mask] : kRecordedSubtractionTestInputFiles) {
+    EXPECT_THAT(LoadCompleteStrokeInputs(target), IsOk());
+    EXPECT_THAT(LoadCompleteStrokeInputs(mask), IsOk());
+  }
+}
+
 }  // namespace
 }  // namespace ink
