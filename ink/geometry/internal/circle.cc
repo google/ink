@@ -79,6 +79,28 @@ std::optional<Circle::TangentAngles> Circle::GetTangentAngles(
       .right = (reference_angle - offset_angle).NormalizedAboutZero()};
 }
 
+std::optional<Circle::TangentNormals> Circle::GetTangentNormals(
+    const Circle& other) const {
+  Vec center_offset = other.center_ - center_;
+  float distance = center_offset.Magnitude();
+  float delta_radius = radius_ - other.radius_;
+
+  if (center_ == other.center_ || std::abs(delta_radius) >= distance) {
+    // The tangents are ill-defined if the centers coincide or one circle
+    // contains the other.
+    return std::nullopt;
+  }
+
+  // `theta` is the angle at `this` center between the direction to the other
+  // circle and the left tangent point.
+  Vec unit_offset = center_offset / distance;
+  float cos_theta = delta_radius / distance;
+  float sin_theta = std::sqrt(1 - cos_theta * cos_theta);
+  Vec along = cos_theta * unit_offset;
+  Vec across = sin_theta * unit_offset.Orthogonal();
+  return TangentNormals{.left = along + across, .right = along - across};
+}
+
 Angle Circle::GetArcAngleForChordHeight(float chord_height) const {
   if (radius_ == 0) return Angle();
   return 2 * Acos(std::clamp(1 - chord_height / radius_, -1.f, 1.f));
