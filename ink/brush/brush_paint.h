@@ -12,8 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#ifndef INK_STROKES_BRUSH_BRUSH_PAINT_H_
-#define INK_STROKES_BRUSH_BRUSH_PAINT_H_
+#ifndef INK_BRUSH_BRUSH_PAINT_H_
+#define INK_BRUSH_BRUSH_PAINT_H_
 
 #include <string>
 #include <variant>
@@ -483,4 +483,4 @@ H AbslHashValue(H h, const BrushPaint& paint) {
 
 }  // namespace ink
 
-#endif  // INK_STROKES_BRUSH_BRUSH_PAINT_H_
+#endif  // INK_BRUSH_BRUSH_PAINT_H_

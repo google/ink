@@ -12,8 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#ifndef INK_STROKES_BRUSH_BRUSH_BEHAVIOR_H_
-#define INK_STROKES_BRUSH_BRUSH_BEHAVIOR_H_
+#ifndef INK_BRUSH_BRUSH_BEHAVIOR_H_
+#define INK_BRUSH_BRUSH_BEHAVIOR_H_
 
 #include <array>
 #include <cstdint>
@@ -858,4 +858,4 @@ void AbslStringify(Sink& sink, const BrushBehavior& behavior) {
 
 }  // namespace ink
 
-#endif  // INK_STROKES_BRUSH_BRUSH_BEHAVIOR_H_
+#endif  // INK_BRUSH_BRUSH_BEHAVIOR_H_
