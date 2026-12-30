@@ -43,7 +43,9 @@ using ::absl_testing::IsOk;
 using ::absl_testing::IsOkAndHolds;
 using ::absl_testing::StatusIs;
 using ::ink::strokes_internal::StrokeVertex;
+using ::testing::Contains;
 using ::testing::ElementsAre;
+using ::testing::Field;
 using ::testing::HasSubstr;
 using ::testing::IsEmpty;
 using ::testing::Not;
@@ -72,6 +74,7 @@ bool IsValidUniformType(MeshSpecificationData::UniformType type) {
     case MeshSpecificationData::UniformType::kFloat:
     case MeshSpecificationData::UniformType::kFloat4:
     case MeshSpecificationData::UniformType::kInt:
+    case MeshSpecificationData::UniformType::kInt4:
       return true;
   }
   return false;
@@ -90,6 +93,9 @@ bool IsValidUniformId(MeshSpecificationData::UniformId id) {
     case MeshSpecificationData::UniformId::kNumTextureAnimationRows:
     case MeshSpecificationData::UniformId::kNumTextureAnimationColumns:
     case MeshSpecificationData::UniformId::kAnimationRepeatMode:
+    case MeshSpecificationData::UniformId::kNumTextureLayers:
+    case MeshSpecificationData::UniformId::kTextureMappings:
+    case MeshSpecificationData::UniformId::kTextureBlendModes:
       return true;
   }
   return false;
@@ -105,6 +111,9 @@ bool IsUnpackingTransformUniformId(MeshSpecificationData::UniformId id) {
     case MeshSpecificationData::UniformId::kNumTextureAnimationRows:
     case MeshSpecificationData::UniformId::kNumTextureAnimationColumns:
     case MeshSpecificationData::UniformId::kAnimationRepeatMode:
+    case MeshSpecificationData::UniformId::kNumTextureLayers:
+    case MeshSpecificationData::UniformId::kTextureMappings:
+    case MeshSpecificationData::UniformId::kTextureBlendModes:
       break;
     case MeshSpecificationData::UniformId::kPositionUnpackingTransform:
     case MeshSpecificationData::UniformId::kSideDerivativeUnpackingTransform:
@@ -254,7 +263,31 @@ TEST(MeshSpecificationDataTest, GetUniformName) {
                   MeshSpecificationData::UniformId::kAnimationRepeatMode),
               Not(IsEmpty()));
   EXPECT_THAT(MeshSpecificationData::GetUniformName(
+                  MeshSpecificationData::UniformId::kNumTextureLayers),
+              Not(IsEmpty()));
+  EXPECT_THAT(MeshSpecificationData::GetUniformName(
+                  MeshSpecificationData::UniformId::kTextureMappings),
+              Not(IsEmpty()));
+  EXPECT_THAT(MeshSpecificationData::GetUniformName(
+                  MeshSpecificationData::UniformId::kTextureBlendModes),
+              Not(IsEmpty()));
+  EXPECT_THAT(MeshSpecificationData::GetUniformName(
                   static_cast<MeshSpecificationData::UniformId>(99)),
+              IsEmpty());
+}
+
+TEST(MeshSpecificationDataTest, GetChildShaderName) {
+  EXPECT_EQ(MeshSpecificationData::GetChildShaderName(0),
+            AsciiLiteral("uTexture0"));
+  EXPECT_EQ(MeshSpecificationData::GetChildShaderName(1),
+            AsciiLiteral("uTexture1"));
+  EXPECT_EQ(MeshSpecificationData::GetChildShaderName(2),
+            AsciiLiteral("uTexture2"));
+  EXPECT_EQ(MeshSpecificationData::GetChildShaderName(3),
+            AsciiLiteral("uTexture3"));
+  EXPECT_THAT(MeshSpecificationData::GetChildShaderName(-1), IsEmpty());
+  EXPECT_THAT(MeshSpecificationData::GetChildShaderName(
+                  MeshSpecificationData::kMaxChildShaders),
               IsEmpty());
 }
 
@@ -266,6 +299,7 @@ TEST(MeshSpecificationDataTest, CreateForInProgressStroke) {
             StrokeVertex::FullMeshFormat().UnpackedVertexStride());
   EXPECT_GE(data.varyings.Size(), 0);
   EXPECT_GE(data.uniforms.Size(), 0);
+  EXPECT_THAT(data.child_shader_names.Values(), IsEmpty());
   EXPECT_THAT(data.vertex_shader_source.ascii_c_str(), Not(IsEmpty()));
   EXPECT_THAT(data.fragment_shader_source.ascii_c_str(), Not(IsEmpty()));
   EXPECT_THAT(data, SpecificationDataHasValidShaderVariableValues(
@@ -409,6 +443,7 @@ TEST(MeshSpecificationDataTest, CreateForStrokeWithGeneratedShape) {
   EXPECT_EQ(data->vertex_stride, format.PackedVertexStride());
   EXPECT_GE(data->varyings.Size(), 0);
   EXPECT_GE(data->uniforms.Size(), 0);
+  EXPECT_THAT(data->child_shader_names.Values(), IsEmpty());
   EXPECT_THAT(data->vertex_shader_source.ascii_c_str(), Not(IsEmpty()));
   EXPECT_THAT(data->fragment_shader_source.ascii_c_str(), Not(IsEmpty()));
   EXPECT_THAT(*data, SpecificationDataHasValidShaderVariableValues(
@@ -591,6 +626,147 @@ TEST(MeshSpecificationDataTest,
           MeshFormat::AttributeType::kFloat3PackedInOneFloat)),
       StatusIs(absl::StatusCode::kInvalidArgument,
                HasSubstr("Unsupported type")));
+}
+
+TEST(MeshSpecificationDataTest, CreateForInProgressStrokeWithChildShaders) {
+  MeshSpecificationData data =
+      MeshSpecificationData::CreateForInProgressStrokeWithChildShaders();
+
+  EXPECT_EQ(data.vertex_stride,
+            StrokeVertex::FullMeshFormat().UnpackedVertexStride());
+  EXPECT_THAT(data, SpecificationDataHasValidShaderVariableValues(
+                        StrokeVertex::FullMeshFormat()));
+  EXPECT_THAT(
+      data.child_shader_names.Values(),
+      ElementsAre(AsciiLiteral("uTexture0"), AsciiLiteral("uTexture1"),
+                  AsciiLiteral("uTexture2"), AsciiLiteral("uTexture3")));
+  EXPECT_THAT(
+      data.uniforms.Values(),
+      Not(Contains(Field(&MeshSpecificationData::Uniform::id,
+                         MeshSpecificationData::UniformId::kTextureMapping))));
+  EXPECT_THAT(
+      data.uniforms.Values(),
+      Contains(Field(&MeshSpecificationData::Uniform::id,
+                     MeshSpecificationData::UniformId::kNumTextureLayers)));
+  EXPECT_THAT(
+      data.uniforms.Values(),
+      Contains(Field(&MeshSpecificationData::Uniform::id,
+                     MeshSpecificationData::UniformId::kTextureMappings)));
+  EXPECT_THAT(
+      data.uniforms.Values(),
+      Contains(Field(&MeshSpecificationData::Uniform::id,
+                     MeshSpecificationData::UniformId::kTextureBlendModes)));
+  EXPECT_THAT(data.vertex_shader_source.ascii_c_str(),
+              Not(HasSubstr("uTextureMapping")));
+  EXPECT_THAT(
+      data.vertex_shader_source.ascii_c_str(),
+      HasSubstr("varyings.textureCoords = calculateStampingTextureUv("));
+  EXPECT_THAT(data.fragment_shader_source.ascii_c_str(),
+              HasSubstr("uniform shader uTexture0;"));
+  EXPECT_THAT(data.fragment_shader_source.ascii_c_str(),
+              HasSubstr("uniform shader uTexture3;"));
+  EXPECT_THAT(data.fragment_shader_source.ascii_c_str(),
+              HasSubstr("uniform int uNumTextureLayers;"));
+  EXPECT_THAT(data.fragment_shader_source.ascii_c_str(),
+              HasSubstr("uniform int4 uTextureMappings;"));
+  EXPECT_THAT(data.fragment_shader_source.ascii_c_str(),
+              HasSubstr("uniform int4 uTextureBlendModes;"));
+  EXPECT_THAT(data.fragment_shader_source.ascii_c_str(),
+              HasSubstr("convertOklabToLinearSrgb(varyings.color)"));
+}
+
+TEST(MeshSpecificationDataTest,
+     CreateForInProgressStrokeWithChildShadersFromMeshFormat) {
+  absl::StatusOr<MeshSpecificationData> data =
+      MeshSpecificationData::CreateForInProgressStrokeWithChildShaders(
+          StrokeVertex::FullMeshFormat());
+  ASSERT_THAT(data, IsOk());
+  EXPECT_EQ(data->child_shader_names.Size(),
+            MeshSpecificationData::kMaxChildShaders);
+
+  MeshFormat non_in_progress_format = MakeFormatWithSkippedAttribute(
+      StrokeVertex::FullMeshFormat(), MeshFormat::AttributeId::kColorShiftHcl);
+  EXPECT_THAT(MeshSpecificationData::CreateForInProgressStrokeWithChildShaders(
+                  non_in_progress_format),
+              StatusIs(absl::StatusCode::kInvalidArgument,
+                       HasSubstr("not from an `InProgressStroke`")));
+}
+
+TEST(MeshSpecificationDataTest, CreateForStrokeWithChildShaders) {
+  const MeshFormat full_format = StrokeVertex::FullMeshFormat();
+  absl::StatusOr<MeshSpecificationData> data =
+      MeshSpecificationData::CreateForStrokeWithChildShaders(full_format);
+  ASSERT_THAT(data, IsOk());
+  EXPECT_EQ(data->vertex_stride, full_format.PackedVertexStride());
+  EXPECT_THAT(*data,
+              SpecificationDataHasValidShaderVariableValues(full_format));
+  EXPECT_THAT(
+      data->child_shader_names.Values(),
+      ElementsAre(AsciiLiteral("uTexture0"), AsciiLiteral("uTexture1"),
+                  AsciiLiteral("uTexture2"), AsciiLiteral("uTexture3")));
+  EXPECT_THAT(
+      data->uniforms.Values(),
+      Not(Contains(Field(&MeshSpecificationData::Uniform::id,
+                         MeshSpecificationData::UniformId::kTextureMapping))));
+  EXPECT_THAT(
+      data->uniforms.Values(),
+      Contains(Field(&MeshSpecificationData::Uniform::id,
+                     MeshSpecificationData::UniformId::kNumTextureLayers)));
+  EXPECT_THAT(
+      data->uniforms.Values(),
+      Contains(Field(&MeshSpecificationData::Uniform::id,
+                     MeshSpecificationData::UniformId::kTextureMappings)));
+  EXPECT_THAT(
+      data->uniforms.Values(),
+      Contains(Field(&MeshSpecificationData::Uniform::id,
+                     MeshSpecificationData::UniformId::kTextureBlendModes)));
+  EXPECT_THAT(data->vertex_shader_source.ascii_c_str(),
+              Not(HasSubstr("uTextureMapping")));
+  EXPECT_THAT(
+      data->vertex_shader_source.ascii_c_str(),
+      HasSubstr("varyings.textureCoords = calculateStampingTextureUv("));
+  EXPECT_THAT(data->fragment_shader_source.ascii_c_str(),
+              HasSubstr("convertOklabToLinearSrgb(varyings.color)"));
+}
+
+TEST(MeshSpecificationDataTest,
+     CreateForStrokeWithChildShadersWithoutHclColorShiftIsOk) {
+  MeshFormat format_without_hcl = MakeFormatWithSkippedAttribute(
+      StrokeVertex::FullMeshFormat(), MeshFormat::AttributeId::kColorShiftHcl);
+  absl::StatusOr<MeshSpecificationData> data =
+      MeshSpecificationData::CreateForStrokeWithChildShaders(
+          format_without_hcl);
+  ASSERT_THAT(data, IsOk());
+  EXPECT_THAT(data->vertex_shader_source.ascii_c_str(),
+              HasSubstr("convertOklabToLinearSrgb(uBrushColorOklab)"));
+  EXPECT_THAT(data->fragment_shader_source.ascii_c_str(),
+              Not(HasSubstr("convertOklabToLinearSrgb(varyings.color)")));
+  EXPECT_THAT(data->fragment_shader_source.ascii_c_str(),
+              HasSubstr("uniform shader uTexture0;"));
+}
+
+TEST(MeshSpecificationDataTest,
+     CreateForStrokeWithChildShadersWithoutSurfaceUvIsOk) {
+  MeshFormat format_without_uv = MakeFormatWithSkippedAttribute(
+      StrokeVertex::FullMeshFormat(), MeshFormat::AttributeId::kSurfaceUv);
+  absl::StatusOr<MeshSpecificationData> data =
+      MeshSpecificationData::CreateForStrokeWithChildShaders(format_without_uv);
+  ASSERT_THAT(data, IsOk());
+  EXPECT_THAT(
+      data->vertex_shader_source.ascii_c_str(),
+      Not(HasSubstr("varyings.textureCoords = calculateStampingTextureUv(")));
+  EXPECT_THAT(data->vertex_shader_source.ascii_c_str(),
+              HasSubstr("varyings.textureCoords = varyings.position;"));
+}
+
+TEST(MeshSpecificationDataTest,
+     CreateForStrokeWithChildShadersWithoutRequiredAttributeReturnsError) {
+  EXPECT_THAT(
+      MeshSpecificationData::CreateForStrokeWithChildShaders(
+          MakeFormatWithSkippedAttribute(
+              StrokeVertex::FullMeshFormat(),
+              MeshFormat::AttributeId::kOpacityShift)),
+      StatusIs(absl::StatusCode::kInvalidArgument, HasSubstr("are required")));
 }
 
 }  // namespace

@@ -14,6 +14,9 @@
 
 #include "ink/rendering/skia/native/internal/create_mesh_specification.h"
 
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #include <utility>
 #include <vector>
 
@@ -26,8 +29,14 @@
 #include "ink/geometry/mesh_format.h"
 #include "ink/rendering/skia/common_internal/mesh_specification_data.h"
 #include "ink/strokes/internal/stroke_vertex.h"
+#include "include/core/SkColor.h"
+#include "include/core/SkData.h"
 #include "include/core/SkMesh.h"
+#include "include/core/SkRect.h"
 #include "include/core/SkRefCnt.h"
+#include "include/core/SkShader.h"
+#include "include/core/SkSpan.h"
+#include "include/effects/SkRuntimeEffect.h"
 
 namespace ink::skia_native_internal {
 namespace {
@@ -79,6 +88,96 @@ TEST(CreateMeshSpecificationTest, MakeForStrokeWithoutHclColorShift) {
           MeshFormat::AttributeId::kColorShiftHcl));
   ASSERT_THAT(data, IsOk());
   EXPECT_THAT(CreateMeshSpecification(*data), IsOkAndHolds(Pointer(NotNull())));
+}
+
+TEST(CreateMeshSpecificationTest, MakeForInProgressStrokeWithChildShaders) {
+  absl::StatusOr<sk_sp<SkMeshSpecification>> spec = CreateMeshSpecification(
+      MeshSpecificationData::CreateForInProgressStrokeWithChildShaders());
+  ASSERT_THAT(spec, IsOkAndHolds(Pointer(NotNull())));
+  ASSERT_EQ((*spec)->children().size(),
+            MeshSpecificationData::kMaxChildShaders);
+  for (int i = 0; i < MeshSpecificationData::kMaxChildShaders; ++i) {
+    EXPECT_EQ((*spec)->children()[i].name,
+              MeshSpecificationData::GetChildShaderName(i).ascii_c_str());
+    EXPECT_EQ((*spec)->children()[i].type, SkRuntimeEffect::ChildType::kShader);
+  }
+  EXPECT_EQ((*spec)->findUniform("uTextureMapping"), nullptr);
+  const SkMeshSpecification::Uniform* num_layers =
+      (*spec)->findUniform("uNumTextureLayers");
+  ASSERT_NE(num_layers, nullptr);
+  EXPECT_EQ(num_layers->type, SkMeshSpecification::Uniform::Type::kInt);
+  const SkMeshSpecification::Uniform* mappings =
+      (*spec)->findUniform("uTextureMappings");
+  ASSERT_NE(mappings, nullptr);
+  EXPECT_EQ(mappings->type, SkMeshSpecification::Uniform::Type::kInt4);
+  const SkMeshSpecification::Uniform* blend_modes =
+      (*spec)->findUniform("uTextureBlendModes");
+  ASSERT_NE(blend_modes, nullptr);
+  EXPECT_EQ(blend_modes->type, SkMeshSpecification::Uniform::Type::kInt4);
+}
+
+TEST(CreateMeshSpecificationTest, MakeForStrokeWithChildShaders) {
+  absl::StatusOr<MeshSpecificationData> full_data =
+      MeshSpecificationData::CreateForStrokeWithChildShaders(
+          StrokeVertex::FullMeshFormat());
+  ASSERT_THAT(full_data, IsOk());
+  absl::StatusOr<sk_sp<SkMeshSpecification>> full_spec =
+      CreateMeshSpecification(*full_data);
+  ASSERT_THAT(full_spec, IsOkAndHolds(Pointer(NotNull())));
+  EXPECT_EQ((*full_spec)->children().size(),
+            MeshSpecificationData::kMaxChildShaders);
+
+  absl::StatusOr<MeshSpecificationData> no_hcl_data =
+      MeshSpecificationData::CreateForStrokeWithChildShaders(
+          MakeFormatWithSkippedAttribute(
+              StrokeVertex::FullMeshFormat(),
+              MeshFormat::AttributeId::kColorShiftHcl));
+  ASSERT_THAT(no_hcl_data, IsOk());
+  EXPECT_THAT(CreateMeshSpecification(*no_hcl_data),
+              IsOkAndHolds(Pointer(NotNull())));
+
+  MeshFormat no_uv_format = MakeFormatWithSkippedAttribute(
+      MakeFormatWithSkippedAttribute(StrokeVertex::FullMeshFormat(),
+                                     MeshFormat::AttributeId::kSurfaceUv),
+      MeshFormat::AttributeId::kPaintAnimationOffset);
+  absl::StatusOr<MeshSpecificationData> no_uv_data =
+      MeshSpecificationData::CreateForStrokeWithChildShaders(no_uv_format);
+  ASSERT_THAT(no_uv_data, IsOk());
+  EXPECT_THAT(CreateMeshSpecification(*no_uv_data),
+              IsOkAndHolds(Pointer(NotNull())));
+}
+
+TEST(CreateMeshSpecificationTest,
+     MakeIndexedMeshWithChildShadersAndNullTrailingSlots) {
+  absl::StatusOr<sk_sp<SkMeshSpecification>> spec = CreateMeshSpecification(
+      MeshSpecificationData::CreateForInProgressStrokeWithChildShaders());
+  ASSERT_THAT(spec, IsOkAndHolds(Pointer(NotNull())));
+
+  constexpr int kVertexCount = 3;
+  constexpr int kIndexCount = 3;
+  std::vector<std::byte> vertex_bytes(kVertexCount * (*spec)->stride());
+  std::array<uint16_t, kIndexCount> indices = {0, 1, 2};
+  sk_sp<SkMesh::VertexBuffer> vertex_buffer =
+      SkMeshes::MakeVertexBuffer(vertex_bytes.data(), vertex_bytes.size());
+  sk_sp<SkMesh::IndexBuffer> index_buffer =
+      SkMeshes::MakeIndexBuffer(indices.data(), sizeof(indices));
+  sk_sp<SkData> uniforms = SkData::MakeZeroInitialized((*spec)->uniformSize());
+
+  for (int active_layers = 0;
+       active_layers <= MeshSpecificationData::kMaxChildShaders;
+       ++active_layers) {
+    SCOPED_TRACE(active_layers);
+    std::array<SkMesh::ChildPtr, MeshSpecificationData::kMaxChildShaders>
+        children;
+    for (int i = 0; i < active_layers; ++i) {
+      children[i] = SkShaders::Color(SK_ColorRED);
+    }
+    SkMesh::Result mesh_result = SkMesh::MakeIndexed(
+        *spec, SkMesh::Mode::kTriangles, vertex_buffer, kVertexCount,
+        /*vertexOffset=*/0, index_buffer, kIndexCount, /*indexOffset=*/0,
+        uniforms, SkSpan(children), SkRect::MakeLTRB(0, 0, 1, 1));
+    EXPECT_TRUE(mesh_result.mesh.isValid()) << mesh_result.error.c_str();
+  }
 }
 
 TEST(CreateMeshSpecificationTest, TryCreateWithShaderSourceError) {
@@ -196,6 +295,96 @@ TEST(CreateMeshSpecificationTest, TryCreateWithUnexpectedUniformType) {
               }),
               StatusIs(absl::StatusCode::kInvalidArgument,
                        HasSubstr("Unexpected type for uniform")));
+}
+
+TEST(CreateMeshSpecificationTest, TryCreateWithUnexpectedChildShader) {
+  EXPECT_THAT(
+      CreateMeshSpecification({
+          .attributes = {{
+              .type = MeshSpecificationData::AttributeType::kFloat2,
+              .name = "position",
+          }},
+          .vertex_stride = 8,
+          .varyings = {},
+          .uniforms = {},
+          .child_shader_names = {},
+          .vertex_shader_source = {R"(
+                    Varyings main(const Attributes attributes) {
+                      Varyings varyings;
+                      varyings.position = attributes.position;
+                      return varyings;
+                    }
+                  )"},
+          .fragment_shader_source = {R"(
+                    uniform shader uTexture0;
+
+                    float2 main(const Varyings varyings, out float4 color) {
+                      color = float4(uTexture0.eval(varyings.position));
+                      return varyings.position;
+                    }
+                  )"},
+      }),
+      StatusIs(absl::StatusCode::kInvalidArgument, HasSubstr("child count")));
+}
+
+TEST(CreateMeshSpecificationTest, TryCreateWithUnexpectedChildName) {
+  EXPECT_THAT(CreateMeshSpecification({
+                  .attributes = {{
+                      .type = MeshSpecificationData::AttributeType::kFloat2,
+                      .name = "position",
+                  }},
+                  .vertex_stride = 8,
+                  .varyings = {},
+                  .uniforms = {},
+                  .child_shader_names = {"uTexture0"},
+                  .vertex_shader_source = {R"(
+                    Varyings main(const Attributes attributes) {
+                      Varyings varyings;
+                      varyings.position = attributes.position;
+                      return varyings;
+                    }
+                  )"},
+                  .fragment_shader_source = {R"(
+                    uniform shader uOtherTexture;
+
+                    float2 main(const Varyings varyings, out float4 color) {
+                      color = float4(uOtherTexture.eval(varyings.position));
+                      return varyings.position;
+                    }
+                  )"},
+              }),
+              StatusIs(absl::StatusCode::kInvalidArgument,
+                       HasSubstr("has name 'uOtherTexture'")));
+}
+
+TEST(CreateMeshSpecificationTest, TryCreateWithNonShaderChild) {
+  EXPECT_THAT(CreateMeshSpecification({
+                  .attributes = {{
+                      .type = MeshSpecificationData::AttributeType::kFloat2,
+                      .name = "position",
+                  }},
+                  .vertex_stride = 8,
+                  .varyings = {},
+                  .uniforms = {},
+                  .child_shader_names = {"uTexture0"},
+                  .vertex_shader_source = {R"(
+                    Varyings main(const Attributes attributes) {
+                      Varyings varyings;
+                      varyings.position = attributes.position;
+                      return varyings;
+                    }
+                  )"},
+                  .fragment_shader_source = {R"(
+                    uniform colorFilter uTexture0;
+
+                    float2 main(const Varyings varyings, out float4 color) {
+                      color = float4(uTexture0.eval(half4(1.0)));
+                      return varyings.position;
+                    }
+                  )"},
+              }),
+              StatusIs(absl::StatusCode::kInvalidArgument,
+                       HasSubstr("is not a shader")));
 }
 
 TEST(CreateMeshSpecificationDeathTest, MakeWithNonEnumeratorAttributeType) {

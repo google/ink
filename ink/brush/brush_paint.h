@@ -175,6 +175,7 @@ struct BrushPaint {
     // possible until Android W at the earliest due to b/267164444.
   };
   // LINT.ThenChange(
+  //   ../rendering/skia/common_internal/mesh_specification_data.cc:blend_mode,
   //   ../storage/proto/brush_family.proto:blend_mode,
   //   fuzz_domains.cc:blend_mode,
   // )
