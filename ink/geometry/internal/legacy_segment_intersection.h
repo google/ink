@@ -12,8 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#ifndef INK_GEOMETRY_INTERNAL_LEGACY_SEGMENT_INTERSECTIONS_H_
-#define INK_GEOMETRY_INTERNAL_LEGACY_SEGMENT_INTERSECTIONS_H_
+#ifndef INK_GEOMETRY_INTERNAL_LEGACY_SEGMENT_INTERSECTION_H_
+#define INK_GEOMETRY_INTERNAL_LEGACY_SEGMENT_INTERSECTION_H_
 
 #include <array>
 #include <optional>
