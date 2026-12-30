@@ -17,6 +17,7 @@
 #include <cmath>
 #include <limits>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include "gmock/gmock.h"
@@ -189,6 +190,67 @@ TEST(CircleTest, GetTangentAnglesDifferentRadii) {
   auto tangents = a.GetTangentAngles(b);
   EXPECT_THAT(tangents->left, AngleEq(-kFullTurn / 3));
   EXPECT_THAT(tangents->right, AngleEq(kFullTurn / 3));
+}
+
+TEST(CircleTest, GetTangentNormalsWithCoincidentCircles) {
+  Circle a({15, 10}, 7);
+  Circle b({15, 10}, 7);
+  EXPECT_THAT(a.GetTangentNormals(b), Eq(std::nullopt));
+}
+
+TEST(CircleTest, GetTangentNormalsSinglePointOfContact) {
+  Circle a({0, 0}, 20);
+  Circle b({10, 0}, 10);
+  EXPECT_THAT(a.GetTangentNormals(b), Eq(std::nullopt));
+  EXPECT_THAT(b.GetTangentNormals(a), Eq(std::nullopt));
+}
+
+TEST(CircleTest, GetTangentNormalsOneCircleContainsTheOther) {
+  Circle a({-20, 5}, 30);
+  Circle b({-15, 0}, 15);
+  EXPECT_THAT(a.GetTangentNormals(b), Eq(std::nullopt));
+  EXPECT_THAT(b.GetTangentNormals(a), Eq(std::nullopt));
+}
+
+TEST(CircleTest, GetTangentNormalsSameRadius) {
+  Circle a({0, 0}, 2);
+  Circle b({5, 5}, 2);
+  std::optional<Circle::TangentNormals> normals = a.GetTangentNormals(b);
+  ASSERT_TRUE(normals.has_value());
+  float half_sqrt2 = std::sqrt(2.f) / 2;
+  EXPECT_THAT(normals->left, VecNear({-half_sqrt2, half_sqrt2}, 1e-6));
+  EXPECT_THAT(normals->right, VecNear({half_sqrt2, -half_sqrt2}, 1e-6));
+}
+
+TEST(CircleTest, GetTangentNormalsDifferentRadii) {
+  Circle a({0, 0}, 2);
+  Circle b({-2, 0}, 1);
+  std::optional<Circle::TangentNormals> normals = a.GetTangentNormals(b);
+  ASSERT_TRUE(normals.has_value());
+  float half_sqrt3 = std::sqrt(3.f) / 2;
+  EXPECT_THAT(normals->left, VecNear({-0.5, -half_sqrt3}, 1e-6));
+  EXPECT_THAT(normals->right, VecNear({-0.5, half_sqrt3}, 1e-6));
+}
+
+TEST(CircleTest, GetTangentNormalsMatchesGetTangentAngles) {
+  std::vector<std::pair<Circle, Circle>> circle_pairs = {
+      {Circle({0, 0}, 2), Circle({5, 5}, 2)},
+      {Circle({0, 0}, 2), Circle({-2, 0}, 1)},
+      {Circle({1, -3}, 0.5), Circle({-4, 2}, 3)},
+      {Circle({10, 20}, 0), Circle({12, 19}, 0)},
+      {Circle({-7, 4}, 6), Circle({1, 1}, 0)},
+  };
+  for (const auto& [a, b] : circle_pairs) {
+    SCOPED_TRACE(absl::StrCat("a = ", a, ", b = ", b));
+    std::optional<Circle::TangentAngles> angles = a.GetTangentAngles(b);
+    std::optional<Circle::TangentNormals> normals = a.GetTangentNormals(b);
+    ASSERT_TRUE(angles.has_value());
+    ASSERT_TRUE(normals.has_value());
+    EXPECT_THAT(normals->left,
+                VecNear(Vec::UnitVecWithDirection(angles->left), 1e-5));
+    EXPECT_THAT(normals->right,
+                VecNear(Vec::UnitVecWithDirection(angles->right), 1e-5));
+  }
 }
 
 TEST(CircleTest, GetGuaranteedRightTangentAngle) {

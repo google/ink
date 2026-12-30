@@ -66,6 +66,17 @@ class Circle {
   };
   std::optional<TangentAngles> GetTangentAngles(const Circle& other) const;
 
+  // Returns the unit vectors from the center of `this` to the points where the
+  // exterior tangents with `other` meet it (equivalently, from the center of
+  // `other` to its tangent points), or `std::nullopt` if there are not two
+  // distinct exterior tangents. "Left" and "right" are relative to the
+  // direction from `this->Center()` to `other.Center()`.
+  struct TangentNormals {
+    Vec left;
+    Vec right;
+  };
+  std::optional<TangentNormals> GetTangentNormals(const Circle& other) const;
+
   // Returns the angle for the exterior tangent that meets `this` and the
   // `other` circle on their "right" sides relative to the direction of travel
   // when viewed from the positive z-axis.
