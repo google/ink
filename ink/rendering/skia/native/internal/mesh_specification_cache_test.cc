@@ -166,7 +166,7 @@ TEST(MeshSpecificationCacheTest, GetForProvidedUnsupportedShape) {
   MeshSpecificationCache cache;
 
   PartitionedMesh provided_shape =
-      MakeStraightLinePartitionedMesh(/* n_triangles = */ 4, MeshFormat());
+      MakeStraightLinePartitionedMesh(/* num_triangles = */ 4, MeshFormat());
 
   // The provided shape has the default position-only `MeshFormat` , which means
   // it is missing a number of required attributes.
