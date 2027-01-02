@@ -12,8 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#ifndef INK_RENDERING_SKIA_COMMON_INTERNAL_MESH_SPECIFICATION_DATA_
-#define INK_RENDERING_SKIA_COMMON_INTERNAL_MESH_SPECIFICATION_DATA_
+#ifndef INK_RENDERING_SKIA_COMMON_INTERNAL_MESH_SPECIFICATION_DATA_H_
+#define INK_RENDERING_SKIA_COMMON_INTERNAL_MESH_SPECIFICATION_DATA_H_
 
 #include <cstddef>
 #include <cstdint>
@@ -247,4 +247,4 @@ struct MeshSpecificationData {
 
 }  // namespace ink::skia_common_internal
 
-#endif  // INK_RENDERING_SKIA_COMMON_INTERNAL_MESH_SPECIFICATION_DATA_
+#endif  // INK_RENDERING_SKIA_COMMON_INTERNAL_MESH_SPECIFICATION_DATA_H_
